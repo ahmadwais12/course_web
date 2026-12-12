@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { startTransition, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -216,7 +216,7 @@ export default function LogsPage() {
 
       <ListPageShell
         title="Activity Logs"
-        description="Live trail of every account create, update, soft delete, restore, and purge across DreamFlow."
+        description="Live trail of every account create, update, soft delete, restore, and purge across Pouyan."
         pill={
           loading
             ? 'LOADING…'

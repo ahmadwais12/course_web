@@ -211,7 +211,7 @@ export async function POST(request: Request, { params }: Params) {
         userId: profileId!,
         tenantId: parent.tenant_id || session.tenantId,
         title: 'You are invited to the Guardian Portal',
-        message: 'Sign in to DreamFlow Guardian Portal to view your linked students.',
+        message: 'Sign in to Pouyan Guardian Portal to view your linked students.',
         type: 'system',
         priority: 'high',
         actionUrl: '/guardian',

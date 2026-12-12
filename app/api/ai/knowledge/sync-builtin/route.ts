@@ -8,7 +8,7 @@ import { loadGlobalSettings, loadPricing } from '@/lib/ai/settings';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
 
-/** Re-index the built-in DreamFlow documentation into the global knowledge base. */
+/** Re-index the built-in Pouyan documentation into the global knowledge base. */
 export async function POST(request: Request) {
   try {
     const { ctx, admin } = await requirePlatformAdmin();

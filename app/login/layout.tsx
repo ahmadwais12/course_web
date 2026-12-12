@@ -1,9 +1,9 @@
-import type { Metadata } from 'next';
+﻿import type { Metadata } from 'next';
 import { buildPageMetadata } from '@/lib/seo';
 
 export const metadata: Metadata = buildPageMetadata({
   title: 'Sign in',
-  description: 'Sign in to your DreamFlow EMIS account to manage your institute.',
+  description: 'Sign in to your Pouyan EMIS account to manage your institute.',
   path: '/login',
   noIndex: true,
 });

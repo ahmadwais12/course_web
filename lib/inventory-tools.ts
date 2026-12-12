@@ -362,7 +362,7 @@ export async function buildReport(
 
 export async function writeWorkbook(report: Report) {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'DreamFlow Inventory';
+  workbook.creator = 'Pouyan Inventory';
   workbook.created = new Date();
   for (const sheet of report.sheets) {
     const worksheet = workbook.addWorksheet(sheet.name, {

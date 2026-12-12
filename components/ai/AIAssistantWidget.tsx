@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -16,7 +16,7 @@ const AIChatPanel = dynamic(() => import('@/components/ai/AIChatPanel'), {
   loading: () => <div className="flex-1" />,
 });
 
-const STORAGE_KEY = 'dreamflow-ai-widget-conversation';
+const STORAGE_KEY = 'Pouyan-ai-widget-conversation';
 const HIDDEN_REASONS = new Set(['ai_tables_missing', 'role_not_allowed', 'unauthorized', 'no_organization', 'account_inactive', 'forbidden']);
 
 /** Floating assistant available on every dashboard page (except the full AI Assistant page). */

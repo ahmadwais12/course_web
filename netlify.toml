@@ -8,6 +8,10 @@
   NODE_VERSION = "24"
   NPM_FLAGS = "--no-fund --no-audit"
 
+# Pin the Next.js runtime to pick up Node middleware / Turbopack packaging fixes.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
+
 [[headers]]
   for = "/*"
   [headers.values]

@@ -1,9 +1,9 @@
-import type { Metadata } from 'next';
+﻿import type { Metadata } from 'next';
 import { privateAppPageMetadata } from '@/lib/seo';
 
 export const metadata: Metadata = privateAppPageMetadata(
   'Portable UI Kit',
-  'Internal component gallery for DreamFlow list and form UI patterns.',
+  'Internal component gallery for Pouyan list and form UI patterns.',
   '/ports'
 );
 

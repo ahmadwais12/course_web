@@ -206,7 +206,7 @@ export default function LoginPage() {
 
       <div className="relative min-h-screen flex items-center justify-center px-4 py-10">
         <div className="login-form-panel w-full max-w-md">
-          <BrandLogo size={72} showName nameClassName="mb-1 text-4xl" />
+          <BrandLogo size={52} showName className="mb-2" />
           <p className="mb-8 text-center text-sm font-semibold text-foreground/70">
             {mode === 'login' ? `Welcome back to ${APP_NAME}` : `Create your ${APP_NAME} account`}
           </p>

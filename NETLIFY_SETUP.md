@@ -1,5 +1,12 @@
 # Netlify setup
 
+## Live site status (2026-12-12)
+
+- Production URL is live: https://course-web-411.netlify.app
+- First successful publish used a Windows CLI deploy. Local `fs.rename` of `.next` fails with `EPERM` on this machine; the Next.js runtime needed a copy/delete fallback during publish.
+- Root `proxy.ts` (Node middleware) currently breaks Netlify Edge packaging (`Cannot find module './chunks/[turbopack]_runtime.js'`). That deploy temporarily skipped `proxy.ts`. Session force-logout middleware is therefore not active on Netlify until the OpenNext/Netlify adapter fix lands or we ship an Edge-safe middleware split.
+- Prefer linking GitHub and building on Netlify’s Linux builders for future deploys when possible.
+
 ## Verified account (2026-12-12)
 
 | Item | Value |

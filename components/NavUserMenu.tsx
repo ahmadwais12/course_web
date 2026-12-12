@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -84,7 +84,7 @@ export default function NavUserMenu({ user }: { user?: NavUser | null }) {
       // best-effort — still sign out
     }
     const supabase = createClient();
-    window.localStorage.setItem('dreamflow:session-logout', String(Date.now()));
+    window.localStorage.setItem('pouyan:session-logout', String(Date.now()));
     await supabase.auth.signOut();
     invalidateClientCache();
     window.localStorage.removeItem('emis_user');

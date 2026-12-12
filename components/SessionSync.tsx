@@ -1,11 +1,11 @@
-'use client';
+﻿'use client';
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { invalidateClientCache } from '@/lib/client-fetch-cache';
 
-const LOGOUT_KEY = 'dreamflow:session-logout';
+const LOGOUT_KEY = 'pouyan:session-logout';
 
 export default function SessionSync() {
   const router = useRouter();

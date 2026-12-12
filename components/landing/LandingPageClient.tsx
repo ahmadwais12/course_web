@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useEffect, useMemo } from 'react';
 import Link from 'next/link';
@@ -153,7 +153,7 @@ export default function LandingPageClient({
                 className="text-3xl font-semibold leading-[1.15] tracking-tight text-[var(--mkt-ink)] sm:text-4xl md:text-[2.75rem]"
                 style={{ fontFamily: 'var(--font-marketing-display), sans-serif' }}
               >
-                DreamFlow
+                {APP_NAME}
               </p>
               <h1
                 className="mt-4 text-xl font-semibold leading-[1.3] tracking-tight text-[var(--mkt-ink)] sm:text-2xl"
@@ -296,7 +296,7 @@ export default function LandingPageClient({
           <div className="mx-auto max-w-6xl px-5 py-16 sm:px-6 sm:py-20">
             <SectionHeader
               eyebrow="Directory"
-              title={content.directoryHeading || 'Institutes running on DreamFlow.'}
+              title={content.directoryHeading || 'Institutes running on Pouyan.'}
               description="Published businesses with profiles, programs, and staff-facing details."
               action={<PageLink href="/businesses" label="View all businesses" />}
             />

@@ -6,7 +6,7 @@ export const PRIVATE_APP_PAGES = [
   {
     path: '/dashboard',
     title: 'Dashboard',
-    description: 'General DreamFlow dashboard with system-wide KPIs, charts, and role dashboards.',
+    description: 'General Pouyan dashboard with system-wide KPIs, charts, and role dashboards.',
   },
   {
     path: '/courses',
@@ -21,7 +21,7 @@ export const PRIVATE_APP_PAGES = [
   {
     path: '/students/create',
     title: 'Create Student',
-    description: 'Register a new student and optionally link or create a guardian in DreamFlow.',
+    description: 'Register a new student and optionally link or create a guardian in Pouyan.',
   },
   {
     path: '/students/[id]',
@@ -31,7 +31,7 @@ export const PRIVATE_APP_PAGES = [
   {
     path: '/ai-assistant',
     title: 'AI Assistant',
-    description: 'Ask the AI Assistant about your organization’s data and how to use DreamFlow, with saved conversation history.',
+    description: 'Ask the AI Assistant about your organization’s data and how to use Pouyan, with saved conversation history.',
   },
   {
     path: '/ai-assistant/settings',
@@ -287,7 +287,7 @@ export const PRIVATE_APP_PAGES = [
   {
     path: '/ports',
     title: 'Portable UI Kit',
-    description: 'Internal component gallery for DreamFlow list and form UI patterns.',
+    description: 'Internal component gallery for Pouyan list and form UI patterns.',
   },
   {
     path: '/ports/business-types',
@@ -332,7 +332,7 @@ export const PRIVATE_APP_PAGES = [
   {
     path: '/profile',
     title: 'Profile',
-    description: 'View and update your DreamFlow account profile.',
+    description: 'View and update your Pouyan account profile.',
   },
   {
     path: '/support',
@@ -362,7 +362,7 @@ export const PRIVATE_APP_PAGES = [
   {
     path: '/users/create',
     title: 'Create User',
-    description: 'Create a new DreamFlow user account and assign a role.',
+    description: 'Create a new Pouyan user account and assign a role.',
   },
   {
     path: '/users/permissions',
@@ -372,7 +372,7 @@ export const PRIVATE_APP_PAGES = [
   {
     path: '/users/roles',
     title: 'Roles',
-    description: 'Manage roles, slugs, and permission sets for DreamFlow users.',
+    description: 'Manage roles, slugs, and permission sets for Pouyan users.',
   },
   {
     path: '/users/login-history',
@@ -387,12 +387,12 @@ export const PRIVATE_APP_PAGES = [
   {
     path: '/logs',
     title: 'Activity Logs',
-    description: 'Track account activity across DreamFlow — creates, updates, soft deletes, restores, and purges.',
+    description: 'Track account activity across Pouyan — creates, updates, soft deletes, restores, and purges.',
   },
   {
     path: '/trash',
     title: 'Trash',
-    description: 'Review soft-deleted records, restore them, or permanently purge them from DreamFlow.',
+    description: 'Review soft-deleted records, restore them, or permanently purge them from Pouyan.',
   },
   {
     path: '/portal',

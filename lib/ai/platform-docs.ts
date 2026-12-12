@@ -42,10 +42,10 @@ function navigationDocs(): BuiltinDoc[] {
 const GUIDES: BuiltinDoc[] = [
   {
     id: 'guide-overview',
-    title: 'DreamFlow overview',
+    title: 'Pouyan overview',
     module: 'general',
     content: [
-      'DreamFlow is a multi-organization education and business management system.',
+      'Pouyan is a multi-organization education and business management system.',
       `After signing in you land on the ${DASHBOARD_NAV_ITEM.label.en} (${DASHBOARD_NAV_ITEM.href}). The left sidebar groups modules into sections: Organization, Academic, Admissions, Finance, HR, Inventory, Communication, Reports, Users & Security, and System.`,
       'What you can see depends on your role and permissions. Branch staff only see their own branch; central organization staff see the organization and its branches.',
       'The interface supports English, Dari, and Pashto. Change the language from the language selector in the top header.',
@@ -141,7 +141,7 @@ const GUIDES: BuiltinDoc[] = [
       '- Payments (/payments) lists fee payments with status (completed, pending, failed, refunded), method, and date.',
       '- Financial Reports (/reports/finance) shows fee collection, income, and expense reports.',
       '- Fee Structures, Student Fees, Expenses, Income, Accounts, Vouchers, and Chart of Accounts under Finance are planned modules.',
-      'Revenue in DreamFlow dashboards means the sum of completed payments by payment date.',
+      'Revenue in Pouyan dashboards means the sum of completed payments by payment date.',
     ].join('\n'),
   },
   {
@@ -160,7 +160,7 @@ const GUIDES: BuiltinDoc[] = [
     title: 'Using the AI Assistant',
     module: 'general',
     content: [
-      'The AI Assistant answers questions about using DreamFlow and summarizes your organization’s live data (students, attendance, exams, payments, expenses, HR, payroll, inventory, reports) within your permissions.',
+      'The AI Assistant answers questions about using Pouyan and summarizes your organization’s live data (students, attendance, exams, payments, expenses, HR, payroll, inventory, reports) within your permissions.',
       '- Open it from Sidebar → AI Assistant (/ai-assistant) for full history, or the floating button on any page.',
       '- Conversations are saved; you can search, rename, and delete them.',
       '- Each organization has a monthly and daily message limit based on its plan. Administrators can see usage in Organization → AI Settings.',

@@ -1,4 +1,4 @@
-/** KMS-style RBAC helpers for DreamFlow EMIS */
+/** KMS-style RBAC helpers for Pouyan EMIS */
 
 export const GUARD_NAME = 'web';
 

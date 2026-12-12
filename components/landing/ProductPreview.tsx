@@ -1,4 +1,4 @@
-import {
+﻿import {
   BarChart3,
   Bell,
   CalendarCheck2,
@@ -66,7 +66,7 @@ export default function ProductPreview({
           </span>
           <span className="mx-auto hidden items-center gap-2 rounded-md border border-border bg-card px-3 py-1 text-[11px] font-semibold text-muted-foreground sm:flex">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            dreamflow.app / dashboard
+            Pouyan.app / dashboard
           </span>
           <span className="ms-auto inline-flex items-center gap-2 sm:ms-0">
             <Search size={14} className="text-muted-foreground" />
@@ -80,9 +80,9 @@ export default function ProductPreview({
           <aside className="hidden w-44 shrink-0 flex-col gap-1 border-e border-border bg-muted/20 p-3 sm:flex lg:w-52">
             <div className="mb-3 flex items-center gap-2 px-2 py-1">
               <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[var(--mkt-accent)] text-[10px] font-black text-[var(--mkt-ink)]">
-                D
+                P
               </span>
-              <span className="text-sm font-black tracking-tight">DreamFlow</span>
+              <span className="text-sm font-black tracking-tight">Pouyan</span>
             </div>
             {SIDEBAR.map((item) => (
               <span

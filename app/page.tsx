@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+﻿import type { Metadata } from 'next';
 import LandingPageClient from '@/components/landing/LandingPageClient';
 import JsonLd from '@/components/seo/JsonLd';
 import { listPublicBusinesses, listLandingBusinesses } from '@/lib/public-business';
@@ -16,11 +16,11 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata(): Promise<Metadata> {
   const content = await getLandingContent();
   return buildPageMetadata({
-    title: `${content.eyebrow} — DreamFlow`,
+    title: `${content.eyebrow} — Pouyan`,
     description: content.subtitle,
     path: '/',
     keywords: [
-      'DreamFlow',
+      'Pouyan',
       'EMIS',
       'education management',
       'school management system',

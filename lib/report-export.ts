@@ -7,7 +7,7 @@ export type ExportSheet = {
 
 export async function buildExcelBuffer(sheets: ExportSheet[]): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'DreamFlow EMIS';
+  workbook.creator = 'Pouyan EMIS';
   workbook.created = new Date();
 
   for (const sheet of sheets) {

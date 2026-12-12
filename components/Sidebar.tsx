@@ -8,7 +8,6 @@ import { cn } from '@/lib/utils';
 import { useLanguage } from '@/context/LanguageContext';
 import { usePermissions } from '@/context/PermissionsContext';
 import BrandLogo from '@/components/BrandLogo';
-import { APP_NAME } from '@/lib/branding';
 import { useAIStatus } from '@/components/ai/useAIChat';
 import {
   AI_ASSISTANT_NAV_ITEM,
@@ -174,12 +173,9 @@ export default function Sidebar({ role }: { role?: string }) {
       >
         <div className="flex flex-col h-full">
           <div className="border-b border-border p-6">
-            <div className="flex items-center gap-3">
-              <BrandLogo size={40} showName={false} />
-              <div>
-                <h1 className="font-bold leading-tight text-foreground">{APP_NAME}</h1>
-                <p className="text-xs text-muted-foreground">{t.instituteManager}</p>
-              </div>
+            <div className="flex min-w-0 flex-col gap-1">
+              <BrandLogo size={36} showName={false} className="max-w-full" />
+              <p className="text-xs text-muted-foreground">{t.instituteManager}</p>
             </div>
           </div>
 

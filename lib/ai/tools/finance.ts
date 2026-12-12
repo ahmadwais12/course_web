@@ -22,7 +22,7 @@ const FINANCE_LINKS = [
 ];
 
 const NOT_A_STATEMENT =
-  'Derived from recorded transactions in DreamFlow; this is not a verified financial statement. Use Financial Reports for official figures.';
+  'Derived from recorded transactions in Pouyan; this is not a verified financial statement. Use Financial Reports for official figures.';
 
 type InvoiceRow = {
   amount: number | null;

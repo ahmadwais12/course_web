@@ -38,14 +38,8 @@ export default function MarketingFooter() {
     >
       <div className="mx-auto grid max-w-6xl gap-10 px-5 py-12 sm:grid-cols-[1.5fr_1fr_1fr] sm:px-6">
         <div>
-          <Link href="/" className="inline-flex items-center gap-2.5">
-            <BrandLogo size={32} showName={false} />
-            <span
-              className="text-base font-semibold tracking-tight"
-              style={{ fontFamily: 'var(--font-marketing-display), sans-serif' }}
-            >
-              {APP_NAME}
-            </span>
+          <Link href="/" className="inline-flex items-center" aria-label={APP_NAME}>
+            <BrandLogo size={36} showName={false} />
           </Link>
           <p className="mt-3 max-w-sm text-sm leading-[1.55] text-[var(--mkt-ink-muted)]">
             One workspace for admissions, attendance, academics, finance, and reporting.

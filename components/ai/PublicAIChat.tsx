@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -144,7 +144,7 @@ export default function PublicAIChat() {
 
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 text-sm font-bold text-foreground">
-            DreamFlow Assistant
+            Pouyan Assistant
             <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary">
               Public
             </span>
@@ -196,7 +196,7 @@ export default function PublicAIChat() {
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">
               {disabled
                 ? statusMessage
-                : 'I can walk you through features, navigation, and setup — grounded in the DreamFlow documentation.'}
+                : 'I can walk you through features, navigation, and setup — grounded in the Pouyan documentation.'}
             </p>
 
             {!disabled && suggestions.length > 0 && (
@@ -326,7 +326,7 @@ export default function PublicAIChat() {
               value={input}
               maxLength={MAX_INPUT}
               disabled={disabled}
-              placeholder={disabled ? 'Assistant unavailable' : 'Ask how DreamFlow works…'}
+              placeholder={disabled ? 'Assistant unavailable' : 'Ask how Pouyan works…'}
               onChange={(event) => setInput(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -352,7 +352,7 @@ export default function PublicAIChat() {
         <div className="mt-2 flex items-center justify-between gap-3 px-1 text-[11px] text-muted-foreground">
           <span className="inline-flex min-w-0 items-center gap-1.5">
             <Sparkles size={11} className="shrink-0" />
-            <span className="truncate">Answers come from the DreamFlow docs — verify critical details.</span>
+            <span className="truncate">Answers come from the Pouyan docs — verify critical details.</span>
           </span>
           <span className="hidden shrink-0 sm:inline">
             {input.length > MAX_INPUT - 400 ? `${input.length}/${MAX_INPUT}` : 'Enter to send · Shift + Enter for a new line'}

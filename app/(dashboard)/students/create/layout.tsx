@@ -1,9 +1,9 @@
-import type { Metadata } from 'next';
+﻿import type { Metadata } from 'next';
 import { privateAppPageMetadata } from '@/lib/seo';
 
 export const metadata: Metadata = privateAppPageMetadata(
   'Create Student',
-  'Register a new student and optionally link or create a guardian in DreamFlow.',
+  'Register a new student and optionally link or create a guardian in Pouyan.',
   '/students/create'
 );
 

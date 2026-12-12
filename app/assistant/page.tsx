@@ -1,10 +1,10 @@
-import Link from 'next/link';
+﻿import Link from 'next/link';
 import { ArrowRight, BookOpenCheck, Languages, ShieldCheck } from 'lucide-react';
 import MarketingNav from '@/components/landing/MarketingNav';
 import PublicAIChat from '@/components/ai/PublicAIChat';
 
 const highlights = [
-  { icon: BookOpenCheck, label: 'Grounded in DreamFlow docs' },
+  { icon: BookOpenCheck, label: 'Grounded in Pouyan docs' },
   { icon: Languages, label: 'English · دری · پښتو' },
   { icon: ShieldCheck, label: 'No sign-in required' },
 ];
@@ -33,13 +33,13 @@ export default function AssistantPage() {
           <h1 className="mt-6 text-4xl font-black leading-[1.08] tracking-tight sm:text-5xl">
             Meet your{' '}
             <span className="bg-gradient-to-r from-[#4f8df7] via-[#88b6ff] to-[#7c3aed] bg-clip-text text-transparent dark:from-[#8fb8ff] dark:via-[#a9cbff] dark:to-[#b8a1ff]">
-              DreamFlow AI
+              Pouyan AI
             </span>{' '}
             assistant.
           </h1>
 
           <p className="mx-auto mt-4 max-w-xl text-base font-medium text-muted-foreground sm:text-lg">
-            Ask about features, setup, and navigation — answered from the official DreamFlow documentation. No
+            Ask about features, setup, and navigation — answered from the official Pouyan documentation. No
             account needed.
           </p>
 

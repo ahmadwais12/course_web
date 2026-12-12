@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { FileUp, RefreshCw } from 'lucide-react';
@@ -195,7 +195,7 @@ export default function AIKnowledgeManager({
         rows={docs}
         rowKey={(d) => d.id}
         loading={loading}
-        emptyMessage="No documents yet. Built-in DreamFlow guides are always available to the assistant."
+        emptyMessage="No documents yet. Built-in Pouyan guides are always available to the assistant."
       />
 
       <FormDialog

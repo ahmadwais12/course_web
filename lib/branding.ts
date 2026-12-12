@@ -1,21 +1,27 @@
 import { createClient } from '@/lib/supabase/client';
 
-/** Same app name as course_users (`L.appName` / splash). */
-export const APP_NAME = 'DreamFlow';
+/** Product / system display name. */
+export const APP_NAME = 'Pouyan';
 
-/** Local fallbacks (copied from course_users/assets/logo). */
+/**
+ * Full horizontal lockup (icon + wordmark). Prefer this in headers and splash.
+ * Aspect is roughly 3.5:1 — BrandLogo sizes by height.
+ */
+export const LOGO_INCLUDES_WORDMARK = true;
+
+/** Local logo assets under /public/logo. */
 export const LOCAL_LOGO = {
-  light: '/logo/dreamflow-icon-black.png',
-  dark: '/logo/dreamflow-icon-filled-256.png',
+  light: '/logo/pouyan-logo.png',
+  dark: '/logo/pouyan-logo-dark.png',
 } as const;
 
 /**
- * Supabase Storage branding paths (same bucket layout as course_users
- * `StorageBuckets.branding` / `branding/logos`).
+ * Supabase Storage branding paths (`branding` bucket).
+ * Upload the Pouyan lockup there to override local assets in production.
  */
 export const SUPABASE_LOGO_PATHS = {
-  light: 'logos/dreamflow-icon-black.png',
-  dark: 'logos/dreamflow-icon-filled-256.png',
+  light: 'logos/pouyan-logo.png',
+  dark: 'logos/pouyan-logo-dark.png',
 } as const;
 
 /** Build a public logo URL from the Supabase `branding` bucket. */

@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+﻿import type { Metadata } from 'next';
 import { buildPageMetadata } from '@/lib/seo';
 import { getBusinessBySlugForPreview, getPublicBusinessBySlug } from '@/lib/public-business';
 import { publicBusinessPath } from '@/lib/business-url';
@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         business.bio ||
         business.tagline ||
         business.description ||
-        `${business.name}${business.business_type_name ? ` · ${business.business_type_name}` : ''} on DreamFlow.`,
+        `${business.name}${business.business_type_name ? ` · ${business.business_type_name}` : ''} on Pouyan.`,
       path: publicBusinessPath(business.slug),
       image: business.cover_url || business.logo_url || undefined,
       noIndex: false,
@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         preview.tagline ||
         preview.bio ||
         preview.description ||
-        `${preview.name} — unpublished business preview on DreamFlow.`,
+        `${preview.name} — unpublished business preview on Pouyan.`,
       path: publicBusinessPath(preview.slug),
       noIndex: true,
     });

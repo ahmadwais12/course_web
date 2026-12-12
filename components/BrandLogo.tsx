@@ -1,57 +1,57 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { useTheme } from '@/context/ThemeContext';
 import {
   APP_NAME,
+  LOGO_INCLUDES_WORDMARK,
   getLocalLogoPath,
-  getSupabaseLogoUrl,
 } from '@/lib/branding';
 import { cn } from '@/lib/utils';
 
 type BrandLogoProps = {
+  /** Height in px. Width follows the Pouyan lockup aspect (~3.5:1). */
   size?: number;
   showName?: boolean;
   className?: string;
   nameClassName?: string;
+  /** Force square crop area (icon-style). Default is wide lockup. */
+  square?: boolean;
 };
 
-/**
- * DreamFlow logo: prefers Supabase Storage public URL (`branding` bucket),
- * falls back to local assets (same as first commit).
- */
+/** Pouyan logo lockup from /public/logo. */
 export default function BrandLogo({
   size = 140,
   showName = true,
   className,
   nameClassName,
+  square = false,
 }: BrandLogoProps) {
   const { resolvedTheme } = useTheme();
   const mode = resolvedTheme === 'dark' ? 'dark' : 'light';
-  const [useLocal, setUseLocal] = useState(false);
 
-  const src = useMemo(() => {
-    if (useLocal) return getLocalLogoPath(mode);
-    try {
-      return getSupabaseLogoUrl(mode);
-    } catch {
-      return getLocalLogoPath(mode);
-    }
-  }, [mode, useLocal]);
+  const src = useMemo(() => getLocalLogoPath(mode), [mode]);
+
+  const width = square ? size : Math.round(size * 3.5);
+  const showText = showName && !LOGO_INCLUDES_WORDMARK;
 
   return (
-    <div className={cn('flex flex-col items-center gap-2', className)}>
+    <div
+      className={cn(
+        showText ? 'flex flex-col items-center gap-2' : 'flex items-center',
+        className
+      )}
+    >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={src}
         alt={`${APP_NAME} logo`}
-        width={size}
+        width={width}
         height={size}
-        className="object-contain"
-        style={{ width: size, height: size }}
-        onError={() => setUseLocal(true)}
+        className="object-contain object-left"
+        style={{ width, height: size, maxWidth: '100%' }}
       />
-      {showName && (
+      {showText && (
         <h1
           className={cn(
             'text-3xl font-black tracking-tight text-foreground',
@@ -60,6 +60,9 @@ export default function BrandLogo({
         >
           {APP_NAME}
         </h1>
+      )}
+      {showName && LOGO_INCLUDES_WORDMARK && (
+        <span className="sr-only">{APP_NAME}</span>
       )}
     </div>
   );

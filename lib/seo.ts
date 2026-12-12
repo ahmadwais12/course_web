@@ -15,11 +15,11 @@ export const SEO = {
   defaultTitle: `${APP_NAME} — Education Management Information System`,
   titleTemplate: `%s | ${APP_NAME}`,
   defaultDescription:
-    'DreamFlow EMIS helps institutes manage students, courses, attendance, payments, staff, and reports in one secure platform.',
+    'Pouyan EMIS helps institutes manage students, courses, attendance, payments, staff, and reports in one secure platform.',
   locale: 'en_US',
   language: 'en',
   /** Default share image (absolute path under /public) */
-  defaultOgImagePath: '/logo/dreamflow-icon-filled-256.png',
+  defaultOgImagePath: '/logo/pouyan-logo.png',
   twitterHandle: undefined as string | undefined,
 } as const;
 

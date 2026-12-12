@@ -1,9 +1,9 @@
-import type { Metadata } from 'next';
+﻿import type { Metadata } from 'next';
 import { privateAppPageMetadata } from '@/lib/seo';
 
 export const metadata: Metadata = privateAppPageMetadata(
   'Create User',
-  'Create a new DreamFlow user account and assign a role.',
+  'Create a new Pouyan user account and assign a role.',
   '/users/create'
 );
 

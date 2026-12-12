@@ -12,7 +12,6 @@ import NavUserMenu, { type NavUser } from '@/components/NavUserMenu';
 import NotificationBell from '@/components/notifications/NotificationBell';
 import { useLanguage } from '@/context/LanguageContext';
 import { usePermissions } from '@/context/PermissionsContext';
-import { APP_NAME } from '@/lib/branding';
 import { cn } from '@/lib/utils';
 import {
   PORTALS,
@@ -352,10 +351,9 @@ export default function PortalShell({
         >
           <div className="border-b border-border p-6">
             <div className="flex items-center gap-3">
-              <BrandLogo size={40} showName={false} />
               <div className="min-w-0 flex-1">
-                <h1 className="truncate font-bold leading-tight text-foreground">{APP_NAME}</h1>
-                <p className="truncate text-xs text-muted-foreground">{t.instituteManager}</p>
+                <BrandLogo size={34} showName={false} className="max-w-full" />
+                <p className="mt-1 truncate text-xs text-muted-foreground">{t.instituteManager}</p>
               </div>
               <button
                 type="button"

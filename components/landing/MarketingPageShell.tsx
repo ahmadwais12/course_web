@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React from 'react';
 import Link from 'next/link';
@@ -23,10 +23,10 @@ type MarketingPageShellProps = {
 export default function MarketingPageShell({
   title,
   description,
-  eyebrow = 'DreamFlow',
+  eyebrow = 'Pouyan',
   actions,
   wide = false,
-  brand = 'DreamFlow',
+  brand = 'Pouyan',
   children,
 }: MarketingPageShellProps) {
   const { isRTL } = useLanguage();

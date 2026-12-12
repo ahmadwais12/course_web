@@ -49,11 +49,11 @@ export default function SplashScreen() {
 
       <div className="df-splash__stage">
         <div className="df-splash__mark">
-          <BrandLogo size={72} showName={false} />
+          <BrandLogo size={64} showName={false} />
         </div>
 
         <div className="df-splash__copy">
-          <h1>{APP_NAME}</h1>
+          <h1 className="sr-only">{APP_NAME}</h1>
           <p className="df-splash__tag">Institute operations, ready when you are</p>
         </div>
 

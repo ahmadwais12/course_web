@@ -51,14 +51,8 @@ export default function MarketingNav() {
       }`}
     >
       <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-4 px-5 sm:h-16 sm:px-6">
-        <Link href="/" className="flex min-w-0 shrink-0 items-center gap-2.5" aria-label={`${APP_NAME} home`}>
-          <BrandLogo size={30} showName={false} />
-          <span
-            className="truncate text-[15px] font-semibold tracking-tight"
-            style={{ fontFamily: 'var(--font-marketing-display), sans-serif' }}
-          >
-            {APP_NAME}
-          </span>
+        <Link href="/" className="flex min-w-0 shrink-0 items-center" aria-label={`${APP_NAME} home`}>
+          <BrandLogo size={28} showName={false} />
         </Link>
 
         <div className="hidden items-center gap-1 lg:flex">

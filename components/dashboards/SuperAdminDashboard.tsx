@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -78,7 +78,7 @@ export default function SuperAdminDashboard() {
     <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Platform Dashboard"
-        description="All businesses, plans, and public sites across DreamFlow."
+        description="All businesses, plans, and public sites across Pouyan."
         pill={loading ? 'LOADING…' : 'LIVE DATA'}
         pillTone={loading ? 'neutral' : 'live'}
         actions={

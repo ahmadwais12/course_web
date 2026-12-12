@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Copy, PauseCircle, PlayCircle, Plus, Trash2, Webhook } from 'lucide-react';
@@ -500,7 +500,7 @@ export default function IntegrationsPage() {
                 type="url"
                 value={form.url}
                 onChange={(e) => setForm((prev) => ({ ...prev, url: e.target.value }))}
-                placeholder="https://example.com/hooks/dreamflow"
+                placeholder="https://example.com/hooks/Pouyan"
               />
               <MultiSelectField
                 label="Events"

@@ -146,7 +146,7 @@ function historyToContents(messages: AIMessageRow[]): ProviderContent[] {
 const DOCS_TOOL_DECLARATION: ProviderToolDeclaration = {
   name: DOCS_TOOL,
   description:
-    'Search DreamFlow platform documentation and this organization’s knowledge documents for how-to steps, navigation, and policies. Never use it for live numbers.',
+    'Search Pouyan platform documentation and this organization’s knowledge documents for how-to steps, navigation, and policies. Never use it for live numbers.',
   parameters: {
     type: 'object',
     properties: { query: { type: 'string', description: 'What to look up, in a few words.' } },

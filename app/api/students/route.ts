@@ -568,7 +568,7 @@ export async function POST(request: Request) {
         admin,
         userId: studentAuthId,
         tenantId,
-        title: 'Welcome to DreamFlow',
+        title: 'Welcome to Pouyan',
         message: `Your student account is ready. Student code: ${code}.`,
         type: 'system',
         priority: 'normal',

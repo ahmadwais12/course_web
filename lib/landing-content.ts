@@ -65,7 +65,7 @@ export const DEFAULT_LANDING_CONTENT: LandingContent = {
   title: 'Run your institute on one connected platform.',
   titleAccent: 'connected platform',
   subtitle:
-    'DreamFlow brings admissions, students, attendance, academics, finance, HR, and reporting into a single workspace built for schools, academies, and training centers.',
+    'Pouyan brings admissions, students, attendance, academics, finance, HR, and reporting into a single workspace built for schools, academies, and training centers.',
   primaryCta: 'Open an institute',
   secondaryCta: 'Explore the modules',
   directoryHeading: 'Institute directory',
@@ -122,7 +122,7 @@ export const DEFAULT_LANDING_CONTENT: LandingContent = {
   pages: {
     businesses: DEFAULT_PAGE(
       'Directory',
-      'Institutes on DreamFlow.',
+      'Institutes on Pouyan.',
       'Browse published institutes. Open any live profile for programs, classes, timetable, and staff.'
     ),
     features: DEFAULT_PAGE(
@@ -143,23 +143,23 @@ export const DEFAULT_LANDING_CONTENT: LandingContent = {
     docs: DEFAULT_PAGE(
       'Guides',
       'Documentation, without the manual.',
-      'Short, practical guides for running DreamFlow — from the public directory to admin panels and portals.'
+      'Short, practical guides for running Pouyan — from the public directory to admin panels and portals.'
     ),
     download: DEFAULT_PAGE(
       'Clients',
-      'Take DreamFlow to every screen.',
+      'Take Pouyan to every screen.',
       'One account, three clients — browser, mobile, and Windows desktop.'
     ),
     about: DEFAULT_PAGE(
       'About',
       'Software that keeps an institute in step.',
-      'DreamFlow connects students, staff, finance, and reporting — with clear records on web, mobile, and desktop.'
+      'Pouyan connects students, staff, finance, and reporting — with clear records on web, mobile, and desktop.'
     ),
   },
   aboutMission:
     'We build software for education teams who need clear records, multilingual support, and tools that work on the website, mobile app, and desktop EXE.',
   aboutBody:
-    'Instead of stitching together spreadsheets and disconnected tools, DreamFlow gives each institute one place where admissions, academics, finance, HR, and reporting agree with each other — and where access is scoped by role.',
+    'Instead of stitching together spreadsheets and disconnected tools, Pouyan gives each institute one place where admissions, academics, finance, HR, and reporting agree with each other — and where access is scoped by role.',
   docsSections: [
     {
       title: 'Get started',
@@ -178,20 +178,20 @@ export const DEFAULT_LANDING_CONTENT: LandingContent = {
     },
     {
       title: 'Clients',
-      body: 'Run DreamFlow in any modern browser, on the Flutter mobile app, or with the Windows desktop EXE.',
+      body: 'Run Pouyan in any modern browser, on the Flutter mobile app, or with the Windows desktop EXE.',
       steps: ['Use the web app anywhere', 'Install mobile from your release channel', 'Deploy the EXE on lab PCs'],
     },
   ],
   downloadNotes: {
-    web: 'Use DreamFlow in any modern browser. No install required, and updates ship instantly.',
+    web: 'Use Pouyan in any modern browser. No install required, and updates ship instantly.',
     mobile: 'Flutter client for phones and tablets. Install from your institute’s internal release channel.',
     desktop: 'Windows desktop client for campus labs and office PCs. Counts as Desktop EXE in System Viewer.',
   },
   faqs: [
     {
-      question: 'What is DreamFlow?',
+      question: 'What is Pouyan?',
       answer:
-        'DreamFlow is an Education Management Information System for schools, academies, and training centers.',
+        'Pouyan is an Education Management Information System for schools, academies, and training centers.',
     },
     {
       question: 'Do institutes get a public page?',

@@ -1187,7 +1187,7 @@ export function plannedModuleMetadata(path: string): Metadata {
   const item = findPlannedNavItem(path);
   return privateAppPageMetadata(
     item?.label.en ?? 'Module',
-    item?.description ?? 'This DreamFlow module is coming soon.',
+    item?.description ?? 'This Pouyan module is coming soon.',
     path
   );
 }

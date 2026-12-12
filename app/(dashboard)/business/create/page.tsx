@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -408,7 +408,7 @@ export default function CreateBusinessPage() {
                 required
                 value={name}
                 onChange={(e) => onNameChange(e.target.value)}
-                placeholder="e.g. DreamFlow Academy"
+                placeholder="e.g. Pouyan Academy"
               />
             </div>
             <InputField

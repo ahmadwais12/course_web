@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+﻿import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -217,7 +217,7 @@ export default async function PublicBusinessPage({ params }: Props) {
                     {business.name}
                   </h1>
                   <p className="mt-3 max-w-2xl text-sm font-medium leading-relaxed text-white/70 sm:text-base">
-                    {business.tagline || description || 'Institute profile on DreamFlow.'}
+                    {business.tagline || description || 'Institute profile on Pouyan.'}
                   </p>
                   {place && (
                     <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-white/60">
@@ -606,8 +606,8 @@ export default async function PublicBusinessPage({ params }: Props) {
           />
           <div className="relative flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
             <div className="flex items-center gap-4">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white p-1.5">
-                <BrandLogo size={34} showName={false} />
+              <span className="flex shrink-0 items-center justify-center rounded-2xl bg-white px-3 py-2">
+                <BrandLogo size={28} showName={false} />
               </span>
               <div>
                 <p className="text-lg font-black tracking-tight">Part of {APP_NAME}</p>

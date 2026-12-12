@@ -1,11 +1,11 @@
-import type { Metadata } from 'next';
+﻿import type { Metadata } from 'next';
 import DashboardAuthShell from '@/components/DashboardAuthShell';
 import { privateAppPageMetadata } from '@/lib/seo';
 
 /** Authenticated EMIS shell — never index private app routes. */
 export const metadata: Metadata = privateAppPageMetadata(
   'App',
-  'DreamFlow education management application (private).',
+  'Pouyan education management application (private).',
   '/dashboard'
 );
 

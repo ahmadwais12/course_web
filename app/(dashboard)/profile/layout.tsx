@@ -1,9 +1,9 @@
-import type { Metadata } from 'next';
+﻿import type { Metadata } from 'next';
 import { privateAppPageMetadata } from '@/lib/seo';
 
 export const metadata: Metadata = privateAppPageMetadata(
   'Profile',
-  'View and update your DreamFlow account profile.',
+  'View and update your Pouyan account profile.',
   '/profile'
 );
 
