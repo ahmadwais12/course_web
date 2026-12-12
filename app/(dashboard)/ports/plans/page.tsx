@@ -15,6 +15,7 @@ import {
 } from '@/components/ports';
 import { toast } from '@/components/ui/Toast';
 import { useListQuery } from '@/hooks/useListQuery';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { toSlug } from '@/lib/business';
 import {
   BUSINESS_PLAN_BILLING_INTERVALS,
@@ -36,6 +37,7 @@ function formatDateTime(value?: string | null) {
 }
 
 export default function BusinessPlansPage() {
+  const { canCreate, canEdit, canDelete } = useModulePermissions('plans');
   const [items, setItems] = useState<BusinessPlanRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -59,6 +61,9 @@ export default function BusinessPlansPage() {
   const [maxUsers, setMaxUsers] = useState('50');
   const [maxStorageMb, setMaxStorageMb] = useState('1024');
   const [maxBranches, setMaxBranches] = useState('1');
+  const [maxStudents, setMaxStudents] = useState('1000');
+  const [maxGuardians, setMaxGuardians] = useState('750');
+  const [maxStaff, setMaxStaff] = useState('50');
   const [features, setFeatures] = useState('');
   const [sortOrder, setSortOrder] = useState('0');
 
@@ -120,6 +125,9 @@ export default function BusinessPlansPage() {
     setMaxUsers('50');
     setMaxStorageMb('1024');
     setMaxBranches('1');
+    setMaxStudents('1000');
+    setMaxGuardians('750');
+    setMaxStaff('50');
     setFeatures('');
     setSortOrder('0');
     setFormError(null);
@@ -146,6 +154,9 @@ export default function BusinessPlansPage() {
     setMaxUsers(row.max_users == null ? '' : String(row.max_users));
     setMaxStorageMb(row.max_storage_mb == null ? '' : String(row.max_storage_mb));
     setMaxBranches(row.max_branches == null ? '' : String(row.max_branches));
+    setMaxStudents(row.max_students == null ? '' : String(row.max_students));
+    setMaxGuardians(row.max_guardians == null ? '' : String(row.max_guardians));
+    setMaxStaff(row.max_staff == null ? '' : String(row.max_staff));
     setFeatures((row.features || []).join('\n'));
     setSortOrder(String(row.sort_order ?? 0));
     setFormError(null);
@@ -181,6 +192,9 @@ export default function BusinessPlansPage() {
           max_users: maxUsers.trim() === '' ? null : Number(maxUsers),
           max_storage_mb: maxStorageMb.trim() === '' ? null : Number(maxStorageMb),
           max_branches: maxBranches.trim() === '' ? null : Number(maxBranches),
+          max_students: maxStudents.trim() === '' ? null : Number(maxStudents),
+          max_guardians: maxGuardians.trim() === '' ? null : Number(maxGuardians),
+          max_staff: maxStaff.trim() === '' ? null : Number(maxStaff),
           features,
           sort_order: sortOrder.trim() === '' ? 0 : Number(sortOrder),
         }),
@@ -217,7 +231,9 @@ export default function BusinessPlansPage() {
       <ListPageShell
         title="Plans"
         description="Manage plan pricing, duration, features, and storage/user limits."
-        primaryAction={{ label: 'Add Plan', onClick: openCreate }}
+        primaryAction={
+          canCreate ? { label: 'Add Plan', onClick: openCreate } : undefined
+        }
         search={list.search}
         onSearchChange={list.setSearch}
         searchPlaceholder="Search plans…"
@@ -313,7 +329,10 @@ export default function BusinessPlansPage() {
             header: 'Actions',
             align: 'right',
             render: (r) => (
-              <RowActions onEdit={() => openEdit(r)} onDelete={() => handleDelete(r)} />
+              <RowActions
+                onEdit={canEdit ? () => openEdit(r) : undefined}
+                onDelete={canDelete ? () => handleDelete(r) : undefined}
+              />
             ),
           },
         ]}
@@ -429,6 +448,30 @@ export default function BusinessPlansPage() {
               min={0}
               value={maxBranches}
               onChange={(e) => setMaxBranches(e.target.value)}
+              hint="Leave empty for unlimited"
+            />
+            <InputField
+              label="Max students"
+              type="number"
+              min={0}
+              value={maxStudents}
+              onChange={(e) => setMaxStudents(e.target.value)}
+              hint="Leave empty for unlimited"
+            />
+            <InputField
+              label="Max guardians"
+              type="number"
+              min={0}
+              value={maxGuardians}
+              onChange={(e) => setMaxGuardians(e.target.value)}
+              hint="Leave empty for unlimited"
+            />
+            <InputField
+              label="Max staff"
+              type="number"
+              min={0}
+              value={maxStaff}
+              onChange={(e) => setMaxStaff(e.target.value)}
               hint="Leave empty for unlimited"
             />
             <InputField

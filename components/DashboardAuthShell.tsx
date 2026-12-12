@@ -6,17 +6,34 @@ import { createClient } from '@/lib/supabase/client';
 import { DataRefreshProvider } from '@/context/DataRefreshContext';
 import BrandLoader from '@/components/ports/BrandLoader';
 import { useRouter } from 'next/navigation';
+import { invalidateClientCache } from '@/lib/client-fetch-cache';
 
-/** Survive layout remounts so the shell (sidebar/header) never flashes away. */
-let cachedAuthed: boolean | null = null;
-let cachedRole = 'user';
-let cachedUser: {
+const ROLE_KEY = 'emis_role';
+const USER_KEY = 'emis_user';
+
+type ShellUser = {
   id?: string;
   name?: string | null;
   email?: string | null;
   role?: string | null;
   avatarUrl?: string | null;
-} | null = null;
+};
+
+function readCachedUser(): ShellUser | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(USER_KEY);
+    return raw ? (JSON.parse(raw) as ShellUser) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Survive layout remounts so the shell (sidebar/header) never flashes away. */
+let cachedUser: ShellUser | null = null;
+let cachedAuthed: boolean | null = null;
+let cachedRole =
+  (typeof window !== 'undefined' && window.localStorage.getItem(ROLE_KEY)) || 'user';
 
 /**
  * Shared app shell — Sidebar + top bar stay mounted across route changes.
@@ -35,37 +52,83 @@ export default function DashboardAuthShell({
 
   useEffect(() => {
     let cancelled = false;
+
+    const applyUser = (next: NonNullable<typeof cachedUser>) => {
+      if (cachedUser?.id && next.id && cachedUser.id !== next.id) {
+        invalidateClientCache();
+      }
+      if (next.role) {
+        cachedRole = next.role;
+        window.localStorage.setItem(ROLE_KEY, next.role);
+        if (!cancelled) setRole(next.role);
+      }
+      cachedUser = next;
+      window.localStorage.setItem(USER_KEY, JSON.stringify(next));
+      if (!cancelled) setUser(next);
+    };
+
+    // Paint from the last stored profile before touching the network so a reload
+    // shows the full shell immediately instead of a blocking loader.
+    if (!cachedUser) {
+      const stored = readCachedUser();
+      if (stored) {
+        cachedUser = stored;
+        cachedAuthed = true;
+        if (!cancelled) {
+          setUser(stored);
+          if (stored.role) {
+            cachedRole = stored.role;
+            setRole(stored.role);
+          }
+          setAuthed(true);
+        }
+      }
+    }
+
     (async () => {
+      // Local session check paints the shell immediately; the profile sync below
+      // refreshes role/name in the background without blocking navigation.
       const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const authUser = session?.user;
+      if (!authUser) {
         cachedAuthed = false;
+        cachedUser = null;
+        invalidateClientCache();
+        window.localStorage.removeItem(USER_KEY);
         if (!cancelled) setAuthed(false);
         router.replace('/login');
         return;
       }
       cachedAuthed = true;
       if (!cancelled) setAuthed(true);
+
+      const meta = authUser.user_metadata ?? {};
+      if (typeof meta.role === 'string' && meta.role) {
+        applyUser({
+          id: authUser.id,
+          name: meta.full_name || authUser.email,
+          email: authUser.email,
+          role: meta.role,
+          avatarUrl: meta.avatar_url ?? null,
+        });
+      }
+
       try {
         const res = await fetch('/api/auth/sync', { method: 'POST' });
         const dbUser = await res.json();
         if (!cancelled && dbUser && !dbUser.error) {
-          if (dbUser.role) {
-            cachedRole = dbUser.role;
-            setRole(dbUser.role);
-          }
-          cachedUser = {
+          applyUser({
             id: dbUser.id,
             name: dbUser.name,
             email: dbUser.email,
             role: dbUser.role,
             avatarUrl: dbUser.avatarUrl,
-          };
-          setUser(cachedUser);
+          });
         }
       } catch {
-        /* keep default role */
+        /* keep the role from the local session */
       }
     })();
     return () => {
@@ -73,13 +136,10 @@ export default function DashboardAuthShell({
     };
   }, [supabase, router]);
 
-  if (authed === false || authed === null) {
+  if (authed === false) {
     return (
       <div className="emis-shell flex min-h-screen items-center justify-center bg-background">
-        <BrandLoader
-          className="animate-fade-in"
-          label={authed === false ? 'Redirecting…' : 'Loading workspace…'}
-        />
+        <BrandLoader className="animate-fade-in" label="Redirecting…" />
       </div>
     );
   }

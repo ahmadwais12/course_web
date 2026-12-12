@@ -1,18 +1,18 @@
 import { NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
-import { inventoryError, requireInventoryUser } from '@/lib/inventory-api';
+import { requireSystemAdmin } from '@/lib/system-access';
 
 type Ctx = { params: Promise<{ name: string }> };
 
 const backupDir = () => process.env.BACKUP_DIR || path.join(process.cwd(), 'data', 'backups');
 
 export async function GET(_request: Request, { params }: Ctx) {
-  const denied = await requireInventoryUser();
-  if (denied) return denied;
+  const access = await requireSystemAdmin();
+  if ('status' in access) return NextResponse.json({ error: access.error }, { status: access.status });
   try {
     const { name } = await params;
-    if (!/^[A-Za-z0-9._-]+\.zip$/.test(name) || name.includes('..')) {
+    if (!/^[A-Za-z0-9._-]+\.(zip|dfbak)$/.test(name) || name.includes('..')) {
       return NextResponse.json({ error: 'Invalid backup name.' }, { status: 400 });
     }
     const full = path.join(backupDir(), name);
@@ -28,6 +28,7 @@ export async function GET(_request: Request, { params }: Ctx) {
       },
     });
   } catch (error) {
-    return inventoryError(error);
+    const message = error instanceof Error ? error.message : 'Could not download snapshot.';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

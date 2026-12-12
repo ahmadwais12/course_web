@@ -15,24 +15,61 @@ export async function PUT(
     const body = await request.json();
     const name = String(body.name ?? '').trim();
     const slug = toRoleSlug(String(body.slug ?? name));
+    const hasDescription = Object.prototype.hasOwnProperty.call(body, 'description');
+    const description = hasDescription
+      ? body.description == null
+        ? null
+        : String(body.description).trim() || null
+      : undefined;
     const permissionIds: string[] = Array.isArray(body.permissions) ? body.permissions : [];
     if (!name) return NextResponse.json({ error: 'Role name is required' }, { status: 400 });
     if (!slug) return NextResponse.json({ error: 'Role slug is required' }, { status: 400 });
 
     const supabase = await createClient();
-    const { data: role, error } = await supabase
+    const patch: Record<string, unknown> = {
+      name,
+      slug,
+      guard_name: GUARD_NAME,
+      ...(hasDescription ? { description: description ?? null } : {}),
+      updated_at: new Date().toISOString(),
+    };
+    type RoleRecord = {
+      id: string;
+      name: string;
+      slug: string;
+      guard_name: string;
+      description?: string | null;
+    };
+    let role: RoleRecord | null = null;
+    let error: { message?: string } | null = null;
+
+    const first = await supabase
       .from('roles')
-      .update({
-        name,
-        slug,
-        guard_name: GUARD_NAME,
-        updated_at: new Date().toISOString(),
-      })
+      .update(patch)
       .eq('id', id)
       .select('*')
       .single();
+    role = (first.data as RoleRecord | null) ?? null;
+    error = first.error;
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error && /description/i.test(error.message ?? '')) {
+      delete patch.description;
+      const retry = await supabase
+        .from('roles')
+        .update(patch)
+        .eq('id', id)
+        .select('*')
+        .single();
+      role = (retry.data as RoleRecord | null) ?? null;
+      error = retry.error;
+    }
+
+    if (error || !role) {
+      return NextResponse.json(
+        { error: error?.message || 'Failed to update role' },
+        { status: 500 }
+      );
+    }
 
     await supabase.from('role_has_permissions').delete().eq('role_id', id);
     if (permissionIds.length > 0) {

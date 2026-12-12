@@ -2,9 +2,10 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ListPageShell, StatusChip, statusToneFromValue } from '@/components/ports';
+import { ImageThumbs, ListPageShell, PortButton, StatusChip, statusToneFromValue } from '@/components/ports';
 import { toast } from '@/components/ui/Toast';
 import { useListQuery } from '@/hooks/useListQuery';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { daysAgo } from '@/components/dashboards/DateFilterBar';
 
 type Student = {
@@ -15,10 +16,12 @@ type Student = {
   phone?: string;
   status?: string;
   enrollment_date?: string;
+  photo_url?: string | null;
 };
 
 export default function StudentsPage() {
   const router = useRouter();
+  const { canCreate } = useModulePermissions('students');
   const [items, setItems] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState('');
@@ -76,10 +79,14 @@ export default function StudentsPage() {
       <ListPageShell
         title="Students"
         description="Search, filter, and browse enrolled students"
-        primaryAction={{
-          label: 'Create Student & Parent',
-          onClick: () => router.push('/students/create'),
-        }}
+        primaryAction={
+          canCreate
+            ? {
+                label: 'Create Student',
+                onClick: () => router.push('/students/create'),
+              }
+            : undefined
+        }
         search={list.search}
         onSearchChange={list.setSearch}
         searchPlaceholder="Search by name, email, code…"
@@ -107,6 +114,12 @@ export default function StudentsPage() {
         loading={loading}
         columns={[
           {
+            key: 'images',
+            header: 'Images',
+            className: 'w-[7rem]',
+            render: (r) => <ImageThumbs images={[r.photo_url]} alt={r.full_name} />,
+          },
+          {
             key: 'full_name',
             header: 'Student',
             render: (r) => (
@@ -129,6 +142,15 @@ export default function StudentsPage() {
             ),
           },
           { key: 'enrollment_date', header: 'Enrolled' },
+          {
+            key: 'open',
+            header: 'Actions',
+            render: (r) => (
+              <PortButton variant="ghost" onClick={() => router.push(`/students/${r.id}`)}>
+                Open
+              </PortButton>
+            ),
+          },
         ]}
         rows={list.rows as Student[]}
         rowKey={(r) => r.id}

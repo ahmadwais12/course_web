@@ -12,6 +12,7 @@ import type { Language } from '@/lib/i18n';
 import type { PortalId } from '@/lib/portals';
 import { usePortalExtras } from '@/components/portal/usePortalExtras';
 import { PortalError, PortalLoading, formatDate } from '@/components/portal/PortalUi';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 
 const ACCENTS: Record<PortalId, { text: string; soft: string; border: string; solid: string }> = {
   student: {
@@ -19,6 +20,12 @@ const ACCENTS: Record<PortalId, { text: string; soft: string; border: string; so
     soft: 'bg-sky-50 dark:bg-sky-950/40',
     border: 'border-sky-200 dark:border-sky-900',
     solid: 'bg-sky-600 hover:bg-sky-500',
+  },
+  guardian: {
+    text: 'text-rose-600 dark:text-rose-300',
+    soft: 'bg-rose-50 dark:bg-rose-950/40',
+    border: 'border-rose-200 dark:border-rose-900',
+    solid: 'bg-rose-600 hover:bg-rose-500',
   },
   teacher: {
     text: 'text-emerald-600 dark:text-emerald-300',
@@ -57,6 +64,8 @@ export function PortalAnnouncementsScreen({
   description?: string;
   canCreate?: boolean;
 }) {
+  const { canCreate: canCreatePerm } = useModulePermissions(`portal_${scope}_announcements`);
+  const allowCreate = Boolean(canCreate) && canCreatePerm;
   const { data, loading, error, refresh } = usePortalExtras<{ announcements: PortalAnnouncement[] }>(scope);
   const [open, setOpen] = useState(false);
   const [formTitle, setFormTitle] = useState('');
@@ -103,7 +112,7 @@ export function PortalAnnouncementsScreen({
         title={title}
         description={description}
         actions={
-          canCreate ? (
+          allowCreate ? (
             <PortButton variant="primary" onClick={() => setOpen(true)}>
               <Plus size={15} /> New announcement
             </PortButton>
@@ -167,7 +176,7 @@ export function PortalAnnouncementsScreen({
         </>
       )}
 
-      {canCreate && (
+      {allowCreate && (
         <FormDialog
           open={open}
           title="New announcement"

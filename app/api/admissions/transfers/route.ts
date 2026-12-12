@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { requireDashboardUser, dashboardError } from '@/lib/dashboard-api';
+import { logAccountWork } from '@/lib/audit';
+import { requestMeta } from '@/lib/system-access';
 import { str } from '@/lib/portal-api';
+import { notifyGuardiansForStudent } from '@/lib/guardian-notify';
 
 type AffairRow = {
   id: string;
@@ -135,6 +138,9 @@ export async function POST(request: Request) {
       .eq('student_id', studentId)
       .maybeSingle();
 
+    let transferId: string;
+    let historyAction: 'insert' | 'update' = 'insert';
+
     if (existing && (existing as { id: string }).id) {
       const update = admin
         .from('student_affairs')
@@ -146,28 +152,70 @@ export async function POST(request: Request) {
         .eq('id', (existing as { id: string }).id);
       const { error } = await update;
       if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-      return NextResponse.json({ ok: true, id: (existing as { id: string }).id });
+      transferId = (existing as { id: string }).id;
+      historyAction = 'update';
+    } else {
+      const { data, error } = await admin
+        .from('student_affairs')
+        .insert({
+          student_id: studentId,
+          enrollment_status: 'transferred',
+          admission_date: date,
+          notes: JSON.stringify(meta),
+          created_at: now,
+          updated_at: now,
+        })
+        .select('id')
+        .maybeSingle();
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      transferId = (data as { id: string } | null)?.id ?? studentId;
     }
-
-    const { data, error } = await admin
-      .from('student_affairs')
-      .insert({
-        student_id: studentId,
-        enrollment_status: 'transferred',
-        admission_date: date,
-        notes: JSON.stringify(meta),
-        created_at: now,
-        updated_at: now,
-      })
-      .select('id')
-      .maybeSingle();
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
     if (direction === 'out') {
       await admin.from('students').update({ status: 'transferred', updated_at: now }).eq('id', studentId);
     }
 
-    return NextResponse.json({ ok: true, id: (data as { id: string } | null)?.id ?? null }, { status: 201 });
+    const metaReq = requestMeta(request);
+    await logAccountWork(
+      {
+        admin,
+        userId: auth.session.userId,
+        tenantId,
+        ipAddress: metaReq.ipAddress,
+        userAgent: metaReq.userAgent,
+      },
+      {
+        action: 'transfer',
+        entityType: 'student_transfer',
+        entityId: transferId,
+        tableName: 'student_affairs',
+        historyAction,
+        details: { student_id: studentId, ...meta },
+        newValues: meta as unknown as Record<string, unknown>,
+      }
+    );
+
+    try {
+      await notifyGuardiansForStudent({
+        admin,
+        studentId,
+        channel: 'enrollment',
+        priority: 'high',
+        title: 'Student transfer recorded',
+        message: `A ${direction === 'in' ? 'incoming' : 'outgoing'} transfer was recorded${
+          meta.to ? ` to ${meta.to}` : ''
+        }.`,
+        actionUrl: '/guardian/children',
+        data: meta as unknown as Record<string, unknown>,
+      });
+    } catch {
+      /* best-effort */
+    }
+
+    return NextResponse.json(
+      { ok: true, id: transferId },
+      { status: historyAction === 'update' ? 200 : 201 }
+    );
   } catch (error: unknown) {
     return dashboardError(error, 'Failed to record transfer');
   }

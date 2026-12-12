@@ -9,7 +9,7 @@ export async function GET() {
     const supabase = await createClient();
     let { data: profiles, error } = await supabase
       .from('users')
-      .select('id, email, full_name, phone, role, is_active, tenant_id, created_at')
+      .select('id, email, full_name, phone, role, is_active, tenant_id, created_at, avatar_url')
       .is('deleted_at', null)
       .order('created_at', { ascending: false })
       .limit(200);
@@ -17,7 +17,7 @@ export async function GET() {
     if (error && /deleted_at/i.test(error.message)) {
       const retry = await supabase
         .from('users')
-        .select('id, email, full_name, phone, role, is_active, tenant_id, created_at')
+        .select('id, email, full_name, phone, role, is_active, tenant_id, created_at, avatar_url')
         .order('created_at', { ascending: false })
         .limit(200);
       profiles = retry.data;
@@ -97,6 +97,32 @@ export async function POST(request: Request) {
     }
 
     const roleSlug = role.slug || role.name;
+
+    if (tenantId) {
+      const staffRole = !['student', 'guardian', 'parent'].includes(
+        String(roleSlug).toLowerCase()
+      );
+      if (staffRole) {
+        const { assertPlanAllows } = await import('@/lib/subscription-limits');
+        const { createSupabaseAdminClient } = await import('@/lib/supabase/admin');
+        const limit = await assertPlanAllows(
+          createSupabaseAdminClient(),
+          tenantId,
+          'staff'
+        );
+        if (!limit.ok) {
+          return NextResponse.json(
+            {
+              error: limit.message,
+              code: limit.code,
+              usage: limit.usage,
+              limit: limit.limit,
+            },
+            { status: 403 }
+          );
+        }
+      }
+    }
 
     const { data: profile, error: profileError } = await supabase
       .from('users')

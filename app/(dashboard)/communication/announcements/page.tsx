@@ -9,6 +9,7 @@ import {
   ErrorBanner,
   FormDialog,
   FormDialogFooter,
+  ImageThumbs,
   InputField,
   ListPageShell,
   RowActions,
@@ -20,6 +21,7 @@ import {
 import { toast } from '@/components/ui/Toast';
 import { useListQuery } from '@/hooks/useListQuery';
 import { useLiveRefresh } from '@/hooks/useLiveRefresh';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import {
   ANNOUNCEMENT_STATUSES,
   ANNOUNCEMENT_TYPES,
@@ -60,8 +62,9 @@ const YES_NO = [
 ];
 
 export default function AnnouncementsPage() {
+  const { canCreate, canEdit, canDelete } = useModulePermissions('announcements');
+  const canManage = canCreate || canEdit || canDelete;
   const [items, setItems] = useState<AnnouncementRow[]>([]);
-  const [canManage, setCanManage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState('');
@@ -82,7 +85,6 @@ export default function AnnouncementsPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to load announcements');
       setItems(Array.isArray(data.items) ? data.items : []);
-      setCanManage(Boolean(data.can_manage));
       setError(null);
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Failed to load announcements';
@@ -210,7 +212,7 @@ export default function AnnouncementsPage() {
       <ListPageShell
         title="Announcements"
         description="Publish announcements to students, guardians, teachers, and staff. Publishing sends an in-app notification to the audience."
-        primaryAction={canManage ? { label: 'New Announcement', onClick: openCreate } : undefined}
+        primaryAction={canCreate ? { label: 'New Announcement', onClick: openCreate } : undefined}
         search={list.search}
         onSearchChange={list.setSearch}
         searchPlaceholder="Search announcements…"
@@ -237,6 +239,12 @@ export default function AnnouncementsPage() {
         ]}
         loading={loading}
         columns={[
+          {
+            key: 'images',
+            header: 'Images',
+            className: 'w-[7rem]',
+            render: (r) => <ImageThumbs images={[r.banner_image_url]} alt={r.title} />,
+          },
           {
             key: 'title',
             header: 'Announcement',
@@ -271,8 +279,8 @@ export default function AnnouncementsPage() {
             render: (r) => (
               <RowActions
                 items={[{ key: 'view', label: 'Details', icon: <Eye size={16} />, onClick: () => setViewing(r) }]}
-                onEdit={canManage ? () => openEdit(r) : undefined}
-                onDelete={canManage ? () => setDeleting(r) : undefined}
+                onEdit={canEdit ? () => openEdit(r) : undefined}
+                onDelete={canDelete ? () => setDeleting(r) : undefined}
               />
             ),
           },

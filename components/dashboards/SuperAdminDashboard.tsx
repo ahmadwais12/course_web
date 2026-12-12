@@ -7,6 +7,7 @@ import type { ChartConfig } from '@/components/ui/chart';
 import {
   DataTable,
   ErrorBanner,
+  ImageThumbs,
   PageHeader,
   PortButton,
   StatusChip,
@@ -99,6 +100,12 @@ export default function SuperAdminDashboard() {
       </div>
       <DataTable
         columns={[
+          {
+            key: 'images',
+            header: 'Images',
+            className: 'w-[7rem]',
+            render: (r) => <ImageThumbs images={[r.logo_url, r.cover_url]} alt={r.name} />,
+          },
           { key: 'name', header: 'Business', render: (r) => r.name || '—' },
           { key: 'slug', header: 'Public URL', render: (r) => publicBusinessPath(r.slug) },
           { key: 'plan', header: 'Plan', render: (r) => (r.plan || 'standard').toUpperCase() },

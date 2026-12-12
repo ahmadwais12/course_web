@@ -23,25 +23,13 @@ export const SYSTEM_ROLES = [
 
 export type SystemRoleId = (typeof SYSTEM_ROLES)[number]['id'];
 
-/** Default permission modules used on the Permissions page */
-export const PERMISSION_MODULES = [
-  { id: 'dashboard', label: 'Dashboard' },
-  { id: 'students', label: 'Students' },
-  { id: 'teachers', label: 'Teachers' },
-  { id: 'courses', label: 'Courses' },
-  { id: 'attendance', label: 'Attendance' },
-  { id: 'exams', label: 'Exams & Grades' },
-  { id: 'finance', label: 'Finance & Payments' },
-  { id: 'payroll', label: 'Payroll & Salaries' },
-  { id: 'library', label: 'Library' },
-  { id: 'hr', label: 'HR & Staff' },
-  { id: 'reports', label: 'Reports' },
-  { id: 'settings', label: 'Settings' },
-  { id: 'users', label: 'User Management' },
-  { id: 'tenants', label: 'Tenants & Branches' },
-] as const;
-
-export const PERMISSION_ACTIONS = ['view', 'create', 'edit', 'delete'] as const;
+/** Re-export canonical module catalog (Karwann-style CRUD). */
+export {
+  PERMISSION_MODULES,
+  DEFAULT_PERMISSION_ACTIONS as PERMISSION_ACTIONS,
+  FULL_ACCESS_ROLE_SLUGS,
+  allDefaultPermissionNames,
+} from '@/lib/permission-modules';
 
 /** Display name → machine slug for roles.slug / users.role */
 export function toRoleSlug(value: string) {

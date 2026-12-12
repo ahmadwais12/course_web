@@ -21,6 +21,7 @@ import {
 } from '@/components/ports';
 import { toast } from '@/components/ui/Toast';
 import { useListQuery } from '@/hooks/useListQuery';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { ASSET_STATUSES, DEPRECIATION_METHODS, computeDepreciation } from '@/lib/asset-options';
 import { parseAmount } from '@/lib/format';
 
@@ -86,6 +87,7 @@ const blank = {
 };
 
 export default function AssetsPage({ trash = false }: { trash?: boolean }) {
+  const { canCreate, canEdit, canDelete } = useModulePermissions('assets');
   const [items, setItems] = useState<Asset[]>([]);
   const [holders, setHolders] = useState<Option[]>([]);
   const [projects, setProjects] = useState<Option[]>([]);
@@ -262,7 +264,7 @@ export default function AssetsPage({ trash = false }: { trash?: boolean }) {
             : 'Registered fixed assets with a tag, holder, category, project, and status. Delete moves an asset to trash.'
         }
         primaryAction={
-          trash
+          trash || !canCreate
             ? undefined
             : {
                 label: 'New asset',
@@ -379,18 +381,36 @@ export default function AssetsPage({ trash = false }: { trash?: boolean }) {
                     <RowActions
                       items={[
                         { key: 'view', label: 'Details', icon: <Eye size={16} />, onClick: () => setViewing(asset) },
-                        { key: 'restore', label: 'Restore', icon: <RotateCcw size={16} />, onClick: () => patch(asset.id, 'restore') },
+                        ...(canEdit
+                          ? [
+                              {
+                                key: 'restore',
+                                label: 'Restore',
+                                icon: <RotateCcw size={16} />,
+                                onClick: () => patch(asset.id, 'restore'),
+                              },
+                            ]
+                          : []),
                       ]}
-                      overflow={[
-                        {
-                          key: 'purge',
-                          label: 'Delete forever',
-                          icon: <Trash2 size={16} />,
-                          danger: true,
-                          onClick: () =>
-                            ask('Delete forever', `Permanently delete ${asset.asset_name}?`, 'Delete forever', () => patch(asset.id, 'purge')),
-                        },
-                      ]}
+                      overflow={
+                        canDelete
+                          ? [
+                              {
+                                key: 'purge',
+                                label: 'Delete forever',
+                                icon: <Trash2 size={16} />,
+                                danger: true,
+                                onClick: () =>
+                                  ask(
+                                    'Delete forever',
+                                    `Permanently delete ${asset.asset_name}?`,
+                                    'Delete forever',
+                                    () => patch(asset.id, 'purge')
+                                  ),
+                              },
+                            ]
+                          : undefined
+                      }
                     />
                   </div>
                 );
@@ -402,7 +422,7 @@ export default function AssetsPage({ trash = false }: { trash?: boolean }) {
                       { key: 'copy', label: 'Copy tag', icon: <Copy size={16} />, onClick: () => copyTag(asset) },
                       { key: 'view', label: 'Details', icon: <Eye size={16} />, onClick: () => setViewing(asset) },
                     ]}
-                    onEdit={() => startEdit(asset)}
+                    onEdit={canEdit ? () => startEdit(asset) : undefined}
                     overflow={[
                       { key: 'qr', label: 'Download QR code', icon: <QrCode size={16} />, onClick: () => setQrAsset(asset) },
                       {
@@ -411,20 +431,24 @@ export default function AssetsPage({ trash = false }: { trash?: boolean }) {
                         icon: <ArrowLeftRight size={16} />,
                         onClick: () => router.push(`/inventory/transfers?asset=${asset.id}`),
                       },
-                      {
-                        key: 'delete',
-                        label: 'Delete',
-                        icon: <Trash2 size={16} />,
-                        danger: true,
-                        onClick: () =>
-                          ask('Move to trash', `Move ${asset.asset_name} to trash?`, 'Move to trash', async () => {
-                            const res = await fetch(`/api/inventory/assets/${asset.id}`, { method: 'DELETE' });
-                            const data = await res.json().catch(() => ({}));
-                            if (!res.ok) throw new Error(data.error || 'Delete failed');
-                            toast.success('Moved to trash');
-                            await load();
-                          }),
-                      },
+                      ...(canDelete
+                        ? [
+                            {
+                              key: 'delete',
+                              label: 'Delete',
+                              icon: <Trash2 size={16} />,
+                              danger: true,
+                              onClick: () =>
+                                ask('Move to trash', `Move ${asset.asset_name} to trash?`, 'Move to trash', async () => {
+                                  const res = await fetch(`/api/inventory/assets/${asset.id}`, { method: 'DELETE' });
+                                  const data = await res.json().catch(() => ({}));
+                                  if (!res.ok) throw new Error(data.error || 'Delete failed');
+                                  toast.success('Moved to trash');
+                                  await load();
+                                }),
+                            },
+                          ]
+                        : []),
                     ]}
                   />
                 </div>

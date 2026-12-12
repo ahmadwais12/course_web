@@ -69,7 +69,7 @@ export default function FinancialDashboard({ stats }: { stats?: any }) {
         </div>
         <DashboardPieChart title="Payment status" data={statusChart} config={STATUS_CONFIG} />
       </div>
-      <DataTable
+      <DataTable<any>
         columns={[
           { key: 'customer', header: 'Record', render: (r) => r.customer || '—' },
           { key: 'deal', header: 'Type', render: (r) => r.deal || '—' },

@@ -66,12 +66,28 @@ export async function POST(request: Request) {
       profile = created;
     }
 
+    // This endpoint is called only after a successful password sign-in. Clearing
+    // the flag here makes a fresh credential check the only way back in.
+    const admin = createSupabaseAdminClient();
+    const { data: control, error: controlError } = await admin.from('users')
+      .select('require_reauth, require_reauth_at').eq('id', user.id).maybeSingle();
+    if (controlError && !/require_reauth/i.test(controlError.message)) {
+      return NextResponse.json({ error: controlError.message }, { status: 500 });
+    }
+    const reauthenticated = Boolean(control?.require_reauth && control.require_reauth_at && user.last_sign_in_at &&
+      Date.parse(user.last_sign_in_at) >= Date.parse(control.require_reauth_at));
+    const { error: reauthError } = reauthenticated
+      ? await admin.from('users').update({ require_reauth: false, require_reauth_at: null }).eq('id', user.id)
+      : { error: null };
+    if (reauthError && !/require_reauth/i.test(reauthError.message)) {
+      return NextResponse.json({ error: reauthError.message }, { status: 500 });
+    }
+
     // Record successful sign-in when the client asks for it (login form / fresh session).
     const body = await request.json().catch(() => ({}));
     const recordLogin = body?.record_login === true || body?.record_login === '1';
     if (recordLogin) {
       const meta = requestMeta(request);
-      const admin = createSupabaseAdminClient();
       await recordLoginEvent({
         admin,
         eventType: 'login',

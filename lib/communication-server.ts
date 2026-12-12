@@ -13,7 +13,7 @@ import {
 type AdminClient = ReturnType<typeof createSupabaseAdminClient>;
 
 export const ANNOUNCEMENT_SELECT =
-  'id, title, content, type, audience, priority, status, is_pinned, publish_date, expiry_date, created_by, created_at, updated_at';
+  'id, title, content, type, audience, priority, status, is_pinned, publish_date, expiry_date, created_by, created_at, updated_at, banner_image_url';
 
 export function toAnnouncementRow(
   row: Record<string, unknown>,
@@ -35,6 +35,7 @@ export function toAnnouncementRow(
     created_by_name: createdBy ? names.get(createdBy) ?? null : null,
     created_at: row.created_at ? String(row.created_at) : null,
     updated_at: row.updated_at ? String(row.updated_at) : null,
+    banner_image_url: row.banner_image_url ? String(row.banner_image_url) : null,
   };
 }
 

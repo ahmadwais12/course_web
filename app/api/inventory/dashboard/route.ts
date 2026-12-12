@@ -7,7 +7,7 @@ export async function GET(request: Request) {
   if (denied) return denied;
   try {
     const params = new URL(request.url).searchParams;
-    return NextResponse.json(inventoryDashboard({
+    return NextResponse.json(await inventoryDashboard({
       from: params.get('from'),
       to: params.get('to'),
       stockStatus: params.get('stockStatus'),

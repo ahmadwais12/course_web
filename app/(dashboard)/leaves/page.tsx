@@ -16,6 +16,7 @@ import {
 } from '@/components/ports';
 import { Check, X } from 'lucide-react';
 import { useListQuery } from '@/hooks/useListQuery';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { toast } from '@/components/ui/Toast';
 
 type RequesterType = 'student' | 'employee';
@@ -53,6 +54,7 @@ function daysBetween(start?: string | null, end?: string | null) {
 }
 
 export default function LeaveRequestsPage() {
+  const { canCreate, canEdit } = useModulePermissions('leaves');
   const [items, setItems] = useState<LeaveItem[]>([]);
   const [me, setMe] = useState<Me>({ kind: null });
   const [loading, setLoading] = useState(true);
@@ -238,7 +240,9 @@ export default function LeaveRequestsPage() {
       <ListPageShell
         title="Leave Requests"
         description="Student and employee leave requests with teacher and manager approval"
-        primaryAction={me.kind ? { label: 'New Request', onClick: openAdd } : undefined}
+        primaryAction={
+          canCreate && me.kind ? { label: 'New Request', onClick: openAdd } : undefined
+        }
         search={list.search}
         onSearchChange={list.setSearch}
         searchPlaceholder="Search name, code, type, or reason…"
@@ -330,7 +334,7 @@ export default function LeaveRequestsPage() {
             key: 'actions',
             header: 'Actions',
             render: (r) =>
-              r.can_approve ? (
+              r.can_approve && canEdit ? (
                 <RowActions
                   items={[
                     {

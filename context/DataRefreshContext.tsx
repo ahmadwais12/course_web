@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { createClient } from '@/lib/supabase/client';
+import { API_MUTATED_EVENT } from '@/lib/client-fetch-cache';
 
 type DataRefreshContextValue = {
   tick: number;
@@ -13,19 +13,16 @@ const DataRefreshContext = createContext<DataRefreshContextValue>({
   notify: () => {},
 });
 
-const SKIP_NOTIFY = /\/api\/(auth\/sync|analytics\/|messaging\/|notifications)/i;
-
-function isMutatingMethod(method?: string) {
-  const value = (method || 'GET').toUpperCase();
-  return value === 'POST' || value === 'PUT' || value === 'PATCH' || value === 'DELETE';
-}
-
-function requestUrl(input: RequestInfo | URL) {
-  if (typeof input === 'string') return input;
-  if (input instanceof URL) return input.href;
-  return input.url;
-}
-
+/**
+ * Bumps a counter after a successful mutation so the current page remounts and
+ * reloads fresh data. The shared fetch cache is cleared by the mutation layer,
+ * so that reload never serves stale records.
+ *
+ * This used to also subscribe to 15 realtime tables and remount the whole page
+ * on any remote change; that kept every page busy for no visible benefit, so
+ * automatic cross-user refresh was removed in favour of explicit mutation
+ * refreshes.
+ */
 export function DataRefreshProvider({ children }: { children: React.ReactNode }) {
   const [tick, setTick] = useState(0);
   const timerRef = useRef<number | null>(null);
@@ -41,58 +38,10 @@ export function DataRefreshProvider({ children }: { children: React.ReactNode })
   }, []);
 
   useEffect(() => {
-    const originalFetch = window.fetch.bind(window);
-    window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-      const method = init?.method || (input instanceof Request ? input.method : 'GET');
-      const url = requestUrl(input);
-      const isGet = !isMutatingMethod(method);
-      const nextInit: RequestInit = {
-        ...init,
-        cache: isGet ? 'no-store' : init?.cache,
-      };
-      const response = await originalFetch(input, nextInit);
-      if (
-        response.ok &&
-        isMutatingMethod(method) &&
-        url.includes('/api/') &&
-        !SKIP_NOTIFY.test(url)
-      ) {
-        notify();
-      }
-      return response;
-    };
-
-    const supabase = createClient();
-    const liveTables = [
-      'tenants',
-      'users',
-      'roles',
-      'permissions',
-      'students',
-      'courses',
-      'classes',
-      'grades',
-      'payments',
-      'staff',
-      'business_plans',
-      'business_types',
-      'messaging_types',
-      'notifications',
-      'student_levels',
-    ];
-    let channel = supabase.channel('dreamflow-live-data');
-    for (const table of liveTables) {
-      channel = channel.on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table },
-        () => notify()
-      );
-    }
-    channel.subscribe();
-
+    const onMutated = () => notify();
+    window.addEventListener(API_MUTATED_EVENT, onMutated);
     return () => {
-      window.fetch = originalFetch;
-      supabase.removeChannel(channel);
+      window.removeEventListener(API_MUTATED_EVENT, onMutated);
       if (timerRef.current) window.clearTimeout(timerRef.current);
     };
   }, [notify]);

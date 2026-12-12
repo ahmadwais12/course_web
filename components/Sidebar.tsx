@@ -18,6 +18,8 @@ import {
   type SidebarItem,
   type SidebarSection,
 } from '@/lib/sidebar-nav';
+import { viewPermissionForHref } from '@/lib/route-permissions';
+import { isPlatformRole } from '@/lib/platform-access';
 import { PORTALS, portalsForNav } from '@/lib/portals';
 
 function activeSectionIds(pathname: string) {
@@ -43,7 +45,7 @@ export default function Sidebar({ role }: { role?: string }) {
   const [isOpen, setIsOpen] = useState(false);
   const pathname = usePathname() || '/dashboard';
   const { t, lang, isRTL } = useLanguage();
-  const { can, abilities, loading: permsLoading } = usePermissions();
+  const { can, loading: permsLoading } = usePermissions();
 
   const [openSections, setOpenSections] = useState<Set<string>>(
     () =>
@@ -72,14 +74,26 @@ export default function Sidebar({ role }: { role?: string }) {
 
   const { status: aiStatus } = useAIStatus(lang);
 
-  const canSee = (section: SidebarSection) =>
-    !section.permission || permsLoading || abilities.length === 0 || can(section.permission);
+  const canSeeModuleItem = (item: SidebarItem) => {
+    if (permsLoading || isPlatformRole(role)) return true;
+    const viewPerm = viewPermissionForHref(item.href);
+    if (!viewPerm) return true;
+    return can(viewPerm);
+  };
 
   const canSeeItem = (item: SidebarItem) => {
+    if (!canSeeModuleItem(item)) return false;
     if (!item.requires) return true;
     if (item.requires === 'aiPlatformAdmin') return Boolean(aiStatus?.isPlatformAdmin);
     if (item.requires === 'aiOrgAdmin') return Boolean(aiStatus?.canManageOrganization);
     return Boolean(aiStatus?.available || aiStatus?.isPlatformAdmin);
+  };
+
+  const canSee = (section: SidebarSection) => {
+    if (section.groups?.length) {
+      return section.groups.some((group) => group.items.some(canSeeItem));
+    }
+    return section.items.some(canSeeItem);
   };
 
   const portalIds = portalsForNav(role);
@@ -111,13 +125,13 @@ export default function Sidebar({ role }: { role?: string }) {
     );
   };
 
-  const renderNavLink = (item: SidebarItem, prefetch: boolean) => {
+  const renderNavLink = (item: SidebarItem) => {
     const isActive = isNavItemActive(pathname, item);
     return (
       <Link
         key={item.href}
         href={item.href}
-        prefetch={prefetch}
+        prefetch
         scroll={false}
         onClick={() => setIsOpen(false)}
         className={cn(
@@ -328,7 +342,7 @@ export default function Sidebar({ role }: { role?: string }) {
                                 >
                                   <div className="min-h-0 overflow-hidden">
                                     <div className="mt-1 ms-2 space-y-1 border-s border-border ps-2">
-                                      {groupItems.map((item) => renderNavLink(item, groupOpen))}
+                                      {groupItems.map((item) => renderNavLink(item))}
                                     </div>
                                   </div>
                                 </div>
@@ -338,7 +352,7 @@ export default function Sidebar({ role }: { role?: string }) {
                         </div>
                       ) : (
                         <div className="mt-1 ms-2 space-y-1 border-s border-border ps-2">
-                          {items.map((item) => renderNavLink(item, sectionOpen))}
+                          {items.map((item) => renderNavLink(item))}
                         </div>
                       )}
                     </div>

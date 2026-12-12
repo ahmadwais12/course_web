@@ -10,6 +10,7 @@ import {
 
 type StaffRow = {
   id: string;
+  profile_id: string | null;
   full_name: string | null;
   employee_code: string | null;
   email: string | null;
@@ -20,10 +21,12 @@ type StaffRow = {
   status: string | null;
   join_date: string | null;
   contract_type: string | null;
+  photo_url: string | null;
 };
 
 type TeacherRow = {
   id: string;
+  profile_id: string | null;
   full_name: string | null;
   employee_code: string | null;
   email: string | null;
@@ -34,6 +37,7 @@ type TeacherRow = {
   status: string | null;
   join_date: string | null;
   contract_type: string | null;
+  photo_url: string | null;
 };
 
 type DepartmentRow = { id: string; name: string | null };
@@ -49,7 +53,7 @@ export async function GET() {
         const query = admin
           .from('staff')
           .select(
-            'id, full_name, employee_code, email, phone, designation, department, salary, status, join_date, contract_type'
+            'id, profile_id, full_name, employee_code, email, phone, designation, department, salary, status, join_date, contract_type, photo_url'
           )
           .order('join_date', { ascending: false });
         return tenantId ? query.eq('tenant_id', tenantId) : query;
@@ -58,7 +62,7 @@ export async function GET() {
         const query = admin
           .from('teachers')
           .select(
-            'id, full_name, employee_code, email, phone, specialization, department_id, salary, status, join_date, contract_type'
+            'id, profile_id, full_name, employee_code, email, phone, specialization, department_id, salary, status, join_date, contract_type, photo_url'
           )
           .order('join_date', { ascending: false });
         return tenantId ? query.eq('tenant_id', tenantId) : query;
@@ -73,6 +77,29 @@ export async function GET() {
     if (teacherRes.error) {
       return NextResponse.json({ error: teacherRes.error.message }, { status: 500 });
     }
+
+    const staffRows = (staffRes.data ?? []) as StaffRow[];
+    const teacherRows = (teacherRes.data ?? []) as TeacherRow[];
+    const profileIds = [
+      ...new Set(
+        [...staffRows, ...teacherRows]
+          .map((row) => row.profile_id)
+          .filter(Boolean) as string[]
+      ),
+    ];
+    const avatarByUser = new Map<string, string>();
+    if (profileIds.length) {
+      const { data: profileRows } = await admin
+        .from('users')
+        .select('id, avatar_url')
+        .in('id', profileIds);
+      for (const profile of (profileRows ?? []) as { id: string; avatar_url: string | null }[]) {
+        if (profile.avatar_url) avatarByUser.set(profile.id, profile.avatar_url);
+      }
+    }
+    const photoFor = (row: StaffRow | TeacherRow) =>
+      row.photo_url ??
+      (row.profile_id ? avatarByUser.get(row.profile_id) ?? null : null);
 
     const departmentById = new Map(
       ((departmentRes.data ?? []) as DepartmentRow[]).map((row) => [row.id, str(row.name) ?? ''])
@@ -96,6 +123,7 @@ export async function GET() {
         joinDate: row.join_date,
         contractType: str(row.contract_type) ?? 'contract',
         specialization: null as string | null,
+        photoUrl: photoFor(row),
       })),
       ...((teacherRes.data ?? []) as TeacherRow[]).map((row) => {
         const specialization = str(row.specialization);
@@ -116,6 +144,7 @@ export async function GET() {
           joinDate: row.join_date,
           contractType: str(row.contract_type) ?? 'contract',
           specialization,
+          photoUrl: photoFor(row),
         };
       }),
     ].sort((a, b) => a.name.localeCompare(b.name));

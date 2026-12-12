@@ -110,6 +110,12 @@ export async function PATCH(request: Request, { params }: Params) {
         .single();
 
       if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      try {
+        const { syncBusinessRegistry } = await import('@/lib/business-registry');
+        await syncBusinessRegistry(supabase, data as Parameters<typeof syncBusinessRegistry>[1]);
+      } catch {
+        /* registry sync is best-effort until migration is applied */
+      }
       return NextResponse.json(withBusinessMeta(data));
     }
 
@@ -180,6 +186,13 @@ export async function PATCH(request: Request, { params }: Params) {
     }
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (!data) return NextResponse.json({ error: 'Business not found' }, { status: 404 });
+    try {
+      const { syncBusinessRegistry } = await import('@/lib/business-registry');
+      await syncBusinessRegistry(supabase, data as Parameters<typeof syncBusinessRegistry>[1]);
+    } catch {
+      /* registry sync is best-effort until migration is applied */
+    }
     return NextResponse.json(withBusinessMeta(data));
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to update business';
@@ -235,6 +248,12 @@ export async function DELETE(request: Request, { params }: Params) {
 
     if ('error' in result) {
       return NextResponse.json({ error: result.error }, { status: result.status });
+    }
+    try {
+      const { softDeleteBusinessRegistry } = await import('@/lib/business-registry');
+      await softDeleteBusinessRegistry(supabase, id, access.user.id);
+    } catch {
+      /* registry sync is best-effort until migration is applied */
     }
     return NextResponse.json({ ok: true, soft_deleted: true });
   } catch (error: unknown) {

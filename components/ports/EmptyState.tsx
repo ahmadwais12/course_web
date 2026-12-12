@@ -6,6 +6,8 @@ import { cn } from '@/lib/utils';
 
 type EmptyStateProps = {
   message?: string;
+  title?: string;
+  description?: string;
   className?: string;
   children?: React.ReactNode;
 };
@@ -13,6 +15,8 @@ type EmptyStateProps = {
 /** Centered empty / no-data placeholder */
 export default function EmptyState({
   message = 'No data found.',
+  title,
+  description,
   className,
   children,
 }: EmptyStateProps) {
@@ -21,7 +25,16 @@ export default function EmptyState({
       <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-muted text-muted-foreground">
         <Inbox size={20} />
       </span>
-      <p className="m-0 text-sm text-muted-foreground">{message}</p>
+      {title ? (
+        <>
+          <p className="m-0 text-sm font-semibold text-foreground">{title}</p>
+          {description ? (
+            <p className="m-0 mt-1 text-sm text-muted-foreground">{description}</p>
+          ) : null}
+        </>
+      ) : (
+        <p className="m-0 text-sm text-muted-foreground">{message}</p>
+      )}
       {children}
     </div>
   );

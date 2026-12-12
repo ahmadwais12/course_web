@@ -35,6 +35,9 @@ export type BusinessPlanRow = {
   max_users: number | null;
   max_storage_mb: number | null;
   max_branches: number | null;
+  max_students: number | null;
+  max_guardians: number | null;
+  max_staff: number | null;
   features: string[];
   sort_order: number;
   created_at: string;
@@ -124,6 +127,22 @@ export function hydrateBusinessPlan(
     max_users: numberOrNull(row.max_users, null),
     max_storage_mb: numberOrNull(row.max_storage_mb, null),
     max_branches: numberOrNull(row.max_branches, null),
+    max_students: numberOrNull(
+      (row as { max_students?: number | null }).max_students,
+      numberOrNull(row.max_users, null) == null
+        ? null
+        : (numberOrNull(row.max_users, null) as number) * 20
+    ),
+    max_guardians: numberOrNull(
+      (row as { max_guardians?: number | null }).max_guardians,
+      numberOrNull(row.max_users, null) == null
+        ? null
+        : (numberOrNull(row.max_users, null) as number) * 15
+    ),
+    max_staff: numberOrNull(
+      (row as { max_staff?: number | null }).max_staff,
+      numberOrNull(row.max_users, null)
+    ),
     features: parsePlanFeatures(row.features),
     sort_order: numberOrZero(row.sort_order, 0),
     created_at: createdAt,
@@ -147,6 +166,9 @@ export const DEFAULT_BUSINESS_PLANS: Omit<BusinessPlanRow, 'created_at' | 'updat
     max_users: 50,
     max_storage_mb: 1024,
     max_branches: 1,
+    max_students: 1000,
+    max_guardians: 750,
+    max_staff: 50,
     features: ['Core dashboard', 'Students & courses', 'Email support'],
     sort_order: 1,
   },
@@ -165,6 +187,9 @@ export const DEFAULT_BUSINESS_PLANS: Omit<BusinessPlanRow, 'created_at' | 'updat
     max_users: 200,
     max_storage_mb: 5120,
     max_branches: 5,
+    max_students: 4000,
+    max_guardians: 3000,
+    max_staff: 200,
     features: ['Everything in Standard', 'Branches', 'Reports', 'Priority support'],
     sort_order: 2,
   },
@@ -183,6 +208,9 @@ export const DEFAULT_BUSINESS_PLANS: Omit<BusinessPlanRow, 'created_at' | 'updat
     max_users: null,
     max_storage_mb: 20480,
     max_branches: null,
+    max_students: null,
+    max_guardians: null,
+    max_staff: null,
     features: ['Everything in Pro', 'Unlimited users', 'Custom branding', 'Dedicated support'],
     sort_order: 3,
   },
@@ -236,6 +264,16 @@ export function normalizeBusinessPlan(
       'max_branches' in body
         ? numberOrNull(body.max_branches, null)
         : existing?.max_branches ?? null,
+    max_students:
+      'max_students' in body
+        ? numberOrNull(body.max_students, null)
+        : existing?.max_students ?? null,
+    max_guardians:
+      'max_guardians' in body
+        ? numberOrNull(body.max_guardians, null)
+        : existing?.max_guardians ?? null,
+    max_staff:
+      'max_staff' in body ? numberOrNull(body.max_staff, null) : existing?.max_staff ?? null,
     features,
     sort_order: numberOrZero(body.sort_order ?? existing?.sort_order, 0),
     created_at: existing?.created_at || now,
@@ -258,6 +296,9 @@ export function planTablePayload(plan: BusinessPlanRow) {
     max_users: plan.max_users,
     max_storage_mb: plan.max_storage_mb,
     max_branches: plan.max_branches,
+    max_students: plan.max_students,
+    max_guardians: plan.max_guardians,
+    max_staff: plan.max_staff,
     features: plan.features,
     sort_order: plan.sort_order,
     updated_at: plan.updated_at,

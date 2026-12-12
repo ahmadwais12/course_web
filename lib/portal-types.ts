@@ -450,8 +450,89 @@ export type PortalLeaveData = {
   canApprove: boolean;
 };
 
+export type PortalGuardianChild = {
+  id: string;
+  studentCode: string;
+  fullName: string;
+  photoUrl: string | null;
+  email: string | null;
+  phone: string | null;
+  className: string | null;
+  classGrade: string | null;
+  programName: string | null;
+  status: string | null;
+  studentLevel: string | null;
+  relationship: string | null;
+  isPrimary: boolean;
+  permissions?: {
+    receivesNotifications: boolean;
+    canViewAcademicRecords: boolean;
+    canViewFinancialRecords: boolean;
+    canPayFees: boolean;
+    canContactInstitute: boolean;
+    emergencyContact: boolean;
+  };
+  enrollmentDate: string | null;
+  attendancePercentage: number;
+  averageGrade: number;
+  totalFees: number;
+  paidAmount: number;
+  outstandingBalance: number;
+  attendance: PortalAttendance;
+  results: PortalGrade[];
+  finance: {
+    invoices: PortalInvoice[];
+    payments: PortalPayment[];
+    totals: {
+      billed: number;
+      paid: number;
+      outstanding: number;
+      overdue: number;
+    };
+  };
+  documents: PortalDocument[];
+};
+
+export type PortalGuardianAnnouncement = {
+  id: string;
+  title: string;
+  content: string | null;
+  type: string | null;
+  priority: string | null;
+  audience: string | null;
+  publishDate: string | null;
+  expiryDate: string | null;
+  isPinned: boolean;
+  attachmentUrl: string | null;
+  attachmentName: string | null;
+};
+
+export type PortalGuardianData = {
+  portal: 'guardian';
+  profile: PortalProfile;
+  guardian: {
+    id: string;
+    fullName: string | null;
+    phone: string | null;
+    email: string | null;
+    occupation: string | null;
+    address: string | null;
+    isGuardian: boolean;
+  } | null;
+  children: PortalGuardianChild[];
+  announcements: PortalGuardianAnnouncement[];
+  summary: {
+    children: number;
+    outstanding: number;
+    overdue: number;
+    averageAttendance: number;
+    averageGrade: number;
+  };
+};
+
 export type PortalDataMap = {
   student: PortalStudentData;
+  guardian: PortalGuardianData;
   teacher: PortalTeacherData;
   employee: PortalEmployeeData;
   leave: PortalLeaveData;
@@ -459,6 +540,7 @@ export type PortalDataMap = {
 
 export type PortalData =
   | PortalStudentData
+  | PortalGuardianData
   | PortalTeacherData
   | PortalEmployeeData
   | PortalLeaveData;

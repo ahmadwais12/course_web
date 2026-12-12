@@ -192,6 +192,12 @@ const inventoryGroups: SidebarGroup[] = [
     label: { en: 'Asset Management', dr: 'مدیریت دارایی‌ها', ps: 'د شتمنیو مدیریت' },
     items: [
       {
+        href: '/inventory/statuses',
+        icon: ClipboardList,
+        label: { en: 'Statuses', dr: 'وضعیت‌ها', ps: 'وضعیتونه' },
+        description: 'Review all asset, project, stock, and purchase statuses together.',
+      },
+      {
         href: '/inventory/assets',
         icon: Archive,
         label: { en: 'Assets', dr: 'دارایی‌ها', ps: 'شتمنۍ' },
@@ -981,6 +987,18 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
         description: 'Student enrollment, profile, and progress reports.',
       },
       {
+        href: '/analytics/branches',
+        icon: Activity,
+        label: { en: 'Branch Analytics', dr: 'تحلیل شعبه‌ها', ps: 'د څانګو تحلیل' },
+        description: 'Branch KPIs, enrollment trends, book stats, and comparisons.',
+      },
+      {
+        href: '/analytics/enrollment',
+        icon: BarChart3,
+        label: { en: 'Enrollment Analytics', dr: 'تحلیل ثبت‌نام', ps: 'د نوم‌لیکنې تحلیل' },
+        description: 'Enrollment trends by month, day, season, branch, and academic entities.',
+      },
+      {
         href: '/reports/attendance',
         icon: CalendarCheck,
         label: { en: 'Attendance Reports', dr: 'گزارشات حاضری', ps: 'د حاضرۍ راپورونه' },
@@ -1008,7 +1026,6 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
     id: 'users-security',
     icon: UserCog,
     label: { en: 'Users & Security', dr: 'کاربران و امنیت', ps: 'کاروونکي او امنیت' },
-    permission: 'Team',
     items: [
       {
         href: '/users',
@@ -1025,6 +1042,7 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
         href: '/users/permissions',
         icon: KeyRound,
         label: { en: 'Permissions', dr: 'مجوزها', ps: 'اجازې' },
+        description: 'Create module permissions. Assign them to roles from Roles.',
       },
       {
         href: '/logs',
@@ -1067,6 +1085,12 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
         description: 'Institute name, contact details, branding, and defaults.',
       },
       {
+        href: '/system/website',
+        icon: Globe,
+        label: { en: 'Website Content', dr: 'محتوای ویب‌سایت', ps: 'د وېبپاڼې منځپانګه' },
+        description: 'Edit every public page: home, businesses, features, modules, pricing, docs, download, and about.',
+      },
+      {
         href: '/system/localization',
         icon: Globe,
         label: { en: 'Localization', dr: 'بومی‌سازی', ps: 'محلي کول' },
@@ -1095,6 +1119,12 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
         icon: BellRing,
         label: { en: 'Notification Settings', dr: 'تنظیمات اعلان‌ها', ps: 'د خبرتیاوو ترتیبات' },
         description: 'Choose which events send in-app, SMS, and email notifications.',
+      },
+      {
+        href: '/system/session-management',
+        icon: KeyRound,
+        label: { en: 'Session Management', dr: 'Ø¯ Ù†ÙˆØ¨Øª Ù…Ø¯ÛŒØ±ÛŒØª', ps: 'Ø¯ Ø³ÛŒØ´Ù† Ù…Ø¯ÛŒØ±ÛŒØª' },
+        description: 'Set when users must sign in again to verify their identity.',
       },
       {
         href: '/ports/plans',

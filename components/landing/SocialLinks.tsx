@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useId } from 'react';
+import React from 'react';
 import { cn } from '@/lib/utils';
 import { SOCIAL_LINKS, type SocialPlatform } from '@/lib/branding';
 
@@ -15,79 +15,52 @@ const ICON_PATHS: Record<SocialPlatform, string> = {
     'M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419-.0189 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1568 2.4189Z',
 };
 
-const GRADIENTS: Record<SocialPlatform, string> = {
-  github: 'from-gray-700 to-gray-900',
-  linkedin: 'from-blue-600 to-blue-800',
-  youtube: 'from-red-600 to-red-800',
-  discord: 'from-indigo-600 to-indigo-800',
-};
-
 type SocialLink = { platform: SocialPlatform; label: string; href: string };
+
+const TILE_STYLES: Record<SocialPlatform, string> = {
+  github:
+    'bg-foreground/[0.06] text-foreground/70 hover:bg-[#24292f] hover:text-white dark:bg-white/10 dark:text-white/70',
+  linkedin: 'bg-[#0a66c2]/10 text-[#0a66c2] hover:bg-[#0a66c2] hover:text-white',
+  youtube: 'bg-[#ff0033]/10 text-[#ff0033] hover:bg-[#ff0033] hover:text-white',
+  discord: 'bg-[#5865f2]/10 text-[#5865f2] hover:bg-[#5865f2] hover:text-white',
+};
 
 type SocialLinksProps = {
   links?: SocialLink[];
   className?: string;
 };
 
-/** Squircle social icon dock (GitHub, LinkedIn, YouTube, Discord). */
+/** Compact social tiles for footers. */
 export default function SocialLinks({ links = SOCIAL_LINKS, className }: SocialLinksProps) {
-  const clipId = `squircle-${useId().replace(/:/g, '')}`;
   const visible = links.filter((link) => link.href);
   if (!visible.length) return null;
 
   return (
-    <nav aria-label="Social media" className={cn('relative inline-block', className)}>
-      <svg width={0} height={0} className="absolute" aria-hidden focusable="false">
-        <defs>
-          <clipPath id={clipId} clipPathUnits="objectBoundingBox">
-            <path d="M 0,0.5 C 0,0 0,0 0.5,0 S 1,0 1,0.5 1,1 0.5,1 0,1 0,0.5" />
-          </clipPath>
-        </defs>
-      </svg>
-
-      <div
-        aria-hidden
-        className="absolute inset-0 rounded-2xl border border-border bg-card/60 shadow-xl backdrop-blur-xl dark:border-white/10 dark:bg-black/20"
-      />
-
-      <ul className="relative flex items-end gap-x-2 p-2">
-        {visible.map((link) => (
-          <li key={link.platform}>
-            {/* clip-path lives on the inner face so the drop-shadow on the link is not clipped */}
-            <a
-              href={link.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={link.label}
-              title={link.label}
-              className={cn(
-                'block rounded-2xl outline-none drop-shadow-md transition-all duration-300 ease-out',
-                'hover:-translate-y-2 hover:scale-110 hover:drop-shadow-xl',
-                'focus-visible:-translate-y-2 focus-visible:scale-110 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-                'motion-reduce:transform-none motion-reduce:transition-none'
-              )}
-            >
-              <span
-                style={{ clipPath: `url(#${clipId})` }}
-                className={cn(
-                  'flex h-14 w-14 items-center justify-center bg-gradient-to-br',
-                  GRADIENTS[link.platform]
-                )}
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                  className="h-8 w-8 text-white"
-                  aria-hidden
-                  focusable="false"
-                >
-                  <path d={ICON_PATHS[link.platform]} />
-                </svg>
-              </span>
-            </a>
-          </li>
-        ))}
-      </ul>
+    <nav aria-label="Social media" className={cn('inline-flex items-center gap-1.5', className)}>
+      {visible.map((link) => (
+        <a
+          key={link.platform}
+          href={link.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={link.label}
+          title={link.label}
+          className={cn(
+            'inline-flex h-8 w-8 items-center justify-center rounded-[10px] border border-transparent outline-none transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transform-none',
+            TILE_STYLES[link.platform]
+          )}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            className="h-[15px] w-[15px]"
+            aria-hidden
+            focusable="false"
+          >
+            <path d={ICON_PATHS[link.platform]} />
+          </svg>
+        </a>
+      ))}
     </nav>
   );
 }

@@ -240,6 +240,9 @@ export default function AdminDashboard({ stats }: { stats: DashboardData | null 
             <PortButton variant="ghost" onClick={() => fetchDashboard()} disabled={loading}>
               Refresh
             </PortButton>
+            <PortButton variant="ghost" onClick={() => router.push('/system/website')}>
+              Website pages
+            </PortButton>
             <PortButton variant="primary" onClick={() => router.push('/students')}>
               View students
             </PortButton>

@@ -20,8 +20,13 @@ export const PRIVATE_APP_PAGES = [
   },
   {
     path: '/students/create',
-    title: 'Create Student & Parent',
-    description: 'Register a new student together with a parent or guardian account in DreamFlow.',
+    title: 'Create Student',
+    description: 'Register a new student and optionally link or create a guardian in DreamFlow.',
+  },
+  {
+    path: '/students/[id]',
+    title: 'Student Details',
+    description: 'View a student profile, linked guardians, and enrollment history.',
   },
   {
     path: '/ai-assistant',
@@ -77,6 +82,16 @@ export const PRIVATE_APP_PAGES = [
     path: '/reports',
     title: 'Reports',
     description: 'Generate and review academic, financial, and operational reports.',
+  },
+  {
+    path: '/analytics/branches',
+    title: 'Branch Analytics',
+    description: 'Track branch-level students, enrollments, books, and financial KPIs.',
+  },
+  {
+    path: '/analytics/enrollment',
+    title: 'Enrollment Analytics',
+    description: 'Analyze enrollment volume by month, day, season, branch, and academic entities.',
   },
   {
     path: '/inventory',
@@ -162,6 +177,11 @@ export const PRIVATE_APP_PAGES = [
     path: '/inventory/settings',
     title: 'Inventory Settings',
     description: 'Configure inventory currency, default unit and warehouse, and low-stock alerts.',
+  },
+  {
+    path: '/inventory/statuses',
+    title: 'Inventory Statuses',
+    description: 'Review fixed asset, project, stock item, and procurement statuses in one place.',
   },
   {
     path: '/inventory/reports',
@@ -347,7 +367,7 @@ export const PRIVATE_APP_PAGES = [
   {
     path: '/users/permissions',
     title: 'Permissions',
-    description: 'Create module permissions such as assets.read and assign them to roles one module at a time.',
+    description: 'Create and manage module permissions. Assign them to roles from Users → Roles.',
   },
   {
     path: '/users/roles',
@@ -378,6 +398,41 @@ export const PRIVATE_APP_PAGES = [
     path: '/portal',
     title: 'Portal',
     description: 'Routes each signed-in user to their role-specific self-service portal.',
+  },
+  {
+    path: '/guardian',
+    title: 'Guardian Portal',
+    description: 'Guardian dashboard with linked children, attendance, average grades, fees, and school announcements.',
+  },
+  {
+    path: '/guardian/children',
+    title: 'My Children',
+    description: 'Students linked to the signed-in guardian account with class, attendance, and fee balance.',
+  },
+  {
+    path: '/guardian/attendance',
+    title: 'Children Attendance',
+    description: 'Daily and monthly attendance records for the children linked to the guardian account.',
+  },
+  {
+    path: '/guardian/results',
+    title: 'Children Results',
+    description: 'Assessment results and grade averages for the children linked to the guardian account.',
+  },
+  {
+    path: '/guardian/finance',
+    title: 'Fees & Invoices',
+    description: 'Invoices, payments, and outstanding fee balances for children linked to the guardian account.',
+  },
+  {
+    path: '/guardian/announcements',
+    title: 'Guardian Announcements',
+    description: 'School announcements published for guardians and parents.',
+  },
+  {
+    path: '/guardian/profile',
+    title: 'Guardian Profile',
+    description: 'Guardian account details, contact information, and linked children.',
   },
   {
     path: '/student',
@@ -910,6 +965,21 @@ export const PRIVATE_APP_PAGES = [
     description: 'Headcount, department mix, leave usage, and payroll trends across staff.',
   },
   {
+    path: '/reports/guardians',
+    title: 'Guardian Reports',
+    description: 'Guardian coverage, linked students, and portal access status across guardians.',
+  },
+  {
+    path: '/reports/enrollment',
+    title: 'Enrollment Reports',
+    description: 'Enrollment status trends, monthly counts, and period-over-period enrollment changes.',
+  },
+  {
+    path: '/reports/branches',
+    title: 'Branch Reports',
+    description: 'Branch-level students, enrollments, graduation, dropout, and financial performance exports.',
+  },
+  {
     path: '/reports/students',
     title: 'Student Reports',
     description: 'Enrollment totals, class and program distribution, attendance, and grades.',
@@ -948,6 +1018,16 @@ export const PRIVATE_APP_PAGES = [
     path: '/system/notifications',
     title: 'Notification Settings',
     description: 'Delivery channels, alert categories, and message templates for the institute.',
+  },
+  {
+    path: '/system/session-management',
+    title: 'Session Management',
+    description: 'Set how often institute users must sign in again to verify their identity.',
+  },
+  {
+    path: '/system/website',
+    title: 'Website Content',
+    description: 'Edit every public marketing page: home, businesses, features, modules, pricing, docs, download, and about.',
   },
   {
     path: '/inventory/suppliers',

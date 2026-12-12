@@ -4,8 +4,20 @@ import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { logAccountWork } from '@/lib/audit';
 import { createInAppNotification } from '@/lib/notify';
 import { requestMeta } from '@/lib/system-access';
+import { RELATIONSHIP_TYPES, normalizeRelationship } from '@/lib/guardian';
+import {
+  createGuardianRecord,
+  createGuardianWithPortal,
+  findDuplicateGuardians,
+  getParentById,
+  linkGuardianToStudent,
+  parseGuardianMode,
+  parsePermissionsBody,
+  syncStudentDenormalizedGuardian,
+  type GuardianMode,
+} from '@/lib/guardian-server';
 
-const RELATIONSHIPS = new Set(['father', 'mother', 'guardian', 'other']);
+const RELATIONSHIPS = new Set(RELATIONSHIP_TYPES.map((item) => item.value));
 const GENDERS = new Set(['Male', 'Female', 'Other']);
 
 function splitName(fullName: string) {
@@ -36,7 +48,7 @@ export async function GET() {
     const supabase = await createClient();
     let query = supabase
       .from('students')
-      .select('id, student_code, full_name, email, phone, status, enrollment_date, program_id')
+      .select('id, student_code, full_name, email, phone, status, enrollment_date, program_id, photo_url, profile_id')
       .order('created_at', { ascending: false })
       .limit(100);
 
@@ -44,7 +56,7 @@ export async function GET() {
     if (error && /deleted_at/i.test(error.message)) {
       const retry = await supabase
         .from('students')
-        .select('id, student_code, full_name, email, phone, status, enrollment_date, program_id')
+        .select('id, student_code, full_name, email, phone, status, enrollment_date, program_id, photo_url, profile_id')
         .order('created_at', { ascending: false })
         .limit(100);
       data = retry.data;
@@ -55,7 +67,31 @@ export async function GET() {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json(data ?? []);
+    const rows = (data ?? []) as Array<{
+      profile_id?: string | null;
+      photo_url?: string | null;
+      [key: string]: unknown;
+    }>;
+    const profileIds = rows.map((row) => row.profile_id).filter(Boolean) as string[];
+    const avatarById = new Map<string, string>();
+    if (profileIds.length) {
+      const { data: profiles } = await supabase
+        .from('users')
+        .select('id, avatar_url')
+        .in('id', profileIds);
+      for (const profile of (profiles ?? []) as { id: string; avatar_url: string | null }[]) {
+        if (profile.avatar_url) avatarById.set(profile.id, profile.avatar_url);
+      }
+    }
+
+    return NextResponse.json(
+      rows.map((row) => ({
+        ...row,
+        photo_url:
+          row.photo_url ??
+          (row.profile_id ? avatarById.get(row.profile_id) ?? null : null),
+      }))
+    );
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to fetch students';
     return NextResponse.json({ error: message }, { status: 500 });
@@ -63,10 +99,11 @@ export async function GET() {
 }
 
 /**
- * Create student + parent/guardian accounts and link them.
- * Mirrors course_team users_screen + student_registration_screen:
- * auth student → users → auth guardian → users → students → parents → parent_students
- * Uses service-role Auth Admin so the signed-in admin session is not replaced.
+ * Create a student account. Guardian linking is optional:
+ * - none: student only
+ * - new: create guardian + portal credentials
+ * - new_no_portal: guardian record without login
+ * - existing: link an existing parents row
  */
 export async function POST(request: Request) {
   try {
@@ -100,12 +137,18 @@ export async function POST(request: Request) {
     const discountPercentage = optionalNumber(body.discount_percentage) ?? 0;
     const notes = optionalString(body.notes);
 
+    const guardianMode: GuardianMode = parseGuardianMode(
+      body.guardian_mode ?? body.parent_mode
+    );
     const parentName = String(body.parent_full_name ?? '').trim();
     const parentEmail = String(body.parent_email ?? '').trim().toLowerCase();
     const parentPhone = String(body.parent_phone ?? '').trim();
     const parentPassword = String(body.parent_password ?? '');
     const parentAddress = optionalString(body.parent_address);
-    const relationship = String(body.relationship ?? 'guardian').trim().toLowerCase();
+    const existingParentId = optionalString(body.parent_id ?? body.existing_parent_id);
+    const forceCreateGuardian = body.force_create_guardian === true;
+    const relationship = normalizeRelationship(body.relationship ?? 'guardian');
+    const permissions = parsePermissionsBody(body.guardian_permissions ?? body);
     const tenantIdBody = body.tenant_id ? String(body.tenant_id) : null;
 
     if (!studentName || !studentEmail || !studentPassword) {
@@ -123,29 +166,47 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    if (!parentName || !parentEmail || !parentPassword) {
-      return NextResponse.json(
-        { error: 'Parent full name, email, and password are required' },
-        { status: 400 }
-      );
+
+    if (guardianMode === 'new') {
+      if (!parentName || !parentEmail || !parentPassword) {
+        return NextResponse.json(
+          { error: 'Guardian full name, email, and password are required' },
+          { status: 400 }
+        );
+      }
+      if (!parentPhone) {
+        return NextResponse.json({ error: 'Guardian phone is required' }, { status: 400 });
+      }
+      if (parentPassword.length < 6) {
+        return NextResponse.json(
+          { error: 'Guardian password must be at least 6 characters' },
+          { status: 400 }
+        );
+      }
+      if (studentEmail === parentEmail) {
+        return NextResponse.json(
+          { error: 'Student and guardian must use different emails' },
+          { status: 400 }
+        );
+      }
+    } else if (guardianMode === 'new_no_portal') {
+      if (!parentName) {
+        return NextResponse.json(
+          { error: 'Guardian full name is required' },
+          { status: 400 }
+        );
+      }
+    } else if (guardianMode === 'existing') {
+      if (!existingParentId) {
+        return NextResponse.json(
+          { error: 'Select an existing guardian to link' },
+          { status: 400 }
+        );
+      }
     }
-    if (!parentPhone) {
-      return NextResponse.json({ error: 'Parent phone is required' }, { status: 400 });
-    }
-    if (parentPassword.length < 6) {
-      return NextResponse.json(
-        { error: 'Parent password must be at least 6 characters' },
-        { status: 400 }
-      );
-    }
-    if (studentEmail === parentEmail) {
-      return NextResponse.json(
-        { error: 'Student and parent must use different emails' },
-        { status: 400 }
-      );
-    }
-    if (!RELATIONSHIPS.has(relationship)) {
-      return NextResponse.json({ error: 'Invalid parent relationship' }, { status: 400 });
+
+    if (guardianMode !== 'none' && !RELATIONSHIPS.has(relationship)) {
+      return NextResponse.json({ error: 'Invalid guardian relationship' }, { status: 400 });
     }
     if (gender && !GENDERS.has(gender)) {
       return NextResponse.json({ error: 'Invalid gender' }, { status: 400 });
@@ -175,6 +236,64 @@ export async function POST(request: Request) {
       );
     }
 
+    const { assertPlanAllows } = await import('@/lib/subscription-limits');
+    const studentLimit = await assertPlanAllows(admin, tenantId, 'students');
+    if (!studentLimit.ok) {
+      return NextResponse.json(
+        {
+          error: studentLimit.message,
+          code: studentLimit.code,
+          usage: studentLimit.usage,
+          limit: studentLimit.limit,
+        },
+        { status: 403 }
+      );
+    }
+    if (guardianMode === 'new' || guardianMode === 'new_no_portal') {
+      const guardianLimit = await assertPlanAllows(admin, tenantId, 'guardians');
+      if (!guardianLimit.ok) {
+        return NextResponse.json(
+          {
+            error: guardianLimit.message,
+            code: guardianLimit.code,
+            usage: guardianLimit.usage,
+            limit: guardianLimit.limit,
+          },
+          { status: 403 }
+        );
+      }
+    }
+
+    if (
+      (guardianMode === 'new' || guardianMode === 'new_no_portal') &&
+      !forceCreateGuardian
+    ) {
+      const duplicates = await findDuplicateGuardians(admin, {
+        tenantId,
+        email: parentEmail || null,
+        phone: parentPhone || null,
+        fullName: parentName || null,
+      });
+      if (duplicates.length) {
+        return NextResponse.json(
+          {
+            error: 'Possible duplicate guardian found. Confirm to create anyway.',
+            code: 'DUPLICATE_GUARDIAN',
+            matches: duplicates,
+          },
+          { status: 409 }
+        );
+      }
+    }
+
+    let existingParent = null;
+    if (guardianMode === 'existing') {
+      existingParent = await getParentById(admin, existingParentId!);
+      if (!existingParent || existingParent.tenant_id !== tenantId) {
+        return NextResponse.json({ error: 'Guardian not found' }, { status: 404 });
+      }
+    }
+
     const { first: studentFirst, last: studentLast } = splitName(studentName);
     const code = studentCode();
     const meta = requestMeta(request);
@@ -191,7 +310,6 @@ export async function POST(request: Request) {
       }
     };
 
-    // 1. Student auth
     const { data: studentAuth, error: studentAuthError } = await admin.auth.admin.createUser({
       email: studentEmail,
       password: studentPassword,
@@ -206,7 +324,6 @@ export async function POST(request: Request) {
     }
     studentAuthId = studentAuth.user.id;
 
-    // 2. Student users row (course_team profile fields)
     const studentUserPayload: Record<string, unknown> = {
       id: studentAuthId,
       email: studentEmail,
@@ -239,38 +356,28 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: studentUserError.message }, { status: 500 });
     }
 
-    // 3. Guardian auth
-    const { data: parentAuth, error: parentAuthError } = await admin.auth.admin.createUser({
-      email: parentEmail,
-      password: parentPassword,
-      email_confirm: true,
-      user_metadata: { full_name: parentName, role: 'guardian' },
-    });
-    if (parentAuthError || !parentAuth.user) {
-      await cleanupAuth();
-      return NextResponse.json(
-        { error: parentAuthError?.message || 'Failed to create parent login' },
-        { status: 500 }
-      );
-    }
-    parentAuthId = parentAuth.user.id;
+    const denormGuardian =
+      guardianMode === 'none'
+        ? {
+            guardian_name: null as string | null,
+            guardian_email: null as string | null,
+            guardian_phone: null as string | null,
+            guardian_relationship: null as string | null,
+          }
+        : guardianMode === 'existing'
+          ? {
+              guardian_name: existingParent?.full_name ?? null,
+              guardian_email: existingParent?.email ?? null,
+              guardian_phone: existingParent?.phone ?? null,
+              guardian_relationship: relationship,
+            }
+          : {
+              guardian_name: parentName || null,
+              guardian_email: parentEmail || null,
+              guardian_phone: parentPhone || null,
+              guardian_relationship: relationship,
+            };
 
-    // 4. Guardian users row
-    const { error: parentUserError } = await admin.from('users').upsert({
-      id: parentAuthId,
-      email: parentEmail,
-      full_name: parentName,
-      phone: parentPhone || null,
-      role: 'guardian',
-      tenant_id: tenantId,
-      is_active: true,
-    });
-    if (parentUserError) {
-      await cleanupAuth();
-      return NextResponse.json({ error: parentUserError.message }, { status: 500 });
-    }
-
-    // 5. Student record (registration + users_screen fields)
     const studentPayload: Record<string, unknown> = {
       profile_id: studentAuthId,
       tenant_id: tenantId,
@@ -286,10 +393,7 @@ export async function POST(request: Request) {
       date_of_birth: dateOfBirth,
       enrollment_date: enrollmentDate,
       status: 'active',
-      guardian_name: parentName,
-      guardian_email: parentEmail,
-      guardian_phone: parentPhone || null,
-      guardian_relationship: relationship,
+      ...denormGuardian,
       program_id: programId,
       class_id: classId,
       duration_months: durationMonths,
@@ -311,7 +415,6 @@ export async function POST(request: Request) {
         studentInsert.error.message
       )
     ) {
-      // Retry with core columns only (schema may lag behind course_team)
       studentInsert = await admin
         .from('students')
         .insert({
@@ -328,10 +431,7 @@ export async function POST(request: Request) {
           date_of_birth: dateOfBirth,
           enrollment_date: enrollmentDate,
           status: 'active',
-          guardian_name: parentName,
-          guardian_email: parentEmail,
-          guardian_phone: parentPhone || null,
-          guardian_relationship: relationship,
+          ...denormGuardian,
         })
         .select('id, student_code, full_name, email, phone, status, enrollment_date')
         .single();
@@ -346,49 +446,78 @@ export async function POST(request: Request) {
     }
     const studentRow = studentInsert.data;
 
-    // 6. Parent record
-    const parentInsert = await admin
-      .from('parents')
-      .insert({
-        profile_id: parentAuthId,
-        tenant_id: tenantId,
-        full_name: parentName,
-        email: parentEmail,
-        phone: parentPhone || null,
-        address: parentAddress,
-        is_guardian: true,
-      })
-      .select('id')
-      .single();
+    let parentRow: { id: string; full_name: string | null; email: string | null } | null =
+      null;
 
-    if (parentInsert.error) {
+    try {
+      if (guardianMode === 'new') {
+        const created = await createGuardianWithPortal(admin, {
+          tenantId,
+          fullName: parentName,
+          email: parentEmail,
+          phone: parentPhone || null,
+          address: parentAddress,
+          password: parentPassword,
+        });
+        parentAuthId = created.profileId;
+        parentRow = created.parent;
+        await linkGuardianToStudent(admin, {
+          tenantId,
+          parentId: created.parent.id,
+          studentId: studentRow.id,
+          relationship,
+          isPrimary: true,
+          permissions,
+        });
+      } else if (guardianMode === 'new_no_portal') {
+        const created = await createGuardianRecord(admin, {
+          tenantId,
+          fullName: parentName,
+          email: parentEmail || null,
+          phone: parentPhone || null,
+          address: parentAddress,
+        });
+        parentRow = created;
+        await linkGuardianToStudent(admin, {
+          tenantId,
+          parentId: created.id,
+          studentId: studentRow.id,
+          relationship,
+          isPrimary: true,
+          permissions,
+        });
+      } else if (guardianMode === 'existing' && existingParent) {
+        parentRow = existingParent;
+        await linkGuardianToStudent(admin, {
+          tenantId,
+          parentId: existingParent.id,
+          studentId: studentRow.id,
+          relationship,
+          isPrimary: true,
+          permissions,
+        });
+        await syncStudentDenormalizedGuardian(admin, studentRow.id, {
+          name: existingParent.full_name,
+          email: existingParent.email,
+          phone: existingParent.phone,
+          relationship,
+        });
+      }
+    } catch (guardianError) {
       await admin.from('students').delete().eq('id', studentRow.id);
       await cleanupAuth();
+      const message =
+        guardianError instanceof Error
+          ? guardianError.message
+          : 'Failed to create or link guardian';
       return NextResponse.json(
         {
-          error: /parents|42P01/i.test(parentInsert.error.message)
+          error: /parents|42P01/i.test(message)
             ? 'Parents table missing. Apply migration 20261103_parents_table.sql'
-            : parentInsert.error.message,
+            : message,
         },
         { status: 500 }
       );
-    }
-    const parentRow = parentInsert.data;
-
-    // 7. Link parent_students
-    const { error: linkError } = await admin.from('parent_students').insert({
-      tenant_id: tenantId,
-      parent_id: parentRow!.id,
-      student_id: studentRow.id,
-      relationship,
-      is_primary: true,
-    });
-
-    if (linkError) {
-      await admin.from('parents').delete().eq('id', parentRow!.id);
-      await admin.from('students').delete().eq('id', studentRow.id);
-      await cleanupAuth();
-      return NextResponse.json({ error: linkError.message }, { status: 500 });
     }
 
     await logAccountWork(
@@ -407,29 +536,32 @@ export async function POST(request: Request) {
         historyAction: 'insert',
         details: {
           display_name: studentName,
-          parent_name: parentName,
+          parent_name: parentRow?.full_name ?? null,
           student_code: code,
           program_id: programId,
+          guardian_mode: guardianMode,
         },
         newValues: {
           student_id: studentRow.id,
-          parent_id: parentRow!.id,
-          relationship,
+          parent_id: parentRow?.id ?? null,
+          relationship: guardianMode === 'none' ? null : relationship,
+          guardian_mode: guardianMode,
         },
       }
     );
 
-    // In-app notifications (realtime to open sessions)
     await createInAppNotification({
       admin,
       userId: actor.id,
       tenantId,
-      title: 'Student & parent created',
-      message: `${studentName} (${code}) linked with guardian ${parentName}.`,
+      title: parentRow ? 'Student & guardian created' : 'Student created',
+      message: parentRow
+        ? `${studentName} (${code}) linked with guardian ${parentRow.full_name}.`
+        : `${studentName} (${code}) registered without a guardian.`,
       type: 'academic',
       priority: 'normal',
-      actionUrl: '/students',
-      data: { student_id: studentRow.id, parent_id: parentRow!.id },
+      actionUrl: `/students/${studentRow.id}`,
+      data: { student_id: studentRow.id, parent_id: parentRow?.id ?? null },
     });
     if (studentAuthId) {
       await createInAppNotification({
@@ -452,20 +584,27 @@ export async function POST(request: Request) {
         message: `You are linked as ${relationship} for ${studentName}.`,
         type: 'system',
         priority: 'normal',
-        actionUrl: '/dashboard',
+        actionUrl: '/guardian',
       });
     }
 
     return NextResponse.json(
       {
         student: studentRow,
-        parent: { id: parentRow!.id, full_name: parentName, email: parentEmail },
-        relationship,
+        parent: parentRow
+          ? {
+              id: parentRow.id,
+              full_name: parentRow.full_name,
+              email: parentRow.email,
+            }
+          : null,
+        relationship: guardianMode === 'none' ? null : relationship,
+        guardian_mode: guardianMode,
       },
       { status: 201 }
     );
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Failed to create student and parent';
+    const message = error instanceof Error ? error.message : 'Failed to create student';
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

@@ -3,7 +3,12 @@ import { requirePortalUser, safeRow, safeRows } from '@/lib/portal-api';
 
 type ClassRow = { id: string; tenant_id: string | null; teacher_id: string | null };
 type ClassSubjectRow = { class_id: string };
-type StudentRow = { id: string; class_id: string | null; tenant_id: string | null };
+type StudentRow = {
+  id: string;
+  class_id: string | null;
+  tenant_id: string | null;
+  full_name?: string | null;
+};
 type AttendanceRow = { id: string; person_id: string };
 
 const STATUSES = new Set(['present', 'absent', 'late', 'excused']);
@@ -83,7 +88,10 @@ export async function POST(request: Request) {
     ));
 
     const students = await safeRows<StudentRow>(
-      admin.from('students').select('id, class_id, tenant_id').eq('class_id', classId)
+      admin
+        .from('students')
+        .select('id, class_id, tenant_id, full_name')
+        .eq('class_id', classId)
     );
     const studentById = new Map(students.map((row) => [row.id, row]));
 
@@ -140,6 +148,35 @@ export async function POST(request: Request) {
         { error: 'Attendance could not be saved. Please try again.' },
         { status: 500 }
       );
+    }
+
+    // Notify guardians for absences and attendance-drop threshold (best-effort).
+    try {
+      const { notifyGuardiansForStudent, maybeNotifyAttendanceDrop } = await import(
+        '@/lib/guardian-notify'
+      );
+      for (const record of records) {
+        if (String(record.status).toLowerCase() !== 'absent') continue;
+        const studentId = String(record.studentId);
+        const name = studentById.get(studentId)?.full_name || 'Student';
+        await notifyGuardiansForStudent({
+          admin,
+          studentId,
+          channel: 'attendance',
+          priority: 'high',
+          title: 'Absence recorded',
+          message: `${name} was marked absent on ${date}.`,
+          actionUrl: '/guardian/attendance',
+          data: { date, status: 'absent' },
+        });
+        await maybeNotifyAttendanceDrop({
+          admin,
+          studentId,
+          studentName: name,
+        });
+      }
+    } catch {
+      /* never block attendance save */
     }
 
     return NextResponse.json({ ok: true, inserted, updated, failed, date, classId });

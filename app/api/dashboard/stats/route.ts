@@ -42,10 +42,10 @@ export async function GET(request: Request) {
       .select(studentSelectWithCity, { count: 'exact' })
       .limit(5000);
     if (studentsRes.error && /column|does not exist|schema cache/i.test(studentsRes.error.message)) {
-      studentsRes = await supabase
+      studentsRes = (await supabase
         .from('students')
         .select(studentSelectBase, { count: 'exact' })
-        .limit(5000);
+        .limit(5000)) as typeof studentsRes;
     }
 
     const [

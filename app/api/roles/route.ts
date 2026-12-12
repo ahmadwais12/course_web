@@ -57,27 +57,56 @@ export async function GET() {
 }
 
 /** Create role + syncPermissions(permissionIds) — uses roles.slug for users.role */
+type RoleRecord = {
+  id: string;
+  name: string;
+  slug: string;
+  guard_name: string;
+  description?: string | null;
+};
+
 export async function POST(request: Request) {
   try {
     const body = await request.json();
     const name = String(body.name ?? '').trim();
     const slug = toRoleSlug(String(body.slug ?? name));
+    const description = body.description == null ? null : String(body.description).trim() || null;
     const permissionIds: string[] = Array.isArray(body.permissions) ? body.permissions : [];
     if (!name) return NextResponse.json({ error: 'Role name is required' }, { status: 400 });
     if (!slug) return NextResponse.json({ error: 'Role slug is required' }, { status: 400 });
 
     const supabase = await createClient();
-    const { data: role, error } = await supabase
+    let role: RoleRecord | null = null;
+    let error: { message?: string } | null = null;
+
+    const first = await supabase
       .from('roles')
-      .insert({ name, slug, guard_name: GUARD_NAME })
+      .insert({ name, slug, guard_name: GUARD_NAME, description })
       .select('*')
       .single();
+    role = (first.data as RoleRecord | null) ?? null;
+    error = first.error;
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error && /description/i.test(error.message ?? '')) {
+      const retry = await supabase
+        .from('roles')
+        .insert({ name, slug, guard_name: GUARD_NAME })
+        .select('*')
+        .single();
+      role = (retry.data as RoleRecord | null) ?? null;
+      error = retry.error;
+    }
+
+    if (error || !role) {
+      return NextResponse.json(
+        { error: error?.message || 'Failed to create role' },
+        { status: 500 }
+      );
+    }
 
     if (permissionIds.length > 0) {
       const rows = permissionIds.map((permission_id) => ({
-        role_id: role.id,
+        role_id: role!.id,
         permission_id,
       }));
       const { error: syncError } = await supabase.from('role_has_permissions').insert(rows);

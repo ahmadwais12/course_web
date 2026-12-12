@@ -7,6 +7,7 @@ import {
   ErrorBanner,
   FormDialog,
   FormDialogFooter,
+  ImageThumbs,
   InputField,
   ListPageShell,
   PortButton,
@@ -17,6 +18,7 @@ import {
 } from '@/components/ports';
 import { toast } from '@/components/ui/Toast';
 import { useListQuery } from '@/hooks/useListQuery';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import {
   BUSINESS_STATUSES,
   businessStatusFromRow,
@@ -31,6 +33,7 @@ import { CircleDot, Eye, ExternalLink, GitBranch, Pencil, Trash2 } from 'lucide-
 
 export default function BusinessListPage() {
   const router = useRouter();
+  const { canCreate, canEdit, canDelete } = useModulePermissions('business');
   const [items, setItems] = useState<BusinessRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -329,6 +332,12 @@ export default function BusinessListPage() {
       loading={loading}
       columns={[
         {
+          key: 'images',
+          header: 'Images',
+          className: 'w-[7rem]',
+          render: (r) => <ImageThumbs images={[r.logo_url, r.cover_url]} alt={r.name} />,
+        },
+        {
           key: 'name',
           header: 'Business',
           render: (r) => (
@@ -424,24 +433,32 @@ export default function BusinessListPage() {
                   icon: <Eye size={16} />,
                   onClick: () => openView(r),
                 },
-                {
-                  key: 'edit',
-                  label: 'Edit',
-                  icon: <Pencil size={16} />,
-                  onClick: () => openEdit(r),
-                },
-                {
-                  key: 'status',
-                  label: 'Change Status',
-                  icon: <CircleDot size={16} />,
-                  onClick: () => openChangeStatus(r),
-                },
-                {
-                  key: 'branch',
-                  label: 'Add Branch',
-                  icon: <GitBranch size={16} />,
-                  onClick: () => goAddBranch(r),
-                },
+                ...(canEdit
+                  ? [
+                      {
+                        key: 'edit',
+                        label: 'Edit',
+                        icon: <Pencil size={16} />,
+                        onClick: () => openEdit(r),
+                      },
+                      {
+                        key: 'status',
+                        label: 'Change Status',
+                        icon: <CircleDot size={16} />,
+                        onClick: () => openChangeStatus(r),
+                      },
+                    ]
+                  : []),
+                ...(canCreate
+                  ? [
+                      {
+                        key: 'branch',
+                        label: 'Add Branch',
+                        icon: <GitBranch size={16} />,
+                        onClick: () => goAddBranch(r),
+                      },
+                    ]
+                  : []),
                 {
                   key: 'open',
                   label: 'Open site',
@@ -450,13 +467,17 @@ export default function BusinessListPage() {
                   onClick: () =>
                     window.open(publicBusinessPath(r.slug), '_blank', 'noopener,noreferrer'),
                 },
-                {
-                  key: 'delete',
-                  label: 'Delete',
-                  icon: <Trash2 size={16} />,
-                  danger: true,
-                  onClick: () => handleDelete(r),
-                },
+                ...(canDelete
+                  ? [
+                      {
+                        key: 'delete',
+                        label: 'Delete',
+                        icon: <Trash2 size={16} />,
+                        danger: true,
+                        onClick: () => handleDelete(r),
+                      },
+                    ]
+                  : []),
               ]}
             />
           ),

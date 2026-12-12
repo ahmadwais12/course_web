@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ImageThumbs,
   ListPageShell,
   StatusChip,
   InputField,
@@ -15,19 +16,24 @@ import {
   PhoneText,
   RowActions,
 } from '@/components/ports';
-import { Eye, KeyRound, Users } from 'lucide-react';
+import { Eye, ImagePlus, KeyRound, LogIn, LogOut, Users, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import type { RoleRow } from '@/lib/rbac';
 import { roleLabel } from '@/lib/rbac';
 import { useListQuery } from '@/hooks/useListQuery';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { toast } from '@/components/ui/Toast';
 import { normalizePhone } from '@/lib/format';
+
+const AVATAR_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
 
 type UserRow = {
   id: string;
   email: string | null;
   full_name: string | null;
   phone: string | null;
+  avatar_url?: string | null;
   role: string | null;
   role_name?: string | null;
   status?: string;
@@ -52,6 +58,7 @@ function validateAdminNewPassword(password: string): string | null {
 }
 
 export default function UserManagementPage() {
+  const { canCreate, canEdit } = useModulePermissions('users');
   const supabase = useMemo(() => createClient(), []);
   const [users, setUsers] = useState<UserRow[]>([]);
   const [roles, setRoles] = useState<RoleRow[]>([]);
@@ -75,12 +82,37 @@ export default function UserManagementPage() {
   const [newPassword, setNewPassword] = useState('');
   const [roleId, setRoleId] = useState('');
   const [tenantId, setTenantId] = useState('');
-  const [status, setStatus] = useState<'active' | 'inactive'>('active');
+  const [status, setStatus] = useState<'active' | 'inactive' | ''>('');
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [avatarRemoved, setAvatarRemoved] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
 
   const [statusFilter, setStatusFilter] = useState('');
 
-  const selectedRoleName = roles.find((r) => r.id === roleId)?.name;
-  const requiresTenant = selectedRoleName !== 'super_admin' && selectedRoleName !== 'ceo';
+  const clearAvatarPreview = useCallback(() => {
+    setAvatarPreview((prev) => {
+      if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+      return null;
+    });
+  }, []);
+
+  const selectedRole = roles.find((r) => r.id === roleId);
+  const selectedRoleName = selectedRole?.name;
+  const selectedRoleKey = String(selectedRoleName || selectedRole?.slug || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_');
+  /** Platform-wide roles — no institute/tenant required (CEO, super admin). */
+  const isPlatformRole =
+    selectedRoleKey === 'ceo' ||
+    selectedRoleKey === 'super_admin' ||
+    selectedRoleKey === 'superadmin';
+  const requiresTenant = Boolean(selectedRoleName) && !isPlatformRole;
+
+  useEffect(() => {
+    if (!requiresTenant && tenantId) setTenantId('');
+  }, [requiresTenant, tenantId]);
 
   const roleOptions = useMemo(
     () => roles.map((r) => ({ value: r.id, label: roleLabel(r.name) })),
@@ -123,11 +155,6 @@ export default function UserManagementPage() {
       setUsers(Array.isArray(usersData) ? usersData : []);
       setRoles(Array.isArray(rolesData) ? rolesData : []);
       setTenants((tenantsRes.data as { id: string; name: string }[]) ?? []);
-      setRoleId((prev) => {
-        if (prev) return prev;
-        if (!Array.isArray(rolesData) || !rolesData[0]) return prev;
-        return rolesData.find((r: RoleRow) => r.name === 'admin')?.id || rolesData[0].id;
-      });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to load';
       setError(message);
@@ -149,11 +176,56 @@ export default function UserManagementPage() {
     setPassword('');
     setPasswordConfirm('');
     setNewPassword('');
+    setRoleId('');
     setTenantId('');
-    setStatus('active');
+    setStatus('');
+    setAvatarFile(null);
+    setAvatarRemoved(false);
+    clearAvatarPreview();
+    if (avatarInputRef.current) avatarInputRef.current.value = '';
     setError(null);
     setPasswordError(null);
     setPasswordSuccess(null);
+  };
+
+  const pickAvatar = (file: File | undefined) => {
+    if (!file) return;
+    if (!AVATAR_TYPES.has(file.type)) {
+      toast.error('Use a JPG, PNG, or WebP image');
+      return;
+    }
+    if (file.size > AVATAR_MAX_BYTES) {
+      toast.error('Image must be 5MB or smaller');
+      return;
+    }
+    clearAvatarPreview();
+    setAvatarFile(file);
+    setAvatarPreview(URL.createObjectURL(file));
+    setAvatarRemoved(false);
+    if (avatarInputRef.current) avatarInputRef.current.value = '';
+  };
+
+  const removeAvatar = () => {
+    clearAvatarPreview();
+    setAvatarFile(null);
+    setAvatarRemoved(true);
+    if (avatarInputRef.current) avatarInputRef.current.value = '';
+  };
+
+  const syncUserAvatar = async (userId: string) => {
+    if (avatarFile) {
+      const body = new FormData();
+      body.append('file', avatarFile);
+      const res = await fetch(`/api/users/${userId}/avatar`, { method: 'POST', body });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to upload photo');
+      return;
+    }
+    if (avatarRemoved) {
+      const res = await fetch(`/api/users/${userId}/avatar`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to remove photo');
+    }
   };
 
   const openCreate = () => {
@@ -172,9 +244,18 @@ export default function UserManagementPage() {
     setPhone(user.phone || '');
     setTenantId(user.tenant_id || '');
     setStatus(user.is_active ? 'active' : 'inactive');
+    setAvatarPreview(user.avatar_url || null);
+    setAvatarFile(null);
+    setAvatarRemoved(false);
     const linked = user.roles?.[0]?.id;
-    const byName = roles.find((r) => r.name === (user.role_name || user.role))?.id;
-    setRoleId(linked || byName || '');
+    const bySlug = roles.find(
+      (r) =>
+        r.slug === user.role ||
+        r.name === user.role ||
+        r.name === user.role_name ||
+        r.slug === user.role_name
+    )?.id;
+    setRoleId(linked || bySlug || '');
     setShowModal(true);
   };
 
@@ -191,13 +272,46 @@ export default function UserManagementPage() {
     setShowPasswordModal(true);
   };
 
+  const controlSession = async (user: UserRow, action: 'force_logout' | 'force_login') => {
+    try {
+      const response = await fetch('/api/admin/session-control', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, userId: user.id }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not update this user session');
+      toast.success(action === 'force_logout'
+        ? `Signed out ${user.full_name || user.email || 'user'}`
+        : `Required ${user.full_name || user.email || 'user'} to sign in again`);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Could not update this user session';
+      toast.error(message);
+    }
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
+    if (!fullName.trim()) {
+      setError('Please enter a full name');
+      toast.error('Please enter a full name');
+      return;
+    }
+    if (!email.trim()) {
+      setError('Please enter an email');
+      toast.error('Please enter an email');
+      return;
+    }
     if (!roleId) {
       setError('Please select a role');
       toast.error('Please select a role');
+      return;
+    }
+    if (!status) {
+      setError('Please select a status');
+      toast.error('Please select a status');
       return;
     }
     if (requiresTenant && !tenantId) {
@@ -251,6 +365,7 @@ export default function UserManagementPage() {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to create app user');
+        await syncUserAvatar(authData.user.id);
       } else if (selectedUser) {
         const res = await fetch(`/api/users/${selectedUser.id}`, {
           method: 'PUT',
@@ -266,6 +381,7 @@ export default function UserManagementPage() {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to update user');
+        await syncUserAvatar(selectedUser.id);
       }
 
       setShowModal(false);
@@ -324,7 +440,9 @@ export default function UserManagementPage() {
       <ListPageShell
         title="User Management"
         description="Manage system users, their roles, and permissions"
-        primaryAction={{ label: 'Add User', onClick: openCreate }}
+        primaryAction={
+          canCreate ? { label: 'Add User', onClick: openCreate } : undefined
+        }
         search={list.search}
         onSearchChange={list.setSearch}
         searchPlaceholder="Search name, email, phone…"
@@ -343,6 +461,12 @@ export default function UserManagementPage() {
         ]}
         loading={loading}
         columns={[
+          {
+            key: 'images',
+            header: 'Images',
+            className: 'w-[7rem]',
+            render: (user) => <ImageThumbs images={[user.avatar_url]} alt={user.full_name || ''} />,
+          },
           {
             key: 'full_name',
             header: 'User',
@@ -394,14 +518,32 @@ export default function UserManagementPage() {
                     icon: <Eye size={16} />,
                     onClick: () => openView(user),
                   },
-                  {
-                    key: 'password',
-                    label: 'Password',
-                    icon: <KeyRound size={16} />,
-                    onClick: () => openChangePassword(user),
-                  },
+                  ...(canEdit
+                    ? [
+                        {
+                          key: 'password',
+                          label: 'Password',
+                          icon: <KeyRound size={16} />,
+                          onClick: () => openChangePassword(user),
+                        },
+                        {
+                          key: 'force_logout',
+                          label: 'Force Logout',
+                          icon: <LogOut size={16} />,
+                          onClick: () => void controlSession(user, 'force_logout'),
+                          danger: true,
+                        },
+                        {
+                          key: 'force_login',
+                          label: 'Force Login',
+                          icon: <LogIn size={16} />,
+                          onClick: () => void controlSession(user, 'force_login'),
+                        },
+                      ]
+                    : []),
                 ]}
-                onEdit={() => openEdit(user)}
+                onEdit={canEdit ? () => openEdit(user) : undefined}
+                maxInline={5}
               />
             ),
           },
@@ -430,7 +572,56 @@ export default function UserManagementPage() {
           />
         }
       >
-        <form id="user-form" onSubmit={handleSave} className="space-y-4">
+        <form
+          id="user-form"
+          onSubmit={handleSave}
+          className="space-y-4"
+          autoComplete="off"
+        >
+          <div className="space-y-2">
+            <div>
+              <p className="text-sm font-medium">Photo</p>
+              <p className="text-xs text-muted-foreground">
+                JPG, PNG, or WebP — up to 5MB.
+              </p>
+            </div>
+            <input
+              ref={avatarInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={(e) => pickAvatar(e.target.files?.[0])}
+            />
+            <button
+              type="button"
+              onClick={() => avatarInputRef.current?.click()}
+              disabled={submitting}
+              className="relative flex h-40 w-full items-center justify-center overflow-hidden rounded-xl border border-dashed border-border bg-muted/40 text-muted-foreground transition-colors hover:border-[#88b6ff] hover:bg-[#88b6ff]/10 disabled:opacity-60"
+            >
+              {avatarPreview ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={avatarPreview}
+                  alt={fullName || 'User photo'}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <span className="flex flex-col items-center gap-2 text-sm">
+                  <ImagePlus size={28} />
+                  Choose photo
+                </span>
+              )}
+            </button>
+            {avatarPreview && (
+              <div className="flex justify-end">
+                <PortButton variant="ghost" type="button" onClick={removeAvatar}>
+                  <X size={14} />
+                  Remove
+                </PortButton>
+              </div>
+            )}
+          </div>
+
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <InputField
@@ -438,6 +629,9 @@ export default function UserManagementPage() {
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
+                placeholder="User full name"
+                autoComplete="off"
+                name="user_full_name"
               />
             </div>
             <InputField
@@ -447,20 +641,39 @@ export default function UserManagementPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               disabled={!isCreate}
+              placeholder="user@example.com"
+              autoComplete="off"
+              name="user_email"
             />
-            <PhoneField label="Phone" value={phone} onChange={setPhone} />
+            <PhoneField
+              label="Phone"
+              value={phone}
+              onChange={setPhone}
+              placeholder="+93…"
+              autoComplete="off"
+            />
             <Dropdown
               label="Role *"
               value={roleId}
-              onChange={setRoleId}
+              onChange={(next) => {
+                setRoleId(next);
+                const role = roles.find((r) => r.id === next);
+                const key = String(role?.name || role?.slug || '')
+                  .trim()
+                  .toLowerCase()
+                  .replace(/[\s-]+/g, '_');
+                if (key === 'ceo' || key === 'super_admin' || key === 'superadmin') {
+                  setTenantId('');
+                }
+              }}
               options={roleOptions}
               placeholder="Select a Role"
               filter
             />
             <Dropdown
-              label="Status"
+              label="Status *"
               value={status}
-              onChange={(v) => setStatus(v as 'active' | 'inactive')}
+              onChange={(v) => setStatus(v as 'active' | 'inactive' | '')}
               options={statusOptions}
               placeholder="Select status"
             />
@@ -485,6 +698,9 @@ export default function UserManagementPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   minLength={8}
+                  placeholder="Min. 8 characters"
+                  autoComplete="new-password"
+                  name="user_password"
                 />
                 <PasswordField
                   label="Confirm Password"
@@ -492,6 +708,9 @@ export default function UserManagementPage() {
                   value={passwordConfirm}
                   onChange={(e) => setPasswordConfirm(e.target.value)}
                   minLength={8}
+                  placeholder="Repeat password"
+                  autoComplete="new-password"
+                  name="user_password_confirm"
                 />
               </>
             )}
@@ -578,8 +797,17 @@ export default function UserManagementPage() {
         {selectedUser && (
           <>
             <div className="mb-6 flex flex-col items-center">
-              <div className="flex h-24 w-24 items-center justify-center rounded-full border-4 border-border bg-accent text-3xl font-bold text-accent-foreground">
-                {(selectedUser.full_name || '?').charAt(0).toUpperCase()}
+              <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-4 border-border bg-accent text-3xl font-bold text-accent-foreground">
+                {selectedUser.avatar_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={selectedUser.avatar_url}
+                    alt={selectedUser.full_name || 'User photo'}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  (selectedUser.full_name || '?').charAt(0).toUpperCase()
+                )}
               </div>
               <p className="mt-3 text-xl font-bold">{selectedUser.full_name}</p>
               <p className="text-sm text-muted-foreground">{selectedUser.email}</p>

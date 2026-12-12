@@ -21,9 +21,11 @@ type AttendanceRow = {
 
 type PersonRow = {
   id: string;
+  profile_id: string | null;
   full_name: string | null;
   employee_code: string | null;
   status: string | null;
+  photo_url: string | null;
 };
 
 function isIsoDate(value: string) {
@@ -63,11 +65,11 @@ export async function GET(request: Request) {
 
     const staffQuery = admin
       .from('staff')
-      .select('id, full_name, employee_code, status')
+      .select('id, profile_id, full_name, employee_code, status, photo_url')
       .order('full_name');
     const teacherQuery = admin
       .from('teachers')
-      .select('id, full_name, employee_code, status')
+      .select('id, profile_id, full_name, employee_code, status, photo_url')
       .order('full_name');
 
     const [attendanceRes, staffRes, teacherRes] = await Promise.all([
@@ -86,8 +88,36 @@ export async function GET(request: Request) {
 
     const people = new Map<
       string,
-      { id: string; kind: PersonType; name: string; code: string | null; status: string }
+      {
+        id: string;
+        kind: PersonType;
+        name: string;
+        code: string | null;
+        status: string;
+        photoUrl: string | null;
+      }
     >();
+
+    const personRows = [
+      ...((staffRes.data ?? []) as PersonRow[]),
+      ...((teacherRes.data ?? []) as PersonRow[]),
+    ];
+    const profileIds = [
+      ...new Set(personRows.map((row) => row.profile_id).filter(Boolean) as string[]),
+    ];
+    const avatarByUser = new Map<string, string>();
+    if (profileIds.length) {
+      const { data: profileRows } = await admin
+        .from('users')
+        .select('id, avatar_url')
+        .in('id', profileIds);
+      for (const profile of (profileRows ?? []) as { id: string; avatar_url: string | null }[]) {
+        if (profile.avatar_url) avatarByUser.set(profile.id, profile.avatar_url);
+      }
+    }
+    const photoFor = (row: PersonRow) =>
+      row.photo_url ??
+      (row.profile_id ? avatarByUser.get(row.profile_id) ?? null : null);
 
     for (const row of (staffRes.data ?? []) as PersonRow[]) {
       people.set(`staff:${row.id}`, {
@@ -96,6 +126,7 @@ export async function GET(request: Request) {
         name: str(row.full_name) ?? 'Unnamed employee',
         code: str(row.employee_code),
         status: str(row.status) ?? 'active',
+        photoUrl: photoFor(row),
       });
     }
     for (const row of (teacherRes.data ?? []) as PersonRow[]) {
@@ -105,6 +136,7 @@ export async function GET(request: Request) {
         name: str(row.full_name) ?? 'Unnamed teacher',
         code: str(row.employee_code),
         status: str(row.status) ?? 'active',
+        photoUrl: photoFor(row),
       });
     }
 
@@ -117,6 +149,7 @@ export async function GET(request: Request) {
         personType: kind,
         employeeName: person?.name ?? '—',
         employeeCode: person?.code ?? null,
+        photoUrl: person?.photoUrl ?? null,
         date: row.date,
         checkIn: row.check_in_time,
         checkOut: row.check_out_time,

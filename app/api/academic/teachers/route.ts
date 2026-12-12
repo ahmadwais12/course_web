@@ -16,6 +16,7 @@ type TeacherRow = {
   join_date: string | null;
   status: string | null;
   workload_hours: number | null;
+  photo_url: string | null;
 };
 
 type UserRow = {
@@ -26,6 +27,7 @@ type UserRow = {
   role: string | null;
   department: string | null;
   status: string | null;
+  avatar_url: string | null;
 };
 
 type LinkRow = { teacher_id: string | null; subject_id: string | null };
@@ -39,12 +41,12 @@ export async function GET() {
     const teacherQuery = admin
       .from('teachers')
       .select(
-        'id, profile_id, employee_code, full_name, email, phone, department_id, qualification, specialization, experience_years, join_date, status, workload_hours'
+        'id, profile_id, employee_code, full_name, email, phone, department_id, qualification, specialization, experience_years, join_date, status, workload_hours, photo_url'
       )
       .order('full_name', { ascending: true });
     const userQuery = admin
       .from('users')
-      .select('id, full_name, email, phone, role, department, status')
+      .select('id, full_name, email, phone, role, department, status, avatar_url')
       .eq('role', 'teacher');
     const deptQuery = admin.from('departments').select('id, name');
     const linkQuery = admin.from('class_subjects').select('teacher_id, subject_id');
@@ -84,6 +86,17 @@ export async function GET() {
     const teachers = (teacherData ?? []) as TeacherRow[];
     const linkedProfiles = new Set(teachers.map((row) => row.profile_id).filter(Boolean) as string[]);
     const users = ((userData ?? []) as UserRow[]).filter((row) => !linkedProfiles.has(row.id));
+    const linkedProfileIds = [...linkedProfiles];
+    const avatarByUser = new Map<string, string>();
+    if (linkedProfileIds.length) {
+      const { data: profileRows } = await admin
+        .from('users')
+        .select('id, avatar_url')
+        .in('id', linkedProfileIds);
+      for (const profile of (profileRows ?? []) as { id: string; avatar_url: string | null }[]) {
+        if (profile.avatar_url) avatarByUser.set(profile.id, profile.avatar_url);
+      }
+    }
 
     const rows = [
       ...teachers.map((row) => ({
@@ -100,6 +113,9 @@ export async function GET() {
         joinDate: row.join_date,
         status: row.status ?? 'active',
         workloadHours: num(row.workload_hours),
+        photoUrl:
+          row.photo_url ??
+          (row.profile_id ? avatarByUser.get(row.profile_id) ?? null : null),
         subjects: subjectCount.get(row.id)?.size ?? 0,
         classes: classCount.get(row.id) ?? 0,
         source: 'teacher_profile' as const,
@@ -118,6 +134,7 @@ export async function GET() {
         joinDate: null,
         status: row.status ?? 'active',
         workloadHours: 0,
+        photoUrl: row.avatar_url,
         subjects: subjectCount.get(row.id)?.size ?? 0,
         classes: classCount.get(row.id) ?? 0,
         source: 'user_profile' as const,

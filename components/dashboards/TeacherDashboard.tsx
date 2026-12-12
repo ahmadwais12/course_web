@@ -71,7 +71,7 @@ export default function TeacherDashboard() {
         config={COURSE_CONFIG}
         layout="horizontal"
       />
-      <DataTable
+      <DataTable<any>
         columns={[
           { key: 'name', header: 'Course', render: (r) => r.name || '—' },
           { key: 'code', header: 'Code', render: (r) => r.code || '—' },

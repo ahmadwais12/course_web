@@ -1,21 +1,29 @@
 import { NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/server';
+import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { loadUserAbilities } from '@/lib/abilities-server';
 
-/** KMS-style GET /abilities ? flat permission name strings for the current user */
+/** KMS-style GET /abilities — flat permission name strings for the current user */
 export async function GET() {
   try {
     const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
     if (!user) return NextResponse.json([], { status: 200 });
 
-    const { abilities, error } = await loadUserAbilities(
-      supabase as unknown as SupabaseClient,
-      user.id
-    );
+    // Service role avoids RLS + huge `.in()` failures that emptied CEO menus.
+    let db: SupabaseClient = supabase as unknown as SupabaseClient;
+    try {
+      db = createSupabaseAdminClient() as unknown as SupabaseClient;
+    } catch {
+      /* fall back to user client */
+    }
+
+    const { abilities, error } = await loadUserAbilities(db, user.id);
     if (error) {
-      return NextResponse.json(['Team', 'Dashboard', 'User Management', 'Roles', 'Permissions', 'Create Users']);
+      return NextResponse.json([]);
     }
     return NextResponse.json(abilities);
   } catch (error: unknown) {

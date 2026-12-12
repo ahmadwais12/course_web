@@ -2,58 +2,55 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from '@/components/ui/Toast';
-import type { PermissionRow, RoleRow } from '@/lib/rbac';
+import type { PermissionRow } from '@/lib/rbac';
 import {
+  DEFAULT_PERMISSION_ACTIONS,
   PERMISSION_MODULES,
   isModulePermissionName,
   permissionAbility,
   permissionModule,
 } from '@/lib/permission-modules';
+import { allPortalPermissionModules } from '@/lib/portal-permissions';
 import { useListQuery } from '@/hooks/useListQuery';
-import { Eye } from 'lucide-react';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import {
   ConfirmDialog,
-  DataTable,
   Dropdown,
   ErrorBanner,
   FormDialog,
+  FormDialogFooter,
   InputField,
-  MultiSelectField,
-  PageHeader,
+  ListPageShell,
   PortButton,
   RowActions,
-  SectionPanel,
 } from '@/components/ports';
 
 type ListedPermission = PermissionRow & { module: string; ability: string };
 
 export default function PermissionsPage() {
+  const { canCreate, canDelete } = useModulePermissions('permissions');
   const [permissions, setPermissions] = useState<PermissionRow[]>([]);
-  const [roles, setRoles] = useState<RoleRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [permissionName, setPermissionName] = useState('');
-  const [roleName, setRoleName] = useState('');
-  const [savingPermission, setSavingPermission] = useState(false);
-  const [savingRole, setSavingRole] = useState(false);
-  const [selectedRoleIds, setSelectedRoleIds] = useState<string[]>([]);
-  const [moduleKey, setModuleKey] = useState('');
-  const [selectedPermissionIds, setSelectedPermissionIds] = useState<string[]>([]);
-  const [savingAssign, setSavingAssign] = useState(false);
-  const [viewRole, setViewRole] = useState<RoleRow | null>(null);
-  const [viewModule, setViewModule] = useState('');
+  const [moduleFilter, setModuleFilter] = useState('');
   const [pendingPermission, setPendingPermission] = useState<ListedPermission | null>(null);
+
+  const [showCreate, setShowCreate] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [seeding, setSeeding] = useState(false);
+  const [formModule, setFormModule] = useState('');
+  const [defaultActions, setDefaultActions] = useState<string[]>([...DEFAULT_PERMISSION_ACTIONS]);
+  const [customActions, setCustomActions] = useState<string[]>([]);
+  const [customActionInput, setCustomActionInput] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [permRes, roleRes] = await Promise.all([fetch('/api/permissions'), fetch('/api/roles')]);
-      const permData = await permRes.json();
-      const roleData = await roleRes.json();
-      if (!permRes.ok) throw new Error(permData.error || 'Failed to load permissions');
-      if (!roleRes.ok) throw new Error(roleData.error || 'Failed to load roles');
-      setPermissions(Array.isArray(permData) ? permData : []);
-      setRoles(Array.isArray(roleData) ? roleData : []);
+      const res = await fetch('/api/permissions');
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to load permissions');
+      setPermissions(Array.isArray(data) ? data : []);
       setError(null);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to load';
@@ -65,7 +62,7 @@ export default function PermissionsPage() {
   }, []);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   const listed = useMemo<ListedPermission[]>(
@@ -78,56 +75,118 @@ export default function PermissionsPage() {
     [permissions]
   );
 
+  const filtered = useMemo(
+    () => (moduleFilter ? listed.filter((item) => item.module === moduleFilter) : listed),
+    [listed, moduleFilter]
+  );
+
   const list = useListQuery({
-    items: listed as (ListedPermission & Record<string, unknown>)[],
+    items: filtered as (ListedPermission & Record<string, unknown>)[],
     searchKeys: ['name', 'module', 'ability'],
   });
 
-  const moduleOptions = PERMISSION_MODULES.map((item) => ({ value: item.value, label: item.label }));
-
-  const abilityOptions = useMemo(() => {
-    if (!moduleKey) return [];
-    return listed
-      .filter((item) => item.module === moduleKey)
-      .map((item) => ({ value: item.id, label: item.ability }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-  }, [listed, moduleKey]);
-
-  useEffect(() => {
-    if (!moduleKey || selectedRoleIds.length !== 1) {
-      setSelectedPermissionIds([]);
-      return;
+  const catalogModules = useMemo(() => {
+    const seen = new Set<string>();
+    const out: { value: string; label: string }[] = [];
+    for (const item of [...PERMISSION_MODULES, ...allPortalPermissionModules()]) {
+      if (seen.has(item.value)) continue;
+      seen.add(item.value);
+      out.push({ value: item.value, label: item.label });
     }
-    const role = roles.find((item) => item.id === selectedRoleIds[0]);
-    const ids = (role?.permissions ?? [])
-      .filter((item) => permissionModule(item.name) === moduleKey)
-      .map((item) => item.id);
-    setSelectedPermissionIds(ids);
-  }, [moduleKey, selectedRoleIds, roles]);
+    return out;
+  }, []);
 
-  const addPermission = async (event: React.FormEvent) => {
+  const moduleOptions = useMemo(
+    () => [{ value: '', label: 'All modules' }, ...catalogModules],
+    [catalogModules]
+  );
+
+  const previewNames = useMemo(() => {
+    if (!formModule) return [] as string[];
+    const actions = [...new Set([...defaultActions, ...customActions].filter(Boolean))];
+    return actions.map((action) => `${formModule}.${action}`);
+  }, [formModule, defaultActions, customActions]);
+
+  const resetCreateForm = () => {
+    setFormModule('');
+    setDefaultActions([...DEFAULT_PERMISSION_ACTIONS]);
+    setCustomActions([]);
+    setCustomActionInput('');
+    setFormError(null);
+  };
+
+  const openCreate = () => {
+    resetCreateForm();
+    setShowCreate(true);
+  };
+
+  const addCustomAction = () => {
+    const action = customActionInput
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, '');
+    if (!action) return;
+    setCustomActions((prev) => (prev.includes(action) ? prev : [...prev, action]));
+    setCustomActionInput('');
+  };
+
+  const toggleDefaultAction = (action: string) => {
+    setDefaultActions((prev) =>
+      prev.includes(action) ? prev.filter((item) => item !== action) : [...prev, action]
+    );
+  };
+
+  const createPermissions = async (event: React.FormEvent) => {
     event.preventDefault();
-    const name = permissionName.trim();
-    if (!isModulePermissionName(name)) {
-      toast.error('Use lowercase letters, numbers, underscores, and dots, for example assets.read');
+    setFormError(null);
+    if (!formModule) {
+      setFormError('Please select a module.');
       return;
     }
-    setSavingPermission(true);
+    if (!previewNames.length) {
+      setFormError('Select at least one default action or add a custom action.');
+      return;
+    }
+    for (const name of previewNames) {
+      if (!isModulePermissionName(name)) {
+        setFormError(`Invalid permission name: ${name}`);
+        return;
+      }
+    }
+
+    setSaving(true);
     try {
       const res = await fetch('/api/permissions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name }),
+        body: JSON.stringify({
+          module: formModule,
+          actions: previewNames.map((name) => name.split('.').slice(1).join('.')),
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Save failed');
-      setPermissionName('');
-      toast.success('Permission created');
+
+      const createdCount = Array.isArray(data.created) ? data.created.length : data?.id ? 1 : 0;
+      const skippedCount = Array.isArray(data.skipped) ? data.skipped.length : 0;
+      if (createdCount > 0) {
+        toast.success(
+          createdCount === 1
+            ? 'Permission created'
+            : `${createdCount} permissions created${skippedCount ? ` (${skippedCount} already existed)` : ''}`
+        );
+      } else {
+        toast.success(data.message || 'All selected permissions already exist');
+      }
+      setShowCreate(false);
+      resetCreateForm();
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Save failed');
+      const message = err instanceof Error ? err.message : 'Save failed';
+      setFormError(message);
+      toast.error(message);
     } finally {
-      setSavingPermission(false);
+      setSaving(false);
     }
   };
 
@@ -142,254 +201,243 @@ export default function PermissionsPage() {
     await load();
   };
 
-  const addRole = async (event: React.FormEvent) => {
-    event.preventDefault();
-    const name = roleName.trim();
-    if (!name) return;
-    setSavingRole(true);
+  const seedDefaults = async () => {
+    if (seeding) return;
+    setSeeding(true);
     try {
-      const res = await fetch('/api/roles', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, permissions: [] }),
-      });
+      const res = await fetch('/api/permissions/seed', { method: 'POST' });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Save failed');
-      setRoleName('');
-      toast.success('Role created');
-      await load();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Save failed');
-    } finally {
-      setSavingRole(false);
-    }
-  };
-
-  const saveAssignment = async () => {
-    if (!moduleKey || selectedRoleIds.length === 0) return;
-    setSavingAssign(true);
-    try {
-      const chosen = new Set(selectedPermissionIds);
-      const modulePermissionIds = new Set(listed.filter((item) => item.module === moduleKey).map((item) => item.id));
-      await Promise.all(
-        selectedRoleIds.map(async (roleId) => {
-          const role = roles.find((item) => item.id === roleId);
-          if (!role) return;
-          const kept = (role.permissions ?? []).map((item) => item.id).filter((id) => !modulePermissionIds.has(id));
-          const next = [...kept, ...[...chosen].filter((id) => modulePermissionIds.has(id))];
-          const res = await fetch(`/api/roles/${role.id}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name: role.name, slug: role.slug, permissions: next }),
-          });
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.error || `Could not update ${role.name}`);
-        })
-      );
+      if (!res.ok) throw new Error(data.error || 'Seed failed');
       toast.success(
-        selectedRoleIds.length === 1 ? 'Permissions saved for 1 role' : `Permissions saved for ${selectedRoleIds.length} roles`
+        data.message ||
+          `Seeded defaults; CEO now has all permissions (${data.permissionsGranted ?? ''})`
       );
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Save failed');
+      toast.error(err instanceof Error ? err.message : 'Seed failed');
     } finally {
-      setSavingAssign(false);
+      setSeeding(false);
     }
   };
-
-  const viewGroups = useMemo(() => {
-    const rows = viewRole?.permissions ?? [];
-    const groups = new Map<string, PermissionRow[]>();
-    for (const item of rows) {
-      const key = permissionModule(item.name) || 'other';
-      const bucket = groups.get(key) ?? [];
-      bucket.push(item);
-      groups.set(key, bucket);
-    }
-    return [...groups.entries()]
-      .filter(([key]) => !viewModule || key === viewModule)
-      .map(([key, items]) => ({
-        key,
-        title: PERMISSION_MODULES.find((item) => item.value === key)?.label || 'Other',
-        items: [...items].sort((a, b) => a.name.localeCompare(b.name)),
-      }));
-  }, [viewRole, viewModule]);
 
   return (
-    <div className="space-y-4">
-      <PageHeader
+    <>
+      <ListPageShell
         title="Permissions"
-        description="Manage permission names and assign them to roles one module at a time."
-      />
-      {error && <ErrorBanner message={error} />}
-
-      <SectionPanel
-        title="Permission names"
-        description="Names use lowercase letters, numbers, underscores, and dots, for example assets.read."
-      >
-        <form className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={addPermission}>
-          <div className="min-w-0 flex-1">
-            <InputField
-              label="New permission"
-              value={permissionName}
-              onChange={(event) => setPermissionName(event.target.value)}
-              placeholder="assets.read"
-            />
-          </div>
-          <PortButton type="submit" variant="primary" disabled={savingPermission}>
-            {savingPermission ? 'Saving…' : 'Add permission'}
-          </PortButton>
-        </form>
-        <DataTable
-          columns={[
-            { key: 'name', header: 'Name' },
-            { key: 'module', header: 'Module' },
-            { key: 'ability', header: 'Ability' },
-            {
-              key: 'actions',
-              header: 'Actions',
-              align: 'right',
-              render: (row) => (
-                <div className="flex justify-end">
-                  <RowActions onDelete={() => setPendingPermission(row as ListedPermission)} />
-                </div>
-              ),
+        description="Karwann-style module permissions (create, edit, delete, view). Assign to roles from Users → Roles. CEO always gets every permission."
+        pill={`${list.total} TOTAL`}
+        primaryAction={
+          canCreate ? { label: 'Add permission', onClick: openCreate } : undefined
+        }
+        secondaryActions={
+          canCreate ? (
+            <PortButton variant="secondary" onClick={seedDefaults} disabled={seeding || loading}>
+              {seeding ? 'Seeding…' : 'Seed page CRUD + CEO'}
+            </PortButton>
+          ) : undefined
+        }
+        search={list.search}
+        onSearchChange={list.setSearch}
+        searchPlaceholder="Search permissions…"
+        filters={[
+          {
+            key: 'module',
+            label: 'Module',
+            value: moduleFilter,
+            onChange: setModuleFilter,
+            options: moduleOptions,
+            placeholder: 'All modules',
+          },
+        ]}
+        onResetFilters={() => {
+          setModuleFilter('');
+          list.reset();
+        }}
+        loading={loading}
+        columns={[
+          {
+            key: 'name',
+            header: 'Name',
+            render: (row) => (
+              <code className="rounded border border-border bg-muted px-2 py-0.5 text-xs">
+                {(row as ListedPermission).name}
+              </code>
+            ),
+          },
+          {
+            key: 'module',
+            header: 'Module',
+            render: (row) => {
+              const key = (row as ListedPermission).module;
+              return (
+                PERMISSION_MODULES.find((item) => item.value === key)?.label || key || 'Other'
+              );
             },
-          ]}
-          rows={list.rows}
-          rowKey={(row) => String(row.id)}
-          loading={loading}
-          emptyMessage="No permissions yet."
-          page={list.page}
-          perPage={list.perPage}
-          total={list.total}
-          onPageChange={list.setPage}
-          onPerPageChange={list.setPerPage}
-        />
-      </SectionPanel>
-
-      <SectionPanel
-        title="Roles"
-        description="Create roles, then open a role to see every permission it already has."
+          },
+          {
+            key: 'ability',
+            header: 'Action',
+            render: (row) => (row as ListedPermission).ability || '—',
+          },
+          {
+            key: 'actions',
+            header: 'Actions',
+            align: 'right',
+            render: (row) => (
+              <div className="flex justify-end">
+                <RowActions
+                  onDelete={
+                    canDelete
+                      ? () => setPendingPermission(row as ListedPermission)
+                      : undefined
+                  }
+                />
+              </div>
+            ),
+          },
+        ]}
+        rows={list.rows}
+        rowKey={(row) => String((row as ListedPermission).id)}
+        page={list.page}
+        perPage={list.perPage}
+        total={list.total}
+        onPageChange={list.setPage}
+        onPerPageChange={list.setPerPage}
+        emptyMessage="No permissions yet. Add the first module permissions."
       >
-        <form className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={addRole}>
-          <div className="min-w-0 flex-1">
-            <InputField
-              label="New role name"
-              value={roleName}
-              onChange={(event) => setRoleName(event.target.value)}
-              placeholder="e.g. inventory-manager"
-            />
-          </div>
-          <PortButton type="submit" variant="primary" disabled={savingRole}>
-            {savingRole ? 'Saving…' : 'Add role'}
-          </PortButton>
-        </form>
-        <DataTable
-          columns={[
-            { key: 'no', header: 'No.', render: (_row, index) => index + 1 },
-            { key: 'name', header: 'Role name' },
-            {
-              key: 'actions',
-              header: 'Actions',
-              align: 'right',
-              render: (row) => (
-                <div className="flex justify-end">
-                  <RowActions
-                    items={[
-                      {
-                        key: 'view',
-                        label: 'View role permissions',
-                        icon: <Eye size={16} />,
-                        onClick: () => {
-                          setViewRole(row as RoleRow);
-                          setViewModule('');
-                        },
-                      },
-                    ]}
-                  />
-                </div>
-              ),
-            },
-          ]}
-          rows={roles}
-          rowKey={(row) => row.id}
-          loading={loading}
-          emptyMessage="No roles yet."
-        />
-      </SectionPanel>
-
-      <SectionPanel
-        title="Assign by module"
-        description="Pick one or more roles, then a module, then only the abilities for that module. Permissions on other modules stay as they are. With one role selected, its current abilities for that module are already checked."
-      >
-        <div className="grid gap-3 lg:grid-cols-3">
-          <MultiSelectField
-            label="Roles"
-            value={selectedRoleIds}
-            onChange={setSelectedRoleIds}
-            options={roles.map((role) => ({ value: role.id, label: role.name }))}
-            placeholder="Select roles"
-          />
-          <Dropdown
-            label="Module"
-            value={moduleKey}
-            onChange={setModuleKey}
-            options={moduleOptions}
-            placeholder="Choose module"
-            clearable
-          />
-          <MultiSelectField
-            label="Permissions (ability only)"
-            value={selectedPermissionIds}
-            onChange={setSelectedPermissionIds}
-            options={abilityOptions}
-            placeholder="Choose permissions"
-            disabled={!moduleKey}
-          />
-        </div>
-        <div className="mt-4 flex justify-end">
-          <PortButton
-            type="button"
-            variant="primary"
-            disabled={savingAssign || !moduleKey || selectedRoleIds.length === 0}
-            onClick={saveAssignment}
-          >
-            {savingAssign ? 'Saving…' : 'Save permissions for selected roles'}
-          </PortButton>
-        </div>
-      </SectionPanel>
+        {error ? <ErrorBanner message={error} /> : null}
+      </ListPageShell>
 
       <FormDialog
-        open={Boolean(viewRole)}
-        title={viewRole ? `Permissions · ${viewRole.name}` : 'Permissions'}
-        onClose={() => setViewRole(null)}
-        maxWidth="xl"
+        open={showCreate}
+        title="Add permission"
+        onClose={() => {
+          if (saving) return;
+          setShowCreate(false);
+          resetCreateForm();
+        }}
+        maxWidth="lg"
+        footer={
+          <FormDialogFooter
+            onCancel={() => {
+              setShowCreate(false);
+              resetCreateForm();
+            }}
+            submitLabel={saving ? 'Saving…' : 'Save'}
+            submitting={saving}
+            disabled={saving || !previewNames.length}
+            formId="create-permissions-form"
+          />
+        }
       >
-        <Dropdown
-          label="Filter by module"
-          value={viewModule}
-          onChange={setViewModule}
-          options={[{ value: '', label: 'All modules' }, ...moduleOptions, { value: 'other', label: 'Other' }]}
-          placeholder="All modules"
-        />
-        <div className="mt-4 space-y-4">
-          {viewGroups.length === 0 && <p className="text-sm text-muted-foreground">This role has no permissions in that module.</p>}
-          {viewGroups.map((group) => (
-            <section key={group.key}>
-              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group.title}</h3>
-              <ul className="divide-y divide-border rounded-xl border border-border">
-                {group.items.map((item) => (
-                  <li key={item.id} className="px-3 py-2">
-                    <div className="text-sm font-semibold">{permissionAbility(item.name) || item.name}</div>
-                    <div className="font-mono text-xs text-muted-foreground">{item.name}</div>
-                  </li>
+        <form id="create-permissions-form" onSubmit={createPermissions} className="space-y-5">
+          <section className="space-y-3">
+            <div>
+              <p className="m-0 text-sm font-semibold text-foreground">1. Select module</p>
+              <p className="m-0 text-xs text-muted-foreground">
+                Choose the area these permissions will control.
+              </p>
+            </div>
+            <Dropdown
+              label="Module"
+              value={formModule}
+              onChange={setFormModule}
+              options={catalogModules}
+              placeholder="Select module"
+              clearable
+            />
+          </section>
+
+          <section className="space-y-3">
+            <div>
+              <p className="m-0 text-sm font-semibold text-foreground">2. Choose actions</p>
+              <p className="m-0 text-xs text-muted-foreground">
+                Select standard actions or add a custom action below.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              {DEFAULT_PERMISSION_ACTIONS.map((action) => (
+                <label
+                  key={action}
+                  className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm capitalize"
+                >
+                  <input
+                    type="checkbox"
+                    checked={defaultActions.includes(action)}
+                    onChange={() => toggleDefaultAction(action)}
+                  />
+                  {action}
+                </label>
+              ))}
+            </div>
+          </section>
+
+          <section className="space-y-3">
+            <div>
+              <p className="m-0 text-sm font-semibold text-foreground">3. Custom actions</p>
+              <p className="m-0 text-xs text-muted-foreground">
+                Add a specific capability, such as export.
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <InputField
+                label="Custom permission name"
+                value={customActionInput}
+                onChange={(e) => setCustomActionInput(e.target.value)}
+                placeholder="e.g. export"
+                containerClassName="flex-1"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addCustomAction();
+                  }
+                }}
+              />
+              <PortButton type="button" variant="secondary" className="mt-6" onClick={addCustomAction}>
+                Add
+              </PortButton>
+            </div>
+            {customActions.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {customActions.map((action) => (
+                  <button
+                    key={action}
+                    type="button"
+                    className="inline-flex items-center gap-2 rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-semibold"
+                    onClick={() =>
+                      setCustomActions((prev) => prev.filter((item) => item !== action))
+                    }
+                  >
+                    {action}
+                    <span aria-hidden>×</span>
+                  </button>
                 ))}
-              </ul>
-            </section>
-          ))}
-        </div>
+              </div>
+            ) : null}
+          </section>
+
+          <section className="space-y-2">
+            <p className="m-0 text-sm font-semibold text-foreground">Preview</p>
+            <div className="max-h-40 overflow-auto rounded-xl border border-border bg-muted/40 p-3">
+              {previewNames.length ? (
+                previewNames.map((name) => (
+                  <code key={name} className="mb-1 block text-xs">
+                    {name}
+                  </code>
+                ))
+              ) : (
+                <span className="text-sm text-muted-foreground">—</span>
+              )}
+            </div>
+            <p className="m-0 text-xs text-muted-foreground">
+              {previewNames.length} permission(s) will be created
+            </p>
+          </section>
+
+          {formError ? <p className="m-0 text-sm text-destructive">{formError}</p> : null}
+        </form>
       </FormDialog>
+
       <ConfirmDialog
         open={Boolean(pendingPermission)}
         title="Delete permission"
@@ -402,6 +450,6 @@ export default function PermissionsPage() {
           await removePermission(item);
         }}
       />
-    </div>
+    </>
   );
 }

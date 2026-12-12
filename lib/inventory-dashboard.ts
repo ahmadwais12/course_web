@@ -11,18 +11,18 @@ export type InventoryDashboardFilters = {
   location?: string | null;
 };
 
-export function inventoryDashboard(filters: InventoryDashboardFilters = {}) {
-  const stock = inventoryReport({ from: filters.from, to: filters.to, stockStatus: filters.stockStatus });
-  const assets = assetSummary({
+export async function inventoryDashboard(filters: InventoryDashboardFilters = {}) {
+  const stock = await inventoryReport({ from: filters.from, to: filters.to, stockStatus: filters.stockStatus });
+  const assets = await assetSummary({
     status: filters.assetStatus,
     department: filters.department,
     location: filters.location,
   });
-  const allAssets = listAssets({});
+  const allAssets = await listAssets({});
   const range = (value: string) => (!filters.from || value >= filters.from) && (!filters.to || value <= filters.to);
-  const purchases = listPurchases().filter((purchase) => range(purchase.order_date));
-  const suppliers = listSuppliers();
-  const warehouses = listWarehouses();
+  const purchases = (await listPurchases()).filter((purchase) => range(purchase.order_date));
+  const suppliers = await listSuppliers();
+  const warehouses = await listWarehouses();
   const uniqueAssetValues = (field: 'department' | 'location') =>
     [...new Set(allAssets.map((asset) => asset[field]?.trim() || 'Unspecified'))].sort((a, b) => a.localeCompare(b));
 

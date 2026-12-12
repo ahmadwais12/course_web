@@ -20,6 +20,7 @@ import {
 import { toast } from '@/components/ui/Toast';
 import { useListQuery } from '@/hooks/useListQuery';
 import { useLiveRefresh } from '@/hooks/useLiveRefresh';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { FEEDBACK_STATUSES, FEEDBACK_TYPES, formatDateTime, type FeedbackRow } from '@/lib/communication';
 
 const RATING_OPTIONS = [
@@ -47,9 +48,9 @@ function Stars({ value }: { value: number | null }) {
 }
 
 export default function FeedbackPage() {
+  const { canCreate, canEdit, canDelete } = useModulePermissions('feedback');
   const [items, setItems] = useState<FeedbackRow[]>([]);
   const [canRespond, setCanRespond] = useState(false);
-  const [canDelete, setCanDelete] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState('');
@@ -80,7 +81,6 @@ export default function FeedbackPage() {
       if (!res.ok) throw new Error(data.error || 'Failed to load feedback');
       setItems(Array.isArray(data.items) ? data.items : []);
       setCanRespond(Boolean(data.can_respond));
-      setCanDelete(Boolean(data.can_delete));
       setError(null);
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Failed to load feedback';
@@ -220,7 +220,7 @@ export default function FeedbackPage() {
             ? 'Feedback from students, guardians, and staff. Reply to close the loop — the author is notified.'
             : 'Share feedback with the institute and see replies to what you sent.'
         }
-        primaryAction={{ label: 'Give Feedback', onClick: openCreate }}
+        primaryAction={canCreate ? { label: 'Give Feedback', onClick: openCreate } : undefined}
         search={list.search}
         onSearchChange={list.setSearch}
         searchPlaceholder="Search feedback…"
@@ -278,7 +278,7 @@ export default function FeedbackPage() {
               <RowActions
                 items={[
                   { key: 'view', label: 'Details', icon: <Eye size={16} />, onClick: () => setViewing(r) },
-                  ...(canRespond
+                  ...(canRespond && canEdit
                     ? [
                         {
                           key: 'reply',

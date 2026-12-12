@@ -1,14 +1,18 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import AdminDashboard from '@/components/dashboards/AdminDashboard';
-import FinancialDashboard from '@/components/dashboards/FinancialDashboard';
-import StaffDashboard from '@/components/dashboards/StaffDashboard';
-import StudentDashboard from '@/components/dashboards/StudentDashboard';
-import SuperAdminDashboard from '@/components/dashboards/SuperAdminDashboard';
-import TeacherDashboard from '@/components/dashboards/TeacherDashboard';
 import { SegmentedControl } from '@/components/ports';
 import { toast } from '@/components/ui/Toast';
+
+// Only the general view renders on load; the other dashboards load on demand.
+const viewLoading = () => <div className="h-64 animate-pulse rounded-2xl bg-muted" aria-hidden />;
+const FinancialDashboard = dynamic(() => import('@/components/dashboards/FinancialDashboard'), { loading: viewLoading });
+const StaffDashboard = dynamic(() => import('@/components/dashboards/StaffDashboard'), { loading: viewLoading });
+const StudentDashboard = dynamic(() => import('@/components/dashboards/StudentDashboard'), { loading: viewLoading });
+const SuperAdminDashboard = dynamic(() => import('@/components/dashboards/SuperAdminDashboard'), { loading: viewLoading });
+const TeacherDashboard = dynamic(() => import('@/components/dashboards/TeacherDashboard'), { loading: viewLoading });
 
 const VIEWS = [
   { value: 'general', label: 'General' },

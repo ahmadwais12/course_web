@@ -8,6 +8,7 @@ import { usePortsMotion } from '@/components/ports/motion';
 import { LogOut, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { createClient } from '@/lib/supabase/client';
+import { invalidateClientCache } from '@/lib/client-fetch-cache';
 import { useLanguage } from '@/context/LanguageContext';
 
 export type NavUser = {
@@ -83,7 +84,11 @@ export default function NavUserMenu({ user }: { user?: NavUser | null }) {
       // best-effort — still sign out
     }
     const supabase = createClient();
+    window.localStorage.setItem('dreamflow:session-logout', String(Date.now()));
     await supabase.auth.signOut();
+    invalidateClientCache();
+    window.localStorage.removeItem('emis_user');
+    window.localStorage.removeItem('emis_role');
     router.replace('/login');
     router.refresh();
   };

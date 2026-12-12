@@ -3,7 +3,7 @@ import { privateAppPageMetadata } from '@/lib/seo';
 
 export const metadata: Metadata = privateAppPageMetadata(
   'Permissions',
-  'Create module permissions such as assets.read and assign them to roles one module at a time.',
+  'Create and manage module permissions. Assign them to roles from Users → Roles.',
   '/users/permissions'
 );
 

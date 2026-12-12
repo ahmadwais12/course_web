@@ -3,10 +3,15 @@
 import { useRouter } from 'next/navigation';
 import { PortButton } from '@/components/ports';
 
-export default function SignInAction() {
+type Props = {
+  className?: string;
+  variant?: 'primary' | 'secondary' | 'ghost';
+};
+
+export default function SignInAction({ className, variant = 'secondary' }: Props) {
   const router = useRouter();
   return (
-    <PortButton variant="secondary" onClick={() => router.push('/login')}>
+    <PortButton variant={variant} className={className} onClick={() => router.push('/login')}>
       Sign in
     </PortButton>
   );

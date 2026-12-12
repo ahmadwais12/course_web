@@ -1,0 +1,869 @@
+# Education ERP System — Branch Analytics, Student Lifecycle, and Guardian Relationship Management
+
+## Project Context
+
+I am developing a complete multi-tenant SaaS Education ERP System for:
+
+- Language Courses
+- Educational Institutes
+- Academies
+- Training Centers
+- Schools and other educational businesses
+
+Each business purchases a subscription plan (monthly, quarterly, annually, or according to the available subscription plans) to access the ERP system.
+
+The system includes modules such as:
+
+- Business / Institute Management
+- Branch Management
+- Academic Management
+- Courses and Programs
+- Classes and Sections
+- Student Management
+- Student Portal
+- Guardian / Parent Portal
+- Teacher Management
+- HR Management
+- Finance and Accounting
+- Fees and Payments
+- Assets Management
+- Inventory Management
+- Attendance
+- Exams and Results
+- Books and Educational Materials
+- Reports and Analytics
+- Notifications and Messaging
+- User Roles and Permissions
+
+I want you to inspect the existing project, its database, relationships, architecture, frontend, backend, authentication, permissions, and existing modules before making any changes.
+
+Do not create a separate system. Improve and integrate these features into the existing project.
+
+---
+
+# 1. Branch Management and Advanced Branch Analytics
+
+## Problem
+
+Every business/institute can create multiple branches.
+
+For example:
+
+Business: English Language Institute
+
+Branches:
+- Kabul Branch
+- Herat Branch
+- Mazar Branch
+- Nangarhar Branch
+
+Currently, I need better analytics and management capabilities for each branch.
+
+I want the system to provide detailed statistics and analytics separately for each branch, as well as consolidated analytics for the entire business.
+
+## Branch Dashboard
+
+Create or improve the branch dashboard to display the following information:
+
+### General Statistics
+
+- Total Students
+- Active Students
+- Inactive Students
+- New Students
+- Graduated Students
+- Dropped Students
+- Suspended Students
+- Transferred Students
+- Total Teachers
+- Total Employees
+- Total Classes
+- Active Classes
+- Completed Classes
+- Total Courses
+- Total Revenue
+- Outstanding Student Fees
+- Total Expenses
+- Branch Profit / Loss (if financial data is available)
+
+### Academic Statistics
+
+Show:
+
+- Number of classes per course
+- Number of classes per book
+- Number of students in each class
+- Number of students studying each book
+- Number of students enrolled in each program
+- Number of students currently studying each level
+- Number of students who completed each level
+- Number of students who graduated from each course
+- Number of students who dropped out
+- Number of students who transferred to another class, course, or branch
+- Average attendance rate
+- Average examination results
+- Student performance statistics
+
+### Student Lifecycle Analytics
+
+Track the complete lifecycle of students:
+
+1. Registered
+2. Enrolled
+3. Active / Studying
+4. Level Completed
+5. Promoted to Next Level
+6. Graduated
+7. Dropped / Withdrawn
+8. Transferred
+9. Suspended
+10. Re-enrolled
+
+The system must allow filtering and reporting based on these statuses.
+
+Important:
+
+Do not treat a student as permanently inactive merely because their enrollment in one class or course has ended.
+
+A student may:
+- Complete one book and enroll in another book.
+- Complete one level and continue to the next level.
+- Drop out of one course and enroll in another course.
+- Transfer from one branch to another.
+- Graduate from one program but remain an active student in another program.
+
+Therefore, student status and enrollment status must be managed properly.
+
+## Book Analytics
+
+For educational institutes that use books as the curriculum, provide statistics such as:
+
+- Most popular books
+- Books with the highest number of enrollments
+- Books with the highest completion rate
+- Books with the highest dropout rate
+- Number of students currently studying each book
+- Number of students who completed each book
+- Average time students take to complete a book
+- Number of classes currently using each book
+- Average examination score for each book
+- Book demand over time
+
+Example:
+
+| Book | Active Students | Completed | Dropped | Completion Rate |
+| English File Beginner | 120 | 95 | 15 | 82% |
+| English File Elementary | 85 | 70 | 8 | 89% |
+| Interchange 1 | 150 | 105 | 25 | 76% |
+
+These statistics must be calculated from actual database records, not hardcoded or fake data.
+
+## Enrollment Time Analytics
+
+I want to know which months, days, and periods have the highest student enrollment.
+
+Provide analytics for:
+
+- Most popular enrollment months
+- Enrollment trends by year
+- Enrollment trends by month
+- Enrollment trends by day
+- Most popular enrollment seasons
+- Enrollment growth or decline
+- New student registration trends
+- Enrollment trends by branch
+- Enrollment trends by course
+- Enrollment trends by book
+- Enrollment trends by program
+
+For example, I want to know:
+
+- Which month has the highest number of new students?
+- Which branch has the highest enrollment?
+- Which course is most popular?
+- Which book has the most students?
+- Which season has the highest registration rate?
+- How many students enrolled this month compared to last month?
+
+## Class and Schedule Analytics
+
+Provide statistics about:
+
+- Morning classes
+- Afternoon classes
+- Evening classes
+- Night classes
+- Most popular class schedules
+- Student enrollment by schedule
+- Class capacity
+- Available seats
+- Full classes
+- Teacher workload
+- Class utilization percentage
+
+Example:
+
+Morning: 350 students
+Afternoon: 220 students
+Evening: 480 students
+
+These analytics should help the institute decide when to open new classes.
+
+## Branch Comparison
+
+The business owner must be able to compare branches.
+
+Provide:
+
+- Student count comparison
+- Revenue comparison
+- Expenses comparison
+- Enrollment growth comparison
+- Student retention comparison
+- Graduation comparison
+- Dropout comparison
+- Course popularity comparison
+- Book popularity comparison
+- Teacher performance comparison
+- Class utilization comparison
+
+Include charts, tables, percentage changes, filters, and date ranges.
+
+## Analytics Filters
+
+Analytics must support filtering by:
+
+- Business
+- Branch
+- Course
+- Program
+- Book
+- Class
+- Teacher
+- Academic year
+- Enrollment date range
+- Student status
+- Gender (if enabled and permitted)
+- Schedule
+- Payment status
+
+The system must respect tenant isolation and user permissions.
+
+---
+
+# 2. Student and Guardian Relationship Management
+
+## Problem
+
+When creating a student, the system currently has a guardian/parent account creation process.
+
+However, one guardian can have multiple children studying in the same institute.
+
+For example:
+
+Guardian:
+- Ahmad's Father
+
+Children:
+- Student 1: Ahmad
+- Student 2: Maryam
+- Student 3: Fatima
+
+I do not want to create three different guardian accounts for the same person.
+
+I want one guardian account that can be linked to multiple students.
+
+## Required Database Relationship
+
+Implement a proper relationship between Guardians and Students.
+
+The relationship must support:
+
+- One guardian having multiple students
+- One student having multiple guardians
+- Guardians being shared between siblings
+- Multiple relationship types
+
+Recommended relationship:
+
+Many-to-many.
+
+Guardian:
+- id
+- full_name
+- phone
+- email
+- username (if required)
+- password (if portal access is enabled)
+- profile information
+- account status
+- created_at
+- updated_at
+
+Student:
+- id
+- student information
+- academic information
+- account information
+- status
+
+Guardian-Student Relationship:
+
+Create a pivot/relationship table or equivalent structure containing:
+
+- guardian_id
+- student_id
+- relationship_type
+- is_primary_guardian
+- receives_notifications
+- can_view_academic_records
+- can_view_financial_records
+- can_pay_fees
+- can_contact_institute
+- emergency_contact
+- relationship_status
+- created_at
+- updated_at
+
+Relationship types may include:
+
+- Father
+- Mother
+- Brother
+- Sister
+- Uncle
+- Aunt
+- Grandfather
+- Grandmother
+- Legal Guardian
+- Other
+
+The relationship type must be configurable if the existing system supports dynamic settings.
+
+---
+
+# 3. Guardian Account Must Be Optional
+
+Guardian account creation must NOT be mandatory when registering a student.
+
+When creating a student, provide the following options:
+
+### Option A — Student Only
+
+Create the student without creating or linking any guardian.
+
+This must be a completely valid student registration.
+
+### Option B — Create a New Guardian
+
+Create a new guardian record and optionally create portal access credentials.
+
+Allow the administrator to decide whether the guardian should have login access.
+
+### Option C — Link an Existing Guardian
+
+Search existing guardians by:
+
+- Phone number
+- Name
+- Email
+- Guardian ID
+- Username
+
+Select an existing guardian and link them to the student.
+
+Do not create a duplicate guardian account if the guardian already exists.
+
+### Option D — Create Guardian Without Portal Access
+
+Create a guardian record for administrative purposes, but do not create login credentials.
+
+This guardian may be activated for portal access later.
+
+---
+
+# 4. Add Guardian Later
+
+The system must allow administrators to create or link guardian accounts at any time after the student has been registered.
+
+On the Student Details page, add a Guardian Management section.
+
+The administrator must be able to:
+
+- Add a new guardian
+- Link an existing guardian
+- Unlink a guardian
+- Change the primary guardian
+- Change relationship type
+- Enable or disable guardian portal access
+- Reset guardian password
+- Send invitation or activation link (if supported)
+- Update guardian permissions
+- View all children linked to the guardian
+
+The guardian relationship must not require the student to be recreated or modified manually in multiple places.
+
+All changes must be properly saved in the database.
+
+---
+
+# 5. Guardian Portal — Multiple Children
+
+When a guardian logs into the Guardian Portal, they must see all students linked to their guardian account.
+
+Example:
+
+Guardian Dashboard:
+
+- Ahmad Sarwari
+  - Student: Ahmad
+  - Course: English
+  - Branch: Kabul
+  - Class: English File 3
+  - Attendance
+  - Results
+  - Fees
+
+- Ahmad Sarwari
+  - Student: Maryam
+  - Course: English
+  - Branch: Kabul
+  - Class: English File 2
+  - Attendance
+  - Results
+  - Fees
+
+- Ahmad Sarwari
+  - Student: Fatima
+  - Course: IELTS
+  - Branch: Herat
+  - Class: IELTS Preparation
+  - Attendance
+  - Results
+  - Fees
+
+The guardian must be able to switch between children without logging out.
+
+Provide a student selector/dropdown or child-switching interface.
+
+The selected student must determine the information displayed throughout the portal.
+
+## Guardian Portal Features
+
+Depending on permissions:
+
+- Student profile
+- Attendance
+- Academic results
+- Class schedule
+- Course progress
+- Current book
+- Enrollment history
+- Fee information
+- Payment history
+- Outstanding balance
+- Announcements
+- Messages
+- Notifications
+- Examination results
+- Teacher feedback
+
+Guardian permissions must be configurable.
+
+For example, a guardian may be allowed to view academic information but not financial information.
+
+---
+
+# 6. Guardian Account Security and Permissions
+
+Implement proper authorization.
+
+A guardian must only be able to access students linked to their account.
+
+Do not rely only on frontend filtering.
+
+Validate access on the backend/API for every student-specific request.
+
+Prevent:
+
+- Accessing another student's data by changing an ID in the URL
+- Accessing unrelated guardians' records
+- Unauthorized financial access
+- Unauthorized academic records
+- Unauthorized messaging
+
+Use the existing authentication and authorization system.
+
+Do not create a separate authentication system unless the existing architecture requires it.
+
+---
+
+# 7. Student Enrollment and Academic History
+
+Improve the student enrollment architecture if necessary.
+
+A student should not be permanently tied to one class, book, or course.
+
+The system should maintain enrollment history.
+
+An enrollment should contain information such as:
+
+- Student
+- Business
+- Branch
+- Course
+- Program
+- Class
+- Book / Level
+- Academic year
+- Enrollment date
+- Start date
+- End date
+- Enrollment status
+- Completion status
+- Reason for withdrawal
+- Transfer information
+- Previous enrollment
+- Next enrollment
+- Created by
+- Notes
+
+Support:
+
+- Multiple enrollments over time
+- Course changes
+- Book changes
+- Class changes
+- Branch transfers
+- Re-enrollment
+- Graduation
+- Withdrawals
+- Completion of individual levels
+
+Maintain historical records.
+
+Do not overwrite previous enrollment data when a student moves to another class or book.
+
+---
+
+# 8. Reporting and Export
+
+Create reports for:
+
+## Branch Reports
+
+- Student statistics
+- Enrollment statistics
+- Graduation statistics
+- Dropout statistics
+- Course statistics
+- Book statistics
+- Class statistics
+- Teacher statistics
+- Financial statistics
+
+## Guardian Reports
+
+- Guardians with multiple children
+- Students without guardians
+- Students with no guardian portal access
+- Guardians without portal access
+- Guardians with active portal access
+- Guardian relationship reports
+
+## Enrollment Reports
+
+- New enrollment report
+- Active students report
+- Graduated students report
+- Dropped students report
+- Transferred students report
+- Re-enrollment report
+- Enrollment history report
+- Book completion report
+
+Support:
+
+- Excel export
+- PDF export
+- Printing
+- Date range filters
+- Branch filters
+- Course filters
+- Book filters
+
+---
+
+# 9. Additional Recommendations
+
+Please inspect the current architecture and implement the following if they are missing and compatible with the existing project.
+
+## A. Branch Performance Indicators
+
+Create KPI indicators:
+
+- Student Retention Rate
+- Student Completion Rate
+- Student Dropout Rate
+- Enrollment Growth Rate
+- Class Utilization Rate
+- Average Attendance Rate
+- Average Student Performance
+- Revenue per Student
+- Average Class Size
+
+Use correct formulas and explain them in the code/documentation.
+
+Do not display misleading analytics when data is unavailable.
+
+## B. Student Retention
+
+Track whether students continue studying after completing a book or level.
+
+Distinguish:
+
+- Book completion
+- Level completion
+- Course completion
+- Program graduation
+- Withdrawal
+- Temporary inactivity
+
+## C. Notifications
+
+Allow notifications for guardians when:
+
+- Student is absent
+- Student's attendance drops below a threshold
+- Examination results are published
+- Fees are due
+- Payment is received
+- Student changes class
+- Student completes a book
+- Student graduates
+- Institute publishes an announcement
+
+Notification preferences must be configurable.
+
+## D. Duplicate Detection
+
+When creating guardians, detect possible duplicates based on:
+
+- Phone number
+- Email
+- Name
+- Other existing unique identifiers
+
+Show potential matches before creating a new record.
+
+Do not automatically merge records without administrator confirmation.
+
+## E. Audit Logs
+
+Record important operations:
+
+- Guardian creation
+- Guardian linking
+- Guardian unlinking
+- Guardian permissions changes
+- Student enrollment changes
+- Branch transfers
+- Graduation
+- Withdrawal
+- Re-enrollment
+
+Audit logs must include:
+
+- User who performed the action
+- Action type
+- Record affected
+- Previous values
+- New values
+- Date and time
+
+## F. SaaS Subscription Limits
+
+Because this is a subscription-based SaaS platform, inspect the existing subscription and plan system.
+
+If supported by the architecture, allow subscription plans to define:
+
+- Maximum branches
+- Maximum students
+- Maximum staff
+- Maximum guardian accounts
+- Available modules
+- Storage limits
+- Analytics access
+- Advanced reporting access
+
+Ensure subscription limits are enforced on the backend.
+
+Do not allow tenants to access another tenant's data.
+
+---
+
+# 10. Technical Implementation Requirements
+
+Before implementation:
+
+1. Inspect the complete project architecture.
+2. Identify the current database schema.
+3. Identify the current student model and enrollment architecture.
+4. Identify guardian/parent models and authentication.
+5. Identify business and branch relationships.
+6. Identify current analytics and dashboards.
+7. Identify existing permissions and roles.
+8. Identify frontend and backend technologies.
+9. Review current migrations and API endpoints.
+10. Identify existing features that can be reused.
+
+Then prepare an implementation plan.
+
+## Database
+
+- Use appropriate foreign keys.
+- Use database indexes for frequently queried fields.
+- Enforce tenant/business isolation.
+- Prevent duplicate guardian records where appropriate.
+- Use proper many-to-many relationships.
+- Preserve historical data.
+- Use transactions for multi-step operations.
+- Avoid destructive migrations.
+- Follow existing database conventions.
+
+## Backend
+
+- Implement validation.
+- Implement authorization.
+- Implement API endpoints/services.
+- Implement analytics queries efficiently.
+- Avoid N+1 queries.
+- Use pagination.
+- Ensure guardian-to-student access validation.
+- Ensure branch and tenant access validation.
+- Reuse existing services and architecture.
+
+## Frontend
+
+- Maintain the existing design system.
+- Maintain responsive layouts.
+- Support desktop, tablet, and mobile.
+- Use existing components where possible.
+- Provide loading states.
+- Provide empty states.
+- Provide error handling.
+- Provide confirmation dialogs for important actions.
+- Use appropriate charts for analytics.
+- Ensure filters work correctly.
+- Ensure forms are user-friendly.
+
+## Testing
+
+Create or update tests for:
+
+- Student creation without guardian
+- Student creation with new guardian
+- Student creation with existing guardian
+- Guardian with multiple students
+- Student with multiple guardians
+- Guardian creation after student registration
+- Guardian linking after registration
+- Guardian unlinking
+- Guardian portal student switching
+- Guardian permissions
+- Unauthorized student access
+- Branch analytics
+- Enrollment analytics
+- Student graduation
+- Student withdrawal
+- Student transfers
+- Re-enrollment
+- Tenant isolation
+- Subscription limits
+
+---
+
+# 11. Implementation Workflow
+
+Follow this workflow:
+
+### Phase 1 — Project Analysis
+
+Inspect the project and report:
+
+- Current architecture
+- Existing models and relationships
+- Existing problems
+- Required database changes
+- Existing features that can be reused
+- Risks of changing the current system
+
+### Phase 2 — Database and Backend
+
+Implement:
+
+- Guardian-student relationship
+- Optional guardian creation
+- Existing guardian linking
+- Multiple children per guardian
+- Multiple guardians per student
+- Enrollment history improvements
+- Branch analytics APIs
+- Guardian permissions
+- Validation and authorization
+
+### Phase 3 — Frontend
+
+Implement:
+
+- Student creation improvements
+- Guardian selection and linking
+- Guardian management on student details
+- Guardian portal child selector
+- Branch analytics dashboard
+- Reports and filters
+
+### Phase 4 — Testing
+
+Test all scenarios.
+
+Fix errors before declaring the work complete.
+
+### Phase 5 — Documentation
+
+Provide documentation containing:
+
+- Database changes
+- New relationships
+- API endpoints
+- Permissions
+- Analytics formulas
+- New frontend pages/components
+- Migration instructions
+- Test results
+- Remaining issues
+
+---
+
+# Important Instructions
+
+- Do not rewrite the entire project.
+- Do not create duplicate modules.
+- Do not remove existing features.
+- Do not use fake analytics data.
+- Do not hardcode branch or student statistics.
+- Do not break existing student, finance, HR, inventory, or academic modules.
+- Do not create duplicate guardian accounts unnecessarily.
+- Do not make guardian registration mandatory.
+- Do not allow guardians to access unrelated students.
+- Do not make destructive database changes.
+- Do not leave incomplete UI components or placeholder buttons.
+- Do not claim that functionality is implemented if it is not actually working.
+- Follow the existing project's technologies and coding standards.
+- If a database migration is required, create a proper migration.
+- If an existing database contains data, preserve and migrate it safely.
+- If any requirement conflicts with the existing architecture, explain the issue before implementing a destructive or major architectural change.
+
+The goal is to make this a professional, scalable, multi-tenant Education ERP system suitable for real institutes, academies, courses, and educational centers.
+
+Start by analyzing the current project, then implement the improvements step by step.

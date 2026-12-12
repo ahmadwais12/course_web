@@ -42,6 +42,7 @@ export type RoleRow = {
   /** Machine id stored on users.role — matches schema CHECK / SYSTEM_ROLES ids */
   slug: string;
   guard_name: string;
+  description?: string | null;
   created_at?: string;
   permissions?: PermissionRow[];
 };

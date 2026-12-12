@@ -7,8 +7,10 @@ import {
   ErrorBanner,
   FormDialog,
   FormDialogFooter,
+  ImageThumbs,
   InputField,
   ListPageShell,
+  PasswordField,
   PortButton,
   StatusChip,
   statusToneFromValue,
@@ -50,6 +52,11 @@ export default function BusinessDetailPage() {
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [status, setStatus] = useState<'active' | 'inactive'>('active');
+  const [accountEmail, setAccountEmail] = useState('');
+  const [accountUsername, setAccountUsername] = useState('');
+  const [accountPhone, setAccountPhone] = useState('');
+  const [accountPassword, setAccountPassword] = useState('');
+  const [accountPasswordConfirm, setAccountPasswordConfirm] = useState('');
   const [businessStatus, setBusinessStatus] = useState<BusinessStatus>('pending');
   const [savingStatus, setSavingStatus] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -128,6 +135,11 @@ export default function BusinessDetailPage() {
     setPhone('');
     setAddress('');
     setStatus('active');
+    setAccountEmail('');
+    setAccountUsername('');
+    setAccountPhone('');
+    setAccountPassword('');
+    setAccountPasswordConfirm('');
     setFormError(null);
   };
 
@@ -160,6 +172,24 @@ export default function BusinessDetailPage() {
       toast.error(message);
       return;
     }
+    if (!accountEmail.trim() || !accountUsername.trim() || !accountPhone.trim() || !accountPassword) {
+      const message = 'Branch Admin email, username, phone, and password are required';
+      setFormError(message);
+      toast.error(message);
+      return;
+    }
+    if (accountPassword.length < 8 || !/[A-Z]/.test(accountPassword) || !/[0-9]/.test(accountPassword)) {
+      const message = 'Password must be at least 8 characters with one uppercase letter and one number';
+      setFormError(message);
+      toast.error(message);
+      return;
+    }
+    if (accountPassword !== accountPasswordConfirm) {
+      const message = 'Passwords do not match';
+      setFormError(message);
+      toast.error(message);
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -176,6 +206,10 @@ export default function BusinessDetailPage() {
           is_active: status === 'active',
           organization_type: 'branch',
           parent_tenant_id: id,
+          account_email: accountEmail.trim().toLowerCase(),
+          account_username: accountUsername.trim(),
+          account_phone: accountPhone.trim(),
+          account_password: accountPassword,
         }),
       });
       const data = await res.json();
@@ -311,6 +345,20 @@ export default function BusinessDetailPage() {
         loading={loading}
         columns={[
           {
+            key: 'images',
+            header: 'Images',
+            className: 'w-[7rem]',
+            render: (r) => {
+              const own = [r.logo_url, r.cover_url].filter((src): src is string => Boolean(src));
+              const images = own.length
+                ? own
+                : business
+                  ? [business.logo_url, business.cover_url]
+                  : [];
+              return <ImageThumbs images={images} alt={r.name} />;
+            },
+          },
+          {
             key: 'name',
             header: 'Branch',
             render: (r) => (
@@ -420,6 +468,47 @@ export default function BusinessDetailPage() {
                 rows={3}
               />
             </div>
+            <div className="sm:col-span-2 rounded-xl border border-border bg-muted/40 p-3 text-sm">
+              <p className="font-semibold">Branch Admin account</p>
+              <p className="text-muted-foreground">
+                Login for this branch. Email and password are used to sign in.
+              </p>
+            </div>
+            <InputField
+              label="Account email"
+              type="email"
+              required
+              value={accountEmail}
+              onChange={(e) => setAccountEmail(e.target.value)}
+              placeholder="branch.admin@example.com"
+            />
+            <InputField
+              label="Username"
+              required
+              value={accountUsername}
+              onChange={(e) => setAccountUsername(e.target.value)}
+              placeholder="e.g. kabul.admin"
+            />
+            <InputField
+              label="Account phone"
+              required
+              value={accountPhone}
+              onChange={(e) => setAccountPhone(e.target.value)}
+            />
+            <div className="hidden sm:block" />
+            <PasswordField
+              label="Password"
+              required
+              value={accountPassword}
+              onChange={(e) => setAccountPassword(e.target.value)}
+              hint="Min 8 characters, one uppercase letter, one number"
+            />
+            <PasswordField
+              label="Confirm password"
+              required
+              value={accountPasswordConfirm}
+              onChange={(e) => setAccountPasswordConfirm(e.target.value)}
+            />
           </div>
           {formError && <ErrorBanner message={formError} />}
         </form>

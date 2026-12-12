@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireDashboardUser, dashboardError } from '@/lib/dashboard-api';
 import { num } from '@/lib/portal-api';
+import { buildExcelBuffer, buildSimplePdf, excelResponse, pdfResponse } from '@/lib/report-export';
 
 type StudentRow = {
   class_id: string | null;
@@ -98,7 +99,7 @@ export async function GET(request: Request) {
       byProgram.set(key, (byProgram.get(key) ?? 0) + 1);
     }
 
-    return NextResponse.json({
+    const payload = {
       summary: {
         total: students.length,
         active: active.length,
@@ -133,7 +134,46 @@ export async function GET(request: Request) {
         .map(([name, value]) => ({ name, value }))
         .sort((a, b) => b.value - a.value)
         .slice(0, 8),
-    });
+    };
+
+    const format = params.get('format');
+    if (format === 'xlsx') {
+      const workbook = await buildExcelBuffer([
+        { name: 'Summary', rows: [payload.summary] },
+        {
+          name: 'Class Breakdown',
+          rows: payload.byClass.map((row) => ({
+            class_name: row.name,
+            students: row.students,
+            attendance_percent: row.attendance,
+            outstanding: row.outstanding,
+          })),
+        },
+        { name: 'Program Distribution', rows: payload.byProgram },
+        { name: 'Monthly Enrollment', rows: payload.monthly },
+      ]);
+      return excelResponse(workbook, 'student-report.xlsx');
+    }
+
+    if (format === 'pdf') {
+      const lines = [
+        `Total students: ${payload.summary.total}`,
+        `Active: ${payload.summary.active}`,
+        `New this month: ${payload.summary.newThisMonth}`,
+        `Outstanding fees: ${payload.summary.outstanding}`,
+        `Average attendance: ${payload.summary.avgAttendance}%`,
+        `Average grade: ${payload.summary.avgGrade}`,
+        '',
+        'Class breakdown:',
+        ...payload.byClass.map(
+          (row) =>
+            `${row.name} | students ${row.students} | attendance ${row.attendance}% | outstanding ${row.outstanding}`
+        ),
+      ];
+      return pdfResponse(buildSimplePdf('Student Report', lines), 'student-report.pdf');
+    }
+
+    return NextResponse.json(payload);
   } catch (error: unknown) {
     return dashboardError(error, 'Failed to load student report');
   }

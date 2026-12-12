@@ -16,12 +16,21 @@ import {
 import {
   Dropdown,
   ErrorBanner,
+  FormDialog,
+  FormDialogFooter,
   InputField,
+  PageHeader,
   PasswordField,
   PortButton,
+  SearchBar,
+  SectionPanel,
+  SegmentedControl,
+  StatusChip,
   TextAreaField,
 } from '@/components/ports';
 import { toast } from '@/components/ui/Toast';
+import PermissionGate from '@/components/auth/PermissionGate';
+import { RELATIONSHIP_TYPES } from '@/lib/guardian';
 import { cn } from '@/lib/utils';
 
 const STEPS = [
@@ -29,7 +38,7 @@ const STEPS = [
     id: 1,
     title: 'Account',
     hint: 'Student login',
-    blurb: 'Create the student email and password they will use to sign in.',
+    blurb: 'Choose the business or branch, then set the student login.',
     icon: GraduationCap,
   },
   {
@@ -48,16 +57,16 @@ const STEPS = [
   },
   {
     id: 4,
-    title: 'Parent',
-    hint: 'Guardian account',
-    blurb: 'Separate guardian login linked to this student.',
+    title: 'Guardian',
+    hint: 'Guardian options',
+    blurb: 'Choose whether to skip guardian, create one, or link an existing guardian.',
     icon: UserRound,
   },
   {
     id: 5,
     title: 'Overview',
     hint: 'Review & create',
-    blurb: 'Confirm every phase, then create both accounts.',
+    blurb: 'Confirm every phase, then create the student record.',
     icon: ClipboardList,
   },
 ] as const;
@@ -70,12 +79,30 @@ const GENDER_OPTIONS = [
   { value: 'Other', label: 'Other' },
 ];
 
-const RELATIONSHIP_OPTIONS = [
-  { value: 'father', label: 'Father' },
-  { value: 'mother', label: 'Mother' },
-  { value: 'guardian', label: 'Guardian' },
-  { value: 'other', label: 'Other' },
+const RELATIONSHIP_OPTIONS = [...RELATIONSHIP_TYPES];
+const GUARDIAN_MODE_OPTIONS = [
+  { value: 'none', label: 'Student only' },
+  { value: 'new', label: 'New + portal' },
+  { value: 'new_no_portal', label: 'New record only' },
+  { value: 'existing', label: 'Link existing' },
 ];
+
+type GuardianMode = 'none' | 'new' | 'new_no_portal' | 'existing';
+type GuardianSearchRow = {
+  id: string;
+  full_name: string | null;
+  email: string | null;
+  phone: string | null;
+  has_portal?: boolean;
+  linked_students?: number;
+};
+
+const GUARDIAN_MODE_LABELS: Record<GuardianMode, string> = {
+  none: 'Student only',
+  new: 'New guardian with portal',
+  new_no_portal: 'New guardian record only',
+  existing: 'Existing guardian link',
+};
 
 function validatePassword(password: string, label: string): string | null {
   if (password.length < 6) return `${label} password must be at least 6 characters`;
@@ -105,33 +132,25 @@ function OverviewBlock({
   children: React.ReactNode;
 }) {
   return (
-    <article className="group relative overflow-hidden rounded-2xl border border-border bg-card/80 shadow-card">
-      <div className="absolute inset-y-0 start-0 w-1 bg-[#88b6ff] opacity-80 transition-opacity group-hover:opacity-100" />
-      <div className="flex items-start justify-between gap-3 border-b border-border/80 px-4 py-3 ps-5">
-        <div>
-          <p className="m-0 text-[10px] font-bold uppercase tracking-[0.16em] text-[#88b6ff]">
-            Phase {phase}
-          </p>
-          <h3 className="m-0 mt-0.5 text-base font-semibold text-foreground">{title}</h3>
-        </div>
-        <PortButton
-          type="button"
-          variant="ghost"
-          className="h-9 shrink-0 gap-1.5 px-2.5"
-          onClick={onEdit}
-        >
+    <SectionPanel
+      title={title}
+      description={`Phase ${phase}`}
+      headerRight={
+        <PortButton type="button" variant="ghost" className="h-9 gap-1.5 px-2.5" onClick={onEdit}>
           <Pencil size={14} />
           Edit
         </PortButton>
-      </div>
-      <dl className="grid gap-0 px-4 py-1 ps-5 sm:grid-cols-2">{children}</dl>
-    </article>
+      }
+      bodyClassName="!p-0"
+    >
+      <dl className="grid gap-0 sm:grid-cols-2">{children}</dl>
+    </SectionPanel>
   );
 }
 
 function OverviewRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="border-b border-border/50 py-2.5 last:border-0 sm:odd:pe-4">
+    <div className="border-b border-border px-4 py-3 last:border-b-0 sm:odd:border-e sm:px-5">
       <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
         {label}
       </dt>
@@ -140,15 +159,22 @@ function OverviewRow({ label, value }: { label: string; value: React.ReactNode }
   );
 }
 
+function StepForm({ children }: { children: React.ReactNode }) {
+  return <div className="grid gap-4 sm:grid-cols-2">{children}</div>;
+}
+
 export default function CreateStudentParentPage() {
   const router = useRouter();
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [duplicateMatches, setDuplicateMatches] = useState<GuardianSearchRow[]>([]);
   const [programOptions, setProgramOptions] = useState<Option[]>([]);
   const [classOptions, setClassOptions] = useState<Option[]>([]);
   const [durationOptions, setDurationOptions] = useState<Option[]>([]);
   const [levelOptions, setLevelOptions] = useState<Option[]>([]);
+  const [tenantOptions, setTenantOptions] = useState<Option[]>([]);
+  const [tenantId, setTenantId] = useState('');
   const [entered, setEntered] = useState(false);
 
   const [studentFullName, setStudentFullName] = useState('');
@@ -162,16 +188,14 @@ export default function CreateStudentParentPage() {
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [fatherName, setFatherName] = useState('');
   const [tazkiraNumber, setTazkiraNumber] = useState('');
-  const [enrollmentDate, setEnrollmentDate] = useState(
-    () => new Date().toISOString().slice(0, 10)
-  );
+  const [enrollmentDate, setEnrollmentDate] = useState('');
 
   const [programId, setProgramId] = useState('');
   const [classId, setClassId] = useState('');
   const [durationMonths, setDurationMonths] = useState('');
   const [studentLevel, setStudentLevel] = useState('');
-  const [totalFees, setTotalFees] = useState('0');
-  const [discountPercentage, setDiscountPercentage] = useState('0');
+  const [totalFees, setTotalFees] = useState('');
+  const [discountPercentage, setDiscountPercentage] = useState('');
   const [notes, setNotes] = useState('');
 
   const [parentFullName, setParentFullName] = useState('');
@@ -180,7 +204,12 @@ export default function CreateStudentParentPage() {
   const [parentPassword, setParentPassword] = useState('');
   const [parentPasswordConfirm, setParentPasswordConfirm] = useState('');
   const [parentAddress, setParentAddress] = useState('');
-  const [relationship, setRelationship] = useState('guardian');
+  const [relationship, setRelationship] = useState('');
+  const [guardianMode, setGuardianMode] = useState<GuardianMode>('none');
+  const [existingParentId, setExistingParentId] = useState('');
+  const [guardianSearch, setGuardianSearch] = useState('');
+  const [guardianSearchResults, setGuardianSearchResults] = useState<GuardianSearchRow[]>([]);
+  const [guardianSearchLoading, setGuardianSearchLoading] = useState(false);
 
   const current = STEPS[step - 1];
   const CurrentIcon = current.icon;
@@ -204,12 +233,15 @@ export default function CreateStudentParentPage() {
     let cancelled = false;
     (async () => {
       try {
-        const [programsRes, classesRes, durationsRes, levelsRes] = await Promise.all([
-          fetch('/api/programs'),
-          fetch('/api/classes'),
-          fetch('/api/durations'),
-          fetch('/api/student-levels'),
-        ]);
+        const [programsRes, classesRes, durationsRes, levelsRes, businessesRes, branchesRes] =
+          await Promise.all([
+            fetch('/api/programs'),
+            fetch('/api/classes'),
+            fetch('/api/durations'),
+            fetch('/api/student-levels'),
+            fetch('/api/businesses?type=central'),
+            fetch('/api/businesses?type=branch'),
+          ]);
         if (programsRes.ok) {
           const programs = await programsRes.json();
           if (!cancelled && Array.isArray(programs)) {
@@ -270,6 +302,46 @@ export default function CreateStudentParentPage() {
             );
           }
         }
+
+        type TenantRow = {
+          id: string;
+          name?: string;
+          organization_type?: string;
+          parent_name?: string | null;
+          is_active?: boolean | null;
+          status?: string | null;
+        };
+        const businesses: TenantRow[] = businessesRes.ok
+          ? ((await businessesRes.json()) as TenantRow[])
+          : [];
+        const branches: TenantRow[] = branchesRes.ok
+          ? ((await branchesRes.json()) as TenantRow[])
+          : [];
+        if (!cancelled) {
+          const active = (row: TenantRow) =>
+            row.is_active !== false && String(row.status || '').toLowerCase() !== 'inactive';
+          const businessOpts = (Array.isArray(businesses) ? businesses : [])
+            .filter(active)
+            .map((row) => ({
+              value: row.id,
+              label: `${row.name || row.id} · Business`,
+            }))
+            .sort((a, b) => a.label.localeCompare(b.label));
+          const branchOpts = (Array.isArray(branches) ? branches : [])
+            .filter(active)
+            .map((row) => ({
+              value: row.id,
+              label: row.parent_name
+                ? `${row.name || row.id} · Branch · ${row.parent_name}`
+                : `${row.name || row.id} · Branch`,
+            }))
+            .sort((a, b) => a.label.localeCompare(b.label));
+          const combined = [...businessOpts, ...branchOpts];
+          setTenantOptions(combined);
+          setTenantId((prev) =>
+            prev && combined.some((o) => o.value === prev) ? prev : ''
+          );
+        }
       } catch {
         /* optional */
       }
@@ -279,7 +351,43 @@ export default function CreateStudentParentPage() {
     };
   }, []);
 
+  useEffect(() => {
+    if (guardianMode !== 'existing') return;
+    const q = guardianSearch.trim();
+    if (!q) {
+      setGuardianSearchResults([]);
+      setGuardianSearchLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setGuardianSearchLoading(true);
+      try {
+        const res = await fetch(`/api/guardians?q=${encodeURIComponent(q)}`, {
+          signal: controller.signal,
+        });
+        const data = await res.json().catch(() => []);
+        if (!res.ok) throw new Error(data.error || 'Failed to search guardians');
+        if (!controller.signal.aborted) {
+          setGuardianSearchResults(Array.isArray(data) ? data : []);
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setGuardianSearchResults([]);
+          toast.error(err instanceof Error ? err.message : 'Failed to search guardians');
+        }
+      } finally {
+        if (!controller.signal.aborted) setGuardianSearchLoading(false);
+      }
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [guardianMode, guardianSearch]);
+
   const validateAccount = () => {
+    if (!tenantId) return 'Select a business or branch';
     if (!studentFullName.trim()) return 'Student full name is required';
     if (!studentEmail.trim() || !studentEmail.includes('@')) return 'Valid student email is required';
     if (!studentPhone.trim()) return 'Student phone is required';
@@ -303,16 +411,25 @@ export default function CreateStudentParentPage() {
   };
 
   const validateParent = () => {
-    if (!parentFullName.trim()) return 'Parent / guardian full name is required';
-    if (!parentEmail.trim() || !parentEmail.includes('@')) return 'Valid parent email is required';
-    if (!parentPhone.trim()) return 'Parent phone is required';
-    const pwdErr = validatePassword(parentPassword, 'Parent');
-    if (pwdErr) return pwdErr;
-    if (parentPassword !== parentPasswordConfirm) return 'Parent passwords do not match';
-    if (studentEmail.trim().toLowerCase() === parentEmail.trim().toLowerCase()) {
-      return 'Student and parent must use different emails';
+    if (guardianMode === 'none') return null;
+    if (guardianMode === 'existing') {
+      if (!existingParentId) return 'Select an existing guardian to link';
+      if (!relationship) return 'Relationship is required';
+      return null;
     }
-    if (!relationship) return 'Relationship is required';
+    if (!parentFullName.trim()) return 'Parent / guardian full name is required';
+    if (guardianMode === 'new') {
+      if (!relationship) return 'Relationship is required';
+      if (!parentEmail.trim() || !parentEmail.includes('@')) return 'Valid parent email is required';
+      if (!parentPhone.trim()) return 'Parent phone is required';
+      const pwdErr = validatePassword(parentPassword, 'Parent');
+      if (pwdErr) return pwdErr;
+      if (parentPassword !== parentPasswordConfirm) return 'Parent passwords do not match';
+      if (studentEmail.trim().toLowerCase() === parentEmail.trim().toLowerCase()) {
+        return 'Student and parent must use different emails';
+      }
+      return null;
+    }
     return null;
   };
 
@@ -353,8 +470,72 @@ export default function CreateStudentParentPage() {
   const continueLabels: Record<number, string> = {
     1: 'Next: Details',
     2: 'Next: Academic',
-    3: 'Next: Parent',
+    3: 'Next: Guardian',
     4: 'Next: Overview',
+  };
+
+  const guardianSelectOptions = guardianSearchResults.map((guardian) => ({
+    value: guardian.id,
+    label: `${guardian.full_name || 'Unnamed'}${guardian.email ? ` · ${guardian.email}` : ''}${guardian.phone ? ` · ${guardian.phone}` : ''}`,
+  }));
+
+  const submitLabel =
+    guardianMode === 'none'
+      ? 'Create student'
+      : guardianMode === 'existing'
+        ? 'Create student & link guardian'
+        : guardianMode === 'new_no_portal'
+          ? 'Create student & guardian record'
+          : 'Create student & guardian portal';
+
+  const buildPayload = (forceCreateGuardian: boolean) => ({
+    tenant_id: tenantId || null,
+    student_full_name: studentFullName.trim(),
+    student_email: studentEmail.trim(),
+    student_phone: studentPhone.trim(),
+    student_password: studentPassword,
+    student_address: studentAddress.trim(),
+    city: city.trim() || null,
+    gender: gender || null,
+    date_of_birth: dateOfBirth || null,
+    enrollment_date: enrollmentDate || null,
+    father_name: fatherName.trim() || null,
+    tazkira_number: tazkiraNumber.trim() || null,
+    program_id: programId || null,
+    class_id: classId || null,
+    duration_months: durationMonths ? Number(durationMonths) : null,
+    student_level: studentLevel.trim() || null,
+    total_fees: feesNum,
+    discount_percentage: discountNum,
+    notes: notes.trim() || null,
+    guardian_mode: guardianMode,
+    parent_id: guardianMode === 'existing' ? existingParentId : null,
+    parent_full_name: guardianMode === 'none' || guardianMode === 'existing' ? null : parentFullName.trim(),
+    parent_email: guardianMode === 'none' || guardianMode === 'existing' ? null : parentEmail.trim(),
+    parent_phone: guardianMode === 'none' || guardianMode === 'existing' ? null : parentPhone.trim(),
+    parent_password: guardianMode === 'new' ? parentPassword : null,
+    parent_address: guardianMode === 'none' || guardianMode === 'existing' ? null : parentAddress.trim() || null,
+    relationship: guardianMode === 'none' ? null : relationship,
+    force_create_guardian: forceCreateGuardian,
+  });
+
+  const createStudent = async (forceCreateGuardian: boolean) => {
+    const res = await fetch('/api/students', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildPayload(forceCreateGuardian)),
+    });
+    const data = await res.json();
+    if (res.status === 409 && data?.code === 'DUPLICATE_GUARDIAN') {
+      setDuplicateMatches(Array.isArray(data.matches) ? data.matches : []);
+      throw new Error(data.error || 'Possible duplicate guardian found');
+    }
+    if (!res.ok) throw new Error(data.error || 'Failed to create student');
+    const target = data.student?.id ? `/students/${data.student.id}` : '/students';
+    const code = data.student?.student_code ? ` (${data.student.student_code})` : '';
+    toast.success(`Created ${data.student?.full_name || 'student'}${code}`);
+    router.push(target);
+    router.refresh();
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -374,45 +555,9 @@ export default function CreateStudentParentPage() {
 
     setSubmitting(true);
     setError(null);
+    setDuplicateMatches([]);
     try {
-      const res = await fetch('/api/students', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          student_full_name: studentFullName.trim(),
-          student_email: studentEmail.trim(),
-          student_phone: studentPhone.trim(),
-          student_password: studentPassword,
-          student_address: studentAddress.trim(),
-          city: city.trim() || null,
-          gender: gender || null,
-          date_of_birth: dateOfBirth || null,
-          enrollment_date: enrollmentDate || null,
-          father_name: fatherName.trim() || null,
-          tazkira_number: tazkiraNumber.trim() || null,
-          program_id: programId || null,
-          class_id: classId || null,
-          duration_months: durationMonths ? Number(durationMonths) : null,
-          student_level: studentLevel.trim() || null,
-          total_fees: feesNum,
-          discount_percentage: discountNum,
-          notes: notes.trim() || null,
-          parent_full_name: parentFullName.trim(),
-          parent_email: parentEmail.trim(),
-          parent_phone: parentPhone.trim(),
-          parent_password: parentPassword,
-          parent_address: parentAddress.trim() || null,
-          relationship,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to create student and parent');
-      const code = data.student?.student_code ? ` (${data.student.student_code})` : '';
-      toast.success(
-        `Created ${data.student?.full_name || 'student'}${code} with parent ${parentFullName.trim()}`
-      );
-      router.push('/students');
-      router.refresh();
+      await createStudent(false);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Create failed';
       setError(message);
@@ -423,464 +568,533 @@ export default function CreateStudentParentPage() {
   };
 
   return (
-    <div className="relative -mx-1 min-h-[calc(100vh-7rem)] overflow-hidden rounded-[28px] border border-border bg-background shadow-card sm:-mx-0">
-      {/* Atmosphere */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-90"
-        style={{
-          background:
-            'radial-gradient(900px 420px at 12% -10%, rgba(136,182,255,0.28), transparent 60%), radial-gradient(700px 380px at 100% 0%, rgba(20,32,51,0.08), transparent 55%), linear-gradient(165deg, hsl(var(--background)) 0%, hsl(var(--muted) / 0.45) 100%)',
-        }}
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-[0.35] dark:opacity-[0.2]"
-        style={{
-          backgroundImage:
-            'linear-gradient(rgba(136,182,255,0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(136,182,255,0.08) 1px, transparent 1px)',
-          backgroundSize: '28px 28px',
-          maskImage: 'radial-gradient(ellipse at center, black 20%, transparent 75%)',
-        }}
+    <PermissionGate module="students" action="create">
+    <div className="min-w-0 space-y-4 animate-fade-up">
+      <PageHeader
+        title="Create student"
+        description="Register a student in five steps. Guardian linking is optional and can be finished later."
+        pill={`STEP ${step}/${TOTAL_STEPS}`}
+        pillTone="live"
+        actions={
+          <PortButton type="button" variant="ghost" onClick={() => router.push('/students')}>
+            <ArrowLeft size={16} />
+            Back to students
+          </PortButton>
+        }
       />
 
-      <div className="relative grid min-h-[calc(100vh-7rem)] lg:grid-cols-[280px_minmax(0,1fr)]">
-        {/* Phase rail */}
-        <aside className="relative z-10 border-b border-border/70 bg-[#142033] text-white lg:border-b-0 lg:border-e lg:border-border/20">
-          <div className="flex h-full flex-col p-5 sm:p-6">
-            <button
-              type="button"
-              onClick={() => router.push('/students')}
-              className="mb-5 inline-flex w-fit items-center gap-1.5 rounded-lg text-xs font-semibold text-white/65 transition hover:text-white"
-            >
-              <ArrowLeft size={14} />
-              Students
-            </button>
-
-            <p className="m-0 text-[11px] font-bold uppercase tracking-[0.2em] text-[#88b6ff]">
-              Student Ops
+      {/* Progress + step rail */}
+      <SectionPanel bodyClassName="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="m-0 text-xs font-medium text-muted-foreground">
+              {Math.round(progress)}% complete · {current.hint}
             </p>
-            <h1 className="m-0 mt-2 text-[1.65rem] font-bold leading-tight tracking-tight text-white">
-              Create Student
-              <span className="block font-semibold text-white/70">&amp; Parent</span>
-            </h1>
-            <p className="m-0 mt-2 text-sm leading-relaxed text-white/55">
-              Five phases. Last stop is a full preview before both accounts are created.
-            </p>
-
-            <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-white/10">
-              <div
-                className="h-full rounded-full bg-[#88b6ff] transition-all duration-500 ease-out"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
-            <p className="mt-2 text-[11px] font-medium text-white/45">
-              Phase {step} of {TOTAL_STEPS} · {Math.round(progress)}%
-            </p>
-
-            {/* Mobile horizontal phases */}
-            <div className="mt-5 flex gap-2 overflow-x-auto pb-1 lg:hidden">
-              {STEPS.map((s) => {
-                const active = step === s.id;
-                const done = step > s.id;
-                return (
+          </div>
+          <StatusChip
+            label={step === TOTAL_STEPS ? 'Review' : `Phase ${step}`}
+            tone={step === TOTAL_STEPS ? 'green' : 'blue'}
+          />
+        </div>
+        <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+          <div
+            className="h-full rounded-full bg-[#88b6ff] transition-all duration-500 ease-out"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+        <nav aria-label="Registration steps" className="overflow-x-auto pb-0.5">
+          <ol className="m-0 flex min-w-max list-none gap-2 p-0">
+            {STEPS.map((s) => {
+              const Icon = s.icon;
+              const active = step === s.id;
+              const done = step > s.id;
+              return (
+                <li key={s.id}>
                   <button
-                    key={s.id}
                     type="button"
                     onClick={() => goTo(s.id)}
                     className={cn(
-                      'shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition',
+                      'inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-start transition',
                       active
-                        ? 'border-[#88b6ff] bg-[#88b6ff] text-[#142033]'
+                        ? 'border-[#88b6ff]/60 bg-[#88b6ff]/15 text-foreground'
                         : done
-                          ? 'border-white/20 bg-white/10 text-white'
-                          : 'border-white/10 text-white/50'
+                          ? 'border-emerald-500/30 bg-emerald-500/10 text-foreground'
+                          : 'border-border bg-card text-muted-foreground hover:border-[#88b6ff]/40 hover:text-foreground'
                     )}
                   >
-                    {s.id}. {s.title}
+                    <span
+                      className={cn(
+                        'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold',
+                        active
+                          ? 'bg-[#88b6ff] text-[#142033]'
+                          : done
+                            ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-muted text-muted-foreground'
+                      )}
+                    >
+                      {done ? <Check size={13} strokeWidth={3} /> : s.id}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="flex items-center gap-1.5 text-xs font-semibold">
+                        <Icon size={12} className={active ? 'text-[#5b86c7]' : undefined} />
+                        {s.title}
+                      </span>
+                      <span className="mt-0.5 block text-[10px] text-muted-foreground">{s.hint}</span>
+                    </span>
                   </button>
-                );
-              })}
-            </div>
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
+      </SectionPanel>
 
-            {/* Desktop vertical spine */}
-            <nav className="mt-8 hidden flex-1 lg:block" aria-label="Registration phases">
-              <ol className="relative m-0 space-y-0 p-0 list-none">
-                <div
-                  aria-hidden
-                  className="absolute start-[15px] top-3 bottom-3 w-px bg-white/15"
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-4"
+        autoComplete="off"
+        data-lpignore="true"
+        data-1p-ignore="true"
+      >
+        {error ? <ErrorBanner message={error} /> : null}
+
+        <div
+          className={cn(
+            'transition-all duration-300 ease-out',
+            entered ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0'
+          )}
+        >
+          <SectionPanel
+            title={current.title}
+            description={current.blurb}
+            headerRight={
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#88b6ff]/35 bg-[#88b6ff]/12 text-[#142033] dark:text-[#88b6ff]">
+                <CurrentIcon size={18} />
+              </span>
+            }
+          >
+            {step === 1 ? (
+              <StepForm>
+                <Dropdown
+                  label="Business / branch"
+                  value={tenantId}
+                  onChange={setTenantId}
+                  options={tenantOptions}
+                  placeholder={
+                    tenantOptions.length
+                      ? 'Search and select a business or branch'
+                      : 'No businesses or branches found'
+                  }
+                  required
+                  hint="Student will be created under this business or branch."
+                  className="sm:col-span-2"
                 />
-                {STEPS.map((s) => {
-                  const Icon = s.icon;
-                  const active = step === s.id;
-                  const done = step > s.id;
-                  return (
-                    <li key={s.id} className="relative">
-                      <button
-                        type="button"
-                        onClick={() => goTo(s.id)}
-                        className={cn(
-                          'group flex w-full items-start gap-3 rounded-2xl px-1 py-2.5 text-start transition',
-                          active && 'bg-white/5'
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            'relative z-[1] mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-xs font-bold transition',
-                            active
-                              ? 'border-[#88b6ff] bg-[#88b6ff] text-[#142033] shadow-[0_0_0_4px_rgba(136,182,255,0.25)]'
-                              : done
-                                ? 'border-emerald-400/50 bg-emerald-400/20 text-emerald-200'
-                                : 'border-white/20 bg-[#142033] text-white/45'
-                          )}
-                        >
-                          {done ? <Check size={14} strokeWidth={3} /> : s.id}
-                        </span>
-                        <span className="min-w-0 pt-0.5">
-                          <span
-                            className={cn(
-                              'block text-sm font-semibold',
-                              active ? 'text-white' : done ? 'text-white/80' : 'text-white/45'
-                            )}
-                          >
-                            {s.title}
-                          </span>
-                          <span className="mt-0.5 flex items-center gap-1.5 text-xs text-white/40">
-                            <Icon size={12} className={active ? 'text-[#88b6ff]' : undefined} />
-                            {s.hint}
-                          </span>
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ol>
-            </nav>
-          </div>
-        </aside>
+                <InputField
+                  label="Full name"
+                  name="student_full_name"
+                  required
+                  value={studentFullName}
+                  onChange={(e) => setStudentFullName(e.target.value)}
+                  placeholder="Student full name"
+                  autoComplete="off"
+                  containerClassName="sm:col-span-2"
+                />
+                <InputField
+                  label="Email"
+                  name="student_email"
+                  type="email"
+                  required
+                  value={studentEmail}
+                  onChange={(e) => setStudentEmail(e.target.value)}
+                  placeholder="student@institute.com"
+                  autoComplete="off"
+                />
+                <InputField
+                  label="Phone"
+                  name="student_phone"
+                  required
+                  value={studentPhone}
+                  onChange={(e) => setStudentPhone(e.target.value)}
+                  placeholder="+93…"
+                  autoComplete="off"
+                />
+                <PasswordField
+                  label="Password"
+                  name="student_password"
+                  required
+                  value={studentPassword}
+                  onChange={(e) => setStudentPassword(e.target.value)}
+                  placeholder="Min. 6 characters"
+                  autoComplete="new-password"
+                />
+                <PasswordField
+                  label="Confirm password"
+                  name="student_password_confirm"
+                  required
+                  value={studentPasswordConfirm}
+                  onChange={(e) => setStudentPasswordConfirm(e.target.value)}
+                  placeholder="Repeat password"
+                  autoComplete="new-password"
+                />
+              </StepForm>
+            ) : null}
 
-        {/* Main stage */}
-        <main className="relative z-10 flex min-w-0 flex-col">
-          <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-            <div className="relative flex-1 overflow-auto p-4 sm:p-6 lg:p-8">
-              <div
-                aria-hidden
-                className="pointer-events-none absolute end-4 top-2 select-none font-black leading-none text-[7.5rem] tracking-tighter text-foreground/[0.04] sm:end-8 sm:text-[9rem]"
-              >
-                {String(step).padStart(2, '0')}
-              </div>
-
-              <div
-                className={cn(
-                  'relative mx-auto w-full max-w-2xl transition-all duration-300 ease-out',
-                  entered ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0'
-                )}
-              >
-                <div className="mb-6 flex items-start gap-4">
-                  <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#88b6ff]/40 bg-[#88b6ff]/15 text-[#142033] dark:text-[#88b6ff]">
-                    <CurrentIcon size={22} />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="m-0 text-[11px] font-bold uppercase tracking-[0.18em] text-[#5b86c7]">
-                      Phase {step} · {current.hint}
-                    </p>
-                    <h2 className="m-0 mt-1 text-2xl font-bold tracking-tight text-foreground">
-                      {current.title}
-                    </h2>
-                    <p className="m-0 mt-1.5 max-w-xl text-sm leading-relaxed text-muted-foreground">
-                      {current.blurb}
-                    </p>
-                  </div>
+            {step === 2 ? (
+              <StepForm>
+                <Dropdown
+                  label="Gender"
+                  value={gender}
+                  onChange={setGender}
+                  options={GENDER_OPTIONS}
+                  placeholder="Select gender"
+                  required
+                />
+                <InputField
+                  label="Date of birth"
+                  name="date_of_birth"
+                  type="date"
+                  value={dateOfBirth}
+                  onChange={(e) => setDateOfBirth(e.target.value)}
+                  autoComplete="off"
+                />
+                <InputField
+                  label="Father name"
+                  name="father_name"
+                  value={fatherName}
+                  onChange={(e) => setFatherName(e.target.value)}
+                  placeholder="Father's name"
+                  autoComplete="off"
+                />
+                <InputField
+                  label="Tazkira number"
+                  name="tazkira_number"
+                  value={tazkiraNumber}
+                  onChange={(e) => setTazkiraNumber(e.target.value)}
+                  placeholder="National ID"
+                  autoComplete="off"
+                />
+                <InputField
+                  label="Enrollment date"
+                  name="enrollment_date"
+                  type="date"
+                  value={enrollmentDate}
+                  onChange={(e) => setEnrollmentDate(e.target.value)}
+                  autoComplete="off"
+                />
+                <InputField
+                  label="City"
+                  name="city"
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  placeholder="City"
+                  autoComplete="off"
+                />
+                <div className="sm:col-span-2">
+                  <TextAreaField
+                    label="Address"
+                    name="student_address"
+                    value={studentAddress}
+                    onChange={(e) => setStudentAddress(e.target.value)}
+                    placeholder="Home address"
+                    rows={3}
+                    autoComplete="off"
+                  />
                 </div>
+              </StepForm>
+            ) : null}
 
-                {error ? (
-                  <div className="mb-5">
-                    <ErrorBanner message={error} />
+            {step === 3 ? (
+              <StepForm>
+                <Dropdown
+                  label="Program"
+                  value={programId}
+                  onChange={setProgramId}
+                  options={programOptions}
+                  placeholder={
+                    programOptions.length
+                      ? 'Select program'
+                      : 'No programs — add in Portable → Program'
+                  }
+                  required
+                  hint="Managed in Portable → Program"
+                />
+                <Dropdown
+                  label="Class"
+                  value={classId}
+                  onChange={setClassId}
+                  options={classOptions}
+                  placeholder={
+                    classOptions.length ? 'Select class' : 'No classes — add in Portable → Class'
+                  }
+                  clearable
+                  hint="Managed in Portable → Class"
+                />
+                <Dropdown
+                  label="Duration"
+                  value={durationMonths}
+                  onChange={setDurationMonths}
+                  options={durationOptions}
+                  placeholder={
+                    durationOptions.length
+                      ? 'Select duration'
+                      : 'No durations — add in Portable → Duration'
+                  }
+                  required
+                  hint="Managed in Portable → Duration"
+                />
+                <Dropdown
+                  label="Student level"
+                  value={studentLevel}
+                  onChange={setStudentLevel}
+                  options={levelOptions}
+                  placeholder={
+                    levelOptions.length
+                      ? 'Select level'
+                      : 'No levels — add in Portable → Student Level'
+                  }
+                  clearable
+                  hint="Managed in Portable → Student Level"
+                />
+                <InputField
+                  label="Total fees"
+                  name="total_fees"
+                  type="number"
+                  value={totalFees}
+                  onChange={(e) => setTotalFees(e.target.value)}
+                  placeholder="Enter total fees"
+                  autoComplete="off"
+                />
+                <InputField
+                  label="Discount %"
+                  name="discount_percentage"
+                  type="number"
+                  value={discountPercentage}
+                  onChange={(e) => setDiscountPercentage(e.target.value)}
+                  placeholder="Enter discount %"
+                  autoComplete="off"
+                />
+                <div className="sm:col-span-2 flex items-center justify-between gap-3 rounded-xl border border-[#88b6ff]/35 bg-[#88b6ff]/10 px-4 py-3.5">
+                  <div>
+                    <p className="m-0 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                      Net amount
+                    </p>
+                    <p className="m-0 text-xs text-muted-foreground">After discount</p>
+                  </div>
+                  <p className="m-0 text-2xl font-bold tracking-tight text-foreground">
+                    ${netAmount.toFixed(2)}
+                  </p>
+                </div>
+                <div className="sm:col-span-2">
+                  <TextAreaField
+                    label="Notes"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Optional notes"
+                    rows={3}
+                  />
+                </div>
+              </StepForm>
+            ) : null}
+
+            {step === 4 ? (
+              <div className="space-y-4">
+                <p className="m-0 rounded-xl border border-[#88b6ff]/30 bg-[#88b6ff]/10 px-4 py-3 text-sm text-foreground">
+                  Guardians are optional. Skip, create a record, create a portal account, or link an
+                  existing guardian.
+                </p>
+                <SegmentedControl
+                  value={guardianMode}
+                  onChange={(value) => {
+                    setGuardianMode(value as GuardianMode);
+                    setError(null);
+                    if (value !== 'existing') {
+                      setExistingParentId('');
+                      setGuardianSearch('');
+                      setGuardianSearchResults([]);
+                    }
+                  }}
+                  options={GUARDIAN_MODE_OPTIONS}
+                  className="w-full"
+                />
+
+                {guardianMode === 'none' ? (
+                  <div className="rounded-xl border border-dashed border-border bg-muted/30 px-4 py-5 text-sm text-muted-foreground">
+                    Student will be created without a linked guardian. You can add guardians later
+                    from the student details page.
                   </div>
                 ) : null}
 
-                {step === 1 ? (
-                  <div className="grid gap-4 rounded-3xl border border-border/80 bg-card/90 p-4 shadow-soft backdrop-blur-sm sm:grid-cols-2 sm:p-6">
+                {guardianMode === 'existing' ? (
+                  <StepForm>
+                    <div className="sm:col-span-2">
+                      <SearchBar
+                        value={guardianSearch}
+                        onChange={setGuardianSearch}
+                        placeholder="Search guardians by name, email, or phone…"
+                      />
+                    </div>
+                    <Dropdown
+                      label="Select guardian"
+                      value={existingParentId}
+                      onChange={setExistingParentId}
+                      options={guardianSelectOptions}
+                      placeholder={
+                        guardianSearchLoading
+                          ? 'Searching guardians…'
+                          : guardianSelectOptions.length
+                            ? 'Choose a guardian'
+                            : 'No guardians found'
+                      }
+                      required
+                      className="sm:col-span-2"
+                    />
+                    <Dropdown
+                      label="Relationship"
+                      value={relationship}
+                      onChange={setRelationship}
+                      options={RELATIONSHIP_OPTIONS}
+                      placeholder="Select relationship"
+                      required
+                    />
+                    <div className="rounded-xl border border-border bg-muted/30 px-4 py-3 text-xs text-muted-foreground">
+                      Set relationship before linking. Primary status can be changed later.
+                    </div>
+                  </StepForm>
+                ) : null}
+
+                {guardianMode === 'new' || guardianMode === 'new_no_portal' ? (
+                  <StepForm>
                     <InputField
                       label="Full name"
+                      name="guardian_full_name"
                       required
-                      value={studentFullName}
-                      onChange={(e) => setStudentFullName(e.target.value)}
-                      placeholder="Student full name"
+                      value={parentFullName}
+                      onChange={(e) => setParentFullName(e.target.value)}
+                      placeholder="Guardian full name"
+                      autoComplete="off"
                       containerClassName="sm:col-span-2"
                     />
                     <InputField
                       label="Email"
+                      name="guardian_email"
                       type="email"
-                      required
-                      value={studentEmail}
-                      onChange={(e) => setStudentEmail(e.target.value)}
-                      placeholder="student@institute.com"
+                      required={guardianMode === 'new'}
+                      value={parentEmail}
+                      onChange={(e) => setParentEmail(e.target.value)}
+                      placeholder="guardian@email.com"
+                      autoComplete="off"
                     />
                     <InputField
                       label="Phone"
-                      required
-                      value={studentPhone}
-                      onChange={(e) => setStudentPhone(e.target.value)}
+                      name="guardian_phone"
+                      required={guardianMode === 'new'}
+                      value={parentPhone}
+                      onChange={(e) => setParentPhone(e.target.value)}
                       placeholder="+93…"
+                      autoComplete="off"
+                      hint={
+                        guardianMode === 'new_no_portal'
+                          ? 'Recommended for follow-up contact.'
+                          : undefined
+                      }
                     />
-                    <PasswordField
-                      label="Password"
-                      required
-                      value={studentPassword}
-                      onChange={(e) => setStudentPassword(e.target.value)}
-                      placeholder="Min. 6 characters"
-                    />
-                    <PasswordField
-                      label="Confirm password"
-                      required
-                      value={studentPasswordConfirm}
-                      onChange={(e) => setStudentPasswordConfirm(e.target.value)}
-                      placeholder="Repeat password"
-                    />
-                  </div>
-                ) : null}
-
-                {step === 2 ? (
-                  <div className="grid gap-4 rounded-3xl border border-border/80 bg-card/90 p-4 shadow-soft backdrop-blur-sm sm:grid-cols-2 sm:p-6">
+                    {guardianMode === 'new' ? (
+                      <>
+                        <PasswordField
+                          label="Password"
+                          name="guardian_password"
+                          required
+                          value={parentPassword}
+                          onChange={(e) => setParentPassword(e.target.value)}
+                          placeholder="Min. 6 characters"
+                          autoComplete="new-password"
+                        />
+                        <PasswordField
+                          label="Confirm password"
+                          name="guardian_password_confirm"
+                          required
+                          value={parentPasswordConfirm}
+                          onChange={(e) => setParentPasswordConfirm(e.target.value)}
+                          placeholder="Repeat password"
+                          autoComplete="new-password"
+                        />
+                      </>
+                    ) : null}
                     <Dropdown
-                      label="Gender"
-                      value={gender}
-                      onChange={setGender}
-                      options={GENDER_OPTIONS}
-                      placeholder="Select gender"
+                      label="Relationship"
+                      value={relationship}
+                      onChange={setRelationship}
+                      options={RELATIONSHIP_OPTIONS}
+                      placeholder="Select relationship"
                       required
-                    />
-                    <InputField
-                      label="Date of birth"
-                      type="date"
-                      value={dateOfBirth}
-                      onChange={(e) => setDateOfBirth(e.target.value)}
-                    />
-                    <InputField
-                      label="Father name"
-                      value={fatherName}
-                      onChange={(e) => setFatherName(e.target.value)}
-                      placeholder="Father's name"
-                    />
-                    <InputField
-                      label="Tazkira number"
-                      value={tazkiraNumber}
-                      onChange={(e) => setTazkiraNumber(e.target.value)}
-                      placeholder="National ID"
-                    />
-                    <InputField
-                      label="Enrollment date"
-                      type="date"
-                      value={enrollmentDate}
-                      onChange={(e) => setEnrollmentDate(e.target.value)}
-                    />
-                    <InputField
-                      label="City"
-                      value={city}
-                      onChange={(e) => setCity(e.target.value)}
-                      placeholder="City"
                     />
                     <div className="sm:col-span-2">
                       <TextAreaField
                         label="Address"
-                        value={studentAddress}
-                        onChange={(e) => setStudentAddress(e.target.value)}
-                        placeholder="Home address"
+                        value={parentAddress}
+                        onChange={(e) => setParentAddress(e.target.value)}
+                        placeholder="Guardian address"
                         rows={3}
                       />
                     </div>
-                  </div>
+                  </StepForm>
                 ) : null}
+              </div>
+            ) : null}
 
-                {step === 3 ? (
-                  <div className="grid gap-4 rounded-3xl border border-border/80 bg-card/90 p-4 shadow-soft backdrop-blur-sm sm:grid-cols-2 sm:p-6">
-                    <Dropdown
-                      label="Program"
-                      value={programId}
-                      onChange={setProgramId}
-                      options={programOptions}
-                      placeholder={
-                        programOptions.length
-                          ? 'Select program'
-                          : 'No programs — add in Portable → Program'
-                      }
-                      required
-                      hint="Managed in Portable → Program"
-                    />
-                    <Dropdown
-                      label="Class"
-                      value={classId}
-                      onChange={setClassId}
-                      options={classOptions}
-                      placeholder={
-                        classOptions.length
-                          ? 'Select class'
-                          : 'No classes — add in Portable → Class'
-                      }
-                      clearable
-                      hint="Managed in Portable → Class"
-                    />
-                    <Dropdown
-                      label="Duration"
-                      value={durationMonths}
-                      onChange={setDurationMonths}
-                      options={durationOptions}
-                      placeholder={
-                        durationOptions.length
-                          ? 'Select duration'
-                          : 'No durations — add in Portable → Duration'
-                      }
-                      required
-                      hint="Managed in Portable → Duration"
-                    />
-                    <Dropdown
-                      label="Student level"
-                      value={studentLevel}
-                      onChange={setStudentLevel}
-                      options={levelOptions}
-                      placeholder={
-                        levelOptions.length
-                          ? 'Select level'
-                          : 'No levels — add in Portable → Student Level'
-                      }
-                      clearable
-                      hint="Managed in Portable → Student Level"
-                    />
-                    <InputField
-                      label="Total fees"
-                      type="number"
-                      value={totalFees}
-                      onChange={(e) => setTotalFees(e.target.value)}
-                      placeholder="0"
-                    />
-                    <InputField
-                      label="Discount %"
-                      type="number"
-                      value={discountPercentage}
-                      onChange={(e) => setDiscountPercentage(e.target.value)}
-                      placeholder="0"
-                    />
-                    <div className="sm:col-span-2 flex items-center justify-between gap-3 rounded-2xl border border-[#88b6ff]/35 bg-gradient-to-r from-[#88b6ff]/15 to-transparent px-4 py-3.5">
-                      <div>
-                        <p className="m-0 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-                          Net amount
-                        </p>
-                        <p className="m-0 text-xs text-muted-foreground">After discount</p>
-                      </div>
-                      <p className="m-0 text-2xl font-bold tracking-tight text-foreground">
-                        ${netAmount.toFixed(2)}
-                      </p>
-                    </div>
-                    <div className="sm:col-span-2">
-                      <TextAreaField
-                        label="Notes"
-                        value={notes}
-                        onChange={(e) => setNotes(e.target.value)}
-                        placeholder="Optional notes"
-                        rows={3}
+            {step === 5 ? (
+              <div className="space-y-4">
+                <p className="m-0 rounded-xl border border-dashed border-[#88b6ff]/45 bg-[#88b6ff]/8 px-4 py-3 text-sm text-muted-foreground">
+                  Preview only — nothing is saved until you confirm create below.
+                </p>
+                <OverviewBlock phase="01" title="Student account" onEdit={() => goTo(1)}>
+                  <OverviewRow
+                    label="Business / branch"
+                    value={labelOf(tenantOptions, tenantId)}
+                  />
+                  <OverviewRow label="Full name" value={studentFullName} />
+                  <OverviewRow label="Email" value={studentEmail} />
+                  <OverviewRow label="Phone" value={studentPhone} />
+                  <OverviewRow label="Password" value={maskSecret(studentPassword)} />
+                </OverviewBlock>
+                <OverviewBlock phase="02" title="Personal details" onEdit={() => goTo(2)}>
+                  <OverviewRow label="Gender" value={labelOf(GENDER_OPTIONS, gender)} />
+                  <OverviewRow label="Date of birth" value={dateOfBirth} />
+                  <OverviewRow label="Father name" value={fatherName} />
+                  <OverviewRow label="Tazkira" value={tazkiraNumber} />
+                  <OverviewRow label="Enrollment" value={enrollmentDate} />
+                  <OverviewRow label="City" value={city} />
+                  <OverviewRow label="Address" value={studentAddress} />
+                </OverviewBlock>
+                <OverviewBlock phase="03" title="Academic & fees" onEdit={() => goTo(3)}>
+                  <OverviewRow label="Program" value={labelOf(programOptions, programId)} />
+                  <OverviewRow label="Class" value={labelOf(classOptions, classId)} />
+                  <OverviewRow label="Duration" value={labelOf(durationOptions, durationMonths)} />
+                  <OverviewRow label="Level" value={labelOf(levelOptions, studentLevel)} />
+                  <OverviewRow label="Total fees" value={`$${feesNum.toFixed(2)}`} />
+                  <OverviewRow label="Discount" value={`${discountNum}%`} />
+                  <OverviewRow label="Net amount" value={`$${netAmount.toFixed(2)}`} />
+                  <OverviewRow label="Notes" value={notes} />
+                </OverviewBlock>
+                <OverviewBlock phase="04" title="Guardian" onEdit={() => goTo(4)}>
+                  <OverviewRow label="Mode" value={GUARDIAN_MODE_LABELS[guardianMode]} />
+                  {guardianMode === 'none' ? (
+                    <OverviewRow label="Guardian" value="Not linked at creation" />
+                  ) : null}
+                  {guardianMode === 'existing' ? (
+                    <>
+                      <OverviewRow
+                        label="Selected guardian"
+                        value={labelOf(guardianSelectOptions, existingParentId)}
                       />
-                    </div>
-                  </div>
-                ) : null}
-
-                {step === 4 ? (
-                  <div className="space-y-4">
-                    <div className="rounded-2xl border border-[#88b6ff]/30 bg-[#88b6ff]/10 px-4 py-3 text-sm text-foreground">
-                      Guardian login will be created with role{' '}
-                      <span className="font-semibold">guardian</span> and linked through{' '}
-                      <span className="font-semibold">parent_students</span>.
-                    </div>
-                    <div className="grid gap-4 rounded-3xl border border-border/80 bg-card/90 p-4 shadow-soft backdrop-blur-sm sm:grid-cols-2 sm:p-6">
-                      <InputField
-                        label="Full name"
-                        required
-                        value={parentFullName}
-                        onChange={(e) => setParentFullName(e.target.value)}
-                        placeholder="Parent full name"
-                        containerClassName="sm:col-span-2"
-                      />
-                      <InputField
-                        label="Email"
-                        type="email"
-                        required
-                        value={parentEmail}
-                        onChange={(e) => setParentEmail(e.target.value)}
-                        placeholder="parent@email.com"
-                      />
-                      <InputField
-                        label="Phone"
-                        required
-                        value={parentPhone}
-                        onChange={(e) => setParentPhone(e.target.value)}
-                        placeholder="+93…"
-                      />
-                      <PasswordField
-                        label="Password"
-                        required
-                        value={parentPassword}
-                        onChange={(e) => setParentPassword(e.target.value)}
-                        placeholder="Min. 6 characters"
-                      />
-                      <PasswordField
-                        label="Confirm password"
-                        required
-                        value={parentPasswordConfirm}
-                        onChange={(e) => setParentPasswordConfirm(e.target.value)}
-                        placeholder="Repeat password"
-                      />
-                      <Dropdown
+                      <OverviewRow
                         label="Relationship"
-                        value={relationship}
-                        onChange={setRelationship}
-                        options={RELATIONSHIP_OPTIONS}
-                        placeholder="Select relationship"
-                        required
+                        value={labelOf(RELATIONSHIP_OPTIONS, relationship)}
                       />
-                      <div className="sm:col-span-2">
-                        <TextAreaField
-                          label="Address"
-                          value={parentAddress}
-                          onChange={(e) => setParentAddress(e.target.value)}
-                          placeholder="Parent address"
-                          rows={3}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ) : null}
-
-                {step === 5 ? (
-                  <div className="space-y-4">
-                    <div className="rounded-2xl border border-dashed border-[#88b6ff]/50 bg-[#88b6ff]/8 px-4 py-3 text-sm text-muted-foreground">
-                      This is a preview only. Nothing is saved until you confirm create below.
-                    </div>
-                    <OverviewBlock phase="01" title="Student account" onEdit={() => goTo(1)}>
-                      <OverviewRow label="Full name" value={studentFullName} />
-                      <OverviewRow label="Email" value={studentEmail} />
-                      <OverviewRow label="Phone" value={studentPhone} />
-                      <OverviewRow label="Password" value={maskSecret(studentPassword)} />
-                    </OverviewBlock>
-                    <OverviewBlock phase="02" title="Personal details" onEdit={() => goTo(2)}>
-                      <OverviewRow label="Gender" value={labelOf(GENDER_OPTIONS, gender)} />
-                      <OverviewRow label="Date of birth" value={dateOfBirth} />
-                      <OverviewRow label="Father name" value={fatherName} />
-                      <OverviewRow label="Tazkira" value={tazkiraNumber} />
-                      <OverviewRow label="Enrollment" value={enrollmentDate} />
-                      <OverviewRow label="City" value={city} />
-                      <OverviewRow label="Address" value={studentAddress} />
-                    </OverviewBlock>
-                    <OverviewBlock phase="03" title="Academic & fees" onEdit={() => goTo(3)}>
-                      <OverviewRow label="Program" value={labelOf(programOptions, programId)} />
-                      <OverviewRow label="Class" value={labelOf(classOptions, classId)} />
-                      <OverviewRow label="Duration" value={labelOf(durationOptions, durationMonths)} />
-                      <OverviewRow label="Level" value={labelOf(levelOptions, studentLevel)} />
-                      <OverviewRow label="Total fees" value={`$${feesNum.toFixed(2)}`} />
-                      <OverviewRow label="Discount" value={`${discountNum}%`} />
-                      <OverviewRow label="Net amount" value={`$${netAmount.toFixed(2)}`} />
-                      <OverviewRow label="Notes" value={notes} />
-                    </OverviewBlock>
-                    <OverviewBlock phase="04" title="Parent / guardian" onEdit={() => goTo(4)}>
+                    </>
+                  ) : null}
+                  {(guardianMode === 'new' || guardianMode === 'new_no_portal') && (
+                    <>
                       <OverviewRow label="Full name" value={parentFullName} />
                       <OverviewRow label="Email" value={parentEmail} />
                       <OverviewRow label="Phone" value={parentPhone} />
@@ -889,48 +1103,102 @@ export default function CreateStudentParentPage() {
                         value={labelOf(RELATIONSHIP_OPTIONS, relationship)}
                       />
                       <OverviewRow label="Address" value={parentAddress} />
-                      <OverviewRow label="Password" value={maskSecret(parentPassword)} />
-                    </OverviewBlock>
-                  </div>
-                ) : null}
+                      {guardianMode === 'new' ? (
+                        <OverviewRow label="Password" value={maskSecret(parentPassword)} />
+                      ) : null}
+                    </>
+                  )}
+                </OverviewBlock>
               </div>
-            </div>
+            ) : null}
+          </SectionPanel>
+        </div>
 
-            {/* Sticky footer actions */}
-            <div className="sticky bottom-0 z-20 border-t border-border/80 bg-card/90 px-4 py-3 backdrop-blur-md sm:px-6 lg:px-8">
-              <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3">
-                <PortButton
-                  type="button"
-                  variant="ghost"
-                  onClick={() => {
-                    if (step === 1) router.push('/students');
-                    else setStep((s) => s - 1);
-                  }}
-                >
-                  <ArrowLeft size={16} />
-                  {step === 1 ? 'Cancel' : 'Back'}
-                </PortButton>
+        <SectionPanel bodyClassName="flex flex-wrap items-center justify-between gap-3">
+          <PortButton
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              if (step === 1) router.push('/students');
+              else setStep((s) => s - 1);
+            }}
+          >
+            <ArrowLeft size={16} />
+            {step === 1 ? 'Cancel' : 'Back'}
+          </PortButton>
 
-                {step < TOTAL_STEPS ? (
-                  <PortButton type="submit" variant="primary" className="min-w-[160px]">
-                    {continueLabels[step]}
-                    <ArrowRight size={16} />
-                  </PortButton>
-                ) : (
-                  <PortButton
-                    type="submit"
-                    variant="primary"
-                    disabled={submitting}
-                    className="min-w-[200px]"
-                  >
-                    {submitting ? 'Creating accounts…' : 'Create student & parent'}
-                  </PortButton>
-                )}
+          {step < TOTAL_STEPS ? (
+            <PortButton type="submit" variant="primary" className="min-w-[160px]">
+              {continueLabels[step]}
+              <ArrowRight size={16} />
+            </PortButton>
+          ) : (
+            <PortButton
+              type="submit"
+              variant="primary"
+              disabled={submitting}
+              className="min-w-[200px]"
+            >
+              {submitting ? 'Creating…' : submitLabel}
+            </PortButton>
+          )}
+        </SectionPanel>
+      </form>
+
+      <FormDialog
+        open={duplicateMatches.length > 0}
+        title="Possible duplicate guardian"
+        onClose={() => {
+          if (submitting) return;
+          setDuplicateMatches([]);
+        }}
+        footer={
+          <FormDialogFooter
+            onCancel={() => setDuplicateMatches([])}
+            submitLabel="Create anyway"
+            submitting={submitting}
+            formId="force-create-guardian-form"
+          />
+        }
+      >
+        <form
+          id="force-create-guardian-form"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setSubmitting(true);
+            setError(null);
+            try {
+              await createStudent(true);
+              setDuplicateMatches([]);
+            } catch (err) {
+              const message = err instanceof Error ? err.message : 'Create failed';
+              setError(message);
+              toast.error(message);
+            } finally {
+              setSubmitting(false);
+            }
+          }}
+          className="space-y-3"
+        >
+          <p className="text-sm text-muted-foreground">
+            We found guardians with similar details. Review matches and confirm if you still want
+            to create a new guardian record.
+          </p>
+          <div className="space-y-2">
+            {duplicateMatches.map((item) => (
+              <div key={item.id} className="rounded-xl border border-border px-3 py-2 text-sm">
+                <div className="font-semibold text-foreground">
+                  {item.full_name || 'Unnamed guardian'}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  {item.email || 'No email'} · {item.phone || 'No phone'}
+                </div>
               </div>
-            </div>
-          </form>
-        </main>
-      </div>
+            ))}
+          </div>
+        </form>
+      </FormDialog>
     </div>
+    </PermissionGate>
   );
 }

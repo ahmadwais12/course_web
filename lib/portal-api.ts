@@ -20,9 +20,12 @@ const NON_PORTAL_ROLES = new Set(['guardian', 'parent']);
 /**
  * Cookie session + service-role client. Every portal route then scopes its
  * queries by the records linked to this user (profile_id / class ownership).
+ * Guardian/parent accounts are blocked unless the route opts in — only the
+ * guardian portal does, so other "not a student" endpoints stay staff-only.
  */
 export async function requirePortalUser(
-  allowed: (role: string) => boolean
+  allowed: (role: string) => boolean,
+  options?: { allowGuardian?: boolean }
 ): Promise<PortalAuthResult> {
   const auth = await createClient();
   const {
@@ -42,7 +45,8 @@ export async function requirePortalUser(
       (typeof user.user_metadata?.role === 'string' ? user.user_metadata.role : '') ||
       ''
   );
-  if (!role || NON_PORTAL_ROLES.has(role)) {
+  const guardianRole = role === 'guardian' || role === 'parent';
+  if (!role || (NON_PORTAL_ROLES.has(role) && !(options?.allowGuardian && guardianRole))) {
     return { ok: false, status: 403, error: 'Portal access required' };
   }
   if (!allowed(role)) {

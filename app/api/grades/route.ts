@@ -144,34 +144,68 @@ export async function POST(request: Request) {
       .select('id')
       .single();
 
-    if (!primary.error && primary.data) {
-      return NextResponse.json({ id: primary.data.id, message: 'Grade added' }, { status: 201 });
+    const gradeId = !primary.error && primary.data ? primary.data.id : null;
+
+    if (!gradeId) {
+      const fallback = await supabase
+        .from('student_grades')
+        .insert({
+          student_id: studentId,
+          subject,
+          score,
+          max_score: maxScore,
+          percentage,
+          grade: letter,
+          exam_type: examType,
+          exam_date: examDate,
+          comments: remarks,
+        })
+        .select('id')
+        .single();
+
+      if (fallback.error) {
+        return NextResponse.json(
+          { error: fallback.error.message || primary.error?.message || 'Failed to add grade' },
+          { status: 500 }
+        );
+      }
+
+      try {
+        const { createSupabaseAdminClient } = await import('@/lib/supabase/admin');
+        const { notifyGuardiansForStudent } = await import('@/lib/guardian-notify');
+        await notifyGuardiansForStudent({
+          admin: createSupabaseAdminClient(),
+          studentId,
+          channel: 'academic',
+          title: 'Examination result published',
+          message: `A new result was recorded for ${subject}: ${letter} (${percentage}%).`,
+          actionUrl: '/guardian/results',
+          data: { subject, score, percentage, grade: letter },
+        });
+      } catch {
+        /* best-effort */
+      }
+
+      return NextResponse.json({ id: fallback.data.id, message: 'Grade added' }, { status: 201 });
     }
 
-    const fallback = await supabase
-      .from('student_grades')
-      .insert({
-        student_id: studentId,
-        subject,
-        score,
-        max_score: maxScore,
-        percentage,
-        grade: letter,
-        exam_type: examType,
-        exam_date: examDate,
-        comments: remarks,
-      })
-      .select('id')
-      .single();
-
-    if (fallback.error) {
-      return NextResponse.json(
-        { error: fallback.error.message || primary.error?.message || 'Failed to add grade' },
-        { status: 500 }
-      );
+    try {
+      const { createSupabaseAdminClient } = await import('@/lib/supabase/admin');
+      const { notifyGuardiansForStudent } = await import('@/lib/guardian-notify');
+      await notifyGuardiansForStudent({
+        admin: createSupabaseAdminClient(),
+        studentId,
+        channel: 'academic',
+        title: 'Examination result published',
+        message: `A new result was recorded for ${subject}: ${letter} (${percentage}%).`,
+        actionUrl: '/guardian/results',
+        data: { subject, score, percentage, grade: letter },
+      });
+    } catch {
+      /* best-effort */
     }
 
-    return NextResponse.json({ id: fallback.data.id, message: 'Grade added' }, { status: 201 });
+    return NextResponse.json({ id: gradeId, message: 'Grade added' }, { status: 201 });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to add grade';
     return NextResponse.json({ error: message }, { status: 500 });

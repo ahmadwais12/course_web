@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { requireDashboardUser, dashboardError } from '@/lib/dashboard-api';
+import { logAccountWork } from '@/lib/audit';
+import { requestMeta } from '@/lib/system-access';
 import { str } from '@/lib/portal-api';
+import { openEnrollment, transitionEnrollment } from '@/lib/enrollment-lifecycle';
 
 type EnrollmentRow = {
   id: string;
@@ -99,25 +102,92 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Enrollment date is invalid' }, { status: 400 });
     }
 
-    const now = new Date().toISOString();
-    const { data, error } = await admin
-      .from('student_enrollments')
-      .insert({
-        tenant_id: tenantId,
-        student_id: studentId,
-        class_id: str(body.classId),
-        academic_year_id: str(body.academicYearId),
-        enrollment_date: enrollmentDate,
-        status,
-        grade: str(body.grade),
+    const lifecycleAction = String(body.action ?? '').toLowerCase();
+    const meta = requestMeta(request);
+    const audit = {
+      admin,
+      userId: auth.session.userId,
+      tenantId,
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+    };
+
+    // Lifecycle transitions preserve history (close old + open new).
+    if (
+      ['transfer', 're_enroll', 'complete', 'withdraw', 'graduate', 'suspend'].includes(
+        lifecycleAction
+      )
+    ) {
+      const result = await transitionEnrollment(admin, audit, {
+        action: lifecycleAction as
+          | 'transfer'
+          | 're_enroll'
+          | 'complete'
+          | 'withdraw'
+          | 'graduate'
+          | 'suspend',
+        studentId,
+        currentEnrollmentId: str(body.currentEnrollmentId) || str(body.id),
+        tenantId,
+        classId: str(body.classId),
+        academicYearId: str(body.academicYearId),
+        programId: str(body.programId),
+        courseId: str(body.courseId),
+        bookId: str(body.bookId),
+        level: str(body.level),
+        branchId: str(body.branchId) || tenantId,
+        reason: str(body.reason) || str(body.transferReason),
         remarks: str(body.remarks),
-        created_at: now,
-        updated_at: now,
-      })
-      .select('id')
-      .maybeSingle();
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-    return NextResponse.json({ ok: true, id: (data as { id: string } | null)?.id ?? null }, { status: 201 });
+        studentName: str(body.studentName),
+      });
+      return NextResponse.json(
+        {
+          ok: true,
+          id: (result.opened as { id?: string } | null)?.id ?? null,
+          closed: Boolean(result.closed),
+        },
+        { status: 201 }
+      );
+    }
+
+    const row = await openEnrollment(admin, {
+      tenantId,
+      studentId,
+      classId: str(body.classId),
+      academicYearId: str(body.academicYearId),
+      programId: str(body.programId),
+      courseId: str(body.courseId),
+      bookId: str(body.bookId),
+      level: str(body.level),
+      branchId: str(body.branchId) || tenantId,
+      enrollmentDate,
+      createdBy: auth.session.userId,
+      remarks: str(body.remarks),
+      status,
+    });
+
+    // Preserve grade on create when provided (legacy field).
+    if (str(body.grade) && (row as { id?: string })?.id) {
+      await admin
+        .from('student_enrollments')
+        .update({ grade: str(body.grade) })
+        .eq('id', (row as { id: string }).id);
+    }
+
+    await logAccountWork(audit, {
+      action: 'enroll',
+      entityType: 'enrollment',
+      entityId: (row as { id: string }).id,
+      tableName: 'student_enrollments',
+      historyAction: 'insert',
+      details: { student_id: studentId, status },
+      newValues: row as Record<string, unknown>,
+    });
+
+    return NextResponse.json(
+      { ok: true, id: (row as { id: string }).id },
+      { status: 201 }
+    );
   } catch (error: unknown) {
     return dashboardError(error, 'Failed to create enrollment');
   }
@@ -127,7 +197,7 @@ export async function PATCH(request: Request) {
   try {
     const auth = await requireDashboardUser();
     if (!auth.ok) return auth.response;
-    const { admin, tenantId } = auth.session;
+    const { admin, tenantId, userId } = auth.session;
 
     const body = (await request.json()) as Record<string, unknown>;
     const id = str(body.id);
@@ -137,12 +207,38 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: 'Invalid enrollment status' }, { status: 400 });
     }
 
+    let existingQuery = admin.from('student_enrollments').select('*').eq('id', id);
+    if (tenantId) existingQuery = existingQuery.eq('tenant_id', tenantId);
+    const { data: previous } = await existingQuery.maybeSingle();
+
     const update = admin
       .from('student_enrollments')
       .update({ status, updated_at: new Date().toISOString() })
       .eq('id', id);
     const { error } = await (tenantId ? update.eq('tenant_id', tenantId) : update);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+    const meta = requestMeta(request);
+    await logAccountWork(
+      {
+        admin,
+        userId,
+        tenantId,
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+      },
+      {
+        action: 'update',
+        entityType: 'enrollment',
+        entityId: id,
+        tableName: 'student_enrollments',
+        historyAction: 'update',
+        details: { status },
+        oldValues: (previous as Record<string, unknown> | null) ?? null,
+        newValues: { status },
+      }
+    );
+
     return NextResponse.json({ ok: true });
   } catch (error: unknown) {
     return dashboardError(error, 'Failed to update enrollment');

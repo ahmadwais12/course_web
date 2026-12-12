@@ -44,9 +44,26 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [checking, setChecking] = useState(true);
+  const [redirectAfterLogin, setRedirectAfterLogin] = useState<string | null>(null);
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    const reason = query.get('reason');
+    if (reason === 'force_logout') setSessionNotice('Your session was ended by an administrator. Please sign in again.');
+    if (reason === 'force_login') setSessionNotice('Please verify your credentials to continue.');
+    const callback = query.get('callbackUrl');
+    if (callback?.startsWith('/') && !callback.startsWith('//')) setRedirectAfterLogin(callback);
+  }, []);
 
   useEffect(() => {
     const check = async () => {
+      const reason = new URLSearchParams(window.location.search).get('reason');
+      if (reason === 'force_logout' || reason === 'force_login') {
+        await supabase.auth.signOut({ scope: 'local' });
+        setChecking(false);
+        return;
+      }
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
         router.replace('/portal');
@@ -88,7 +105,7 @@ export default function LoginPage() {
       body: JSON.stringify({ record_login: true }),
     });
 
-    router.replace('/portal');
+    router.replace(redirectAfterLogin ?? '/portal');
   };
 
   /** Matches course_team `SignupScreen._signUp` (+ optional profiles row like registration). */
@@ -233,6 +250,11 @@ export default function LoginPage() {
             onSubmit={onSubmit}
             className="bg-card border border-border rounded-3xl p-6 sm:p-8 shadow-sm space-y-5"
           >
+            {sessionNotice && (
+              <div role="status" className="rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-sm text-foreground">
+                {sessionNotice}
+              </div>
+            )}
             {mode === 'signup' && (
               <InputField
                 label="Full Name"

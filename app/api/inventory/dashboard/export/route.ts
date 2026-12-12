@@ -7,7 +7,7 @@ import { toCsv } from '@/lib/csv';
 type ExportRow = Record<string, string | number>;
 
 function makeRows(
-  data: ReturnType<typeof inventoryDashboard>,
+  data: Awaited<ReturnType<typeof inventoryDashboard>>,
   filters: { from: string; to: string; stockStatus: string; assetStatus: string; department: string; location: string }
 ) {
   const sheets: { name: string; rows: ExportRow[] }[] = [
@@ -94,7 +94,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const data = inventoryDashboard({
+    const data = await inventoryDashboard({
       from: params.get('from'),
       to: params.get('to'),
       stockStatus: params.get('stockStatus'),

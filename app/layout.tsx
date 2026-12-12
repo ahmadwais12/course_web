@@ -9,6 +9,9 @@ import SplashScreen from "@/components/SplashScreen";
 import Toaster from "@/components/ui/Toast";
 import { PermissionsProvider } from "@/context/PermissionsContext";
 import AnalyticsBeacon from "@/components/analytics/AnalyticsBeacon";
+import ClientCacheInstaller from "@/components/ClientCacheInstaller";
+import SessionSync from "@/components/SessionSync";
+import OfflineBanner from "@/components/OfflineBanner";
 import { buildRootMetadata, SEO } from "@/lib/seo";
 
 const geistSans = Geist({
@@ -49,6 +52,9 @@ export default function RootLayout({
         <ThemeProvider>
           <LanguageProvider>
             <PermissionsProvider>
+              <ClientCacheInstaller />
+              <SessionSync />
+              <OfflineBanner />
               {children}
               <Suspense fallback={null}>
                 <AnalyticsBeacon />

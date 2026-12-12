@@ -7,6 +7,7 @@ import {
   ErrorBanner,
   FormDialog,
   FormDialogFooter,
+  ImageThumbs,
   InputField,
   ListPageShell,
   RowActions,
@@ -16,6 +17,7 @@ import {
 } from '@/components/ports';
 import { toast } from '@/components/ui/Toast';
 import { useListQuery } from '@/hooks/useListQuery';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { dateLabel, money } from '@/lib/display';
 
 type EmployeeKind = 'staff' | 'teacher';
@@ -37,6 +39,7 @@ type StaffRow = {
   joinDate: string | null;
   contractType: string;
   specialization: string | null;
+  photoUrl: string | null;
 };
 
 type Summary = {
@@ -127,6 +130,8 @@ export default function HrStaffPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const { canCreate, canEdit, canDelete } = useModulePermissions('staff');
 
   const openCreate = () => {
     setEditing(null);
@@ -261,7 +266,9 @@ export default function HrStaffPage() {
       <ListPageShell
         title="Staff Directory"
         description="Employees and teachers with roles, departments, and salaries"
-        primaryAction={{ label: 'Add employee', onClick: openCreate }}
+        primaryAction={
+          canCreate ? { label: 'Add employee', onClick: openCreate } : undefined
+        }
         search={list.search}
         onSearchChange={list.setSearch}
         searchPlaceholder="Search name, role, code, or email…"
@@ -299,6 +306,12 @@ export default function HrStaffPage() {
         ]}
         loading={loading}
         columns={[
+          {
+            key: 'images',
+            header: 'Images',
+            className: 'w-[7rem]',
+            render: (r) => <ImageThumbs images={[r.photoUrl]} alt={r.name} />,
+          },
           {
             key: 'name',
             header: 'Employee',
@@ -341,7 +354,10 @@ export default function HrStaffPage() {
             header: '',
             align: 'right',
             render: (r) => (
-              <RowActions onEdit={() => openEdit(r)} onDelete={() => setDeleting(r)} />
+              <RowActions
+                onEdit={canEdit ? () => openEdit(r) : undefined}
+                onDelete={canDelete ? () => setDeleting(r) : undefined}
+              />
             ),
           },
         ]}

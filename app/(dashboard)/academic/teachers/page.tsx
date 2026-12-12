@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ErrorBanner,
+  ImageThumbs,
   ListPageShell,
   StatCard,
   StatusChip,
@@ -28,6 +29,7 @@ type TeacherRow = {
   workloadHours: number;
   subjects: number;
   classes: number;
+  photoUrl: string | null;
   source: 'teacher_profile' | 'user_profile';
 };
 
@@ -112,6 +114,12 @@ export default function AcademicTeachersPage() {
       ]}
       loading={loading}
       columns={[
+        {
+          key: 'images',
+          header: 'Images',
+          className: 'w-[7rem]',
+          render: (row) => <ImageThumbs images={[row.photoUrl]} alt={row.name} />,
+        },
         {
           key: 'name',
           header: 'Teacher',

@@ -7,8 +7,10 @@ import {
   ErrorBanner,
   FormDialog,
   FormDialogFooter,
+  ImageThumbs,
   InputField,
   ListPageShell,
+  PasswordField,
   PortButton,
   RowActions,
   StatusChip,
@@ -17,6 +19,7 @@ import {
 } from '@/components/ports';
 import { toast } from '@/components/ui/Toast';
 import { useListQuery } from '@/hooks/useListQuery';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import {
   BUSINESS_STATUSES,
   businessStatusFromRow,
@@ -29,6 +32,7 @@ import { CircleDot, Eye, Pencil, Trash2 } from 'lucide-react';
 
 export default function BranchesListPage() {
   const router = useRouter();
+  const { canCreate, canEdit, canDelete } = useModulePermissions('branches');
   const [items, setItems] = useState<BusinessRow[]>([]);
   const [businesses, setBusinesses] = useState<BusinessRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -48,6 +52,11 @@ export default function BranchesListPage() {
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [branchStatus, setBranchStatus] = useState<'active' | 'inactive'>('active');
+  const [accountEmail, setAccountEmail] = useState('');
+  const [accountUsername, setAccountUsername] = useState('');
+  const [accountPhone, setAccountPhone] = useState('');
+  const [accountPassword, setAccountPassword] = useState('');
+  const [accountPasswordConfirm, setAccountPasswordConfirm] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
 
   const [selected, setSelected] = useState<BusinessRow | null>(null);
@@ -147,6 +156,17 @@ export default function BranchesListPage() {
     [businesses, parentId]
   );
 
+  const parentImages = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const row of businesses) {
+      map.set(
+        row.id,
+        [row.logo_url, row.cover_url].filter((src): src is string => Boolean(src))
+      );
+    }
+    return map;
+  }, [businesses]);
+
   const resetForm = () => {
     setParentId('');
     setName('');
@@ -158,6 +178,11 @@ export default function BranchesListPage() {
     setPhone('');
     setAddress('');
     setBranchStatus('active');
+    setAccountEmail('');
+    setAccountUsername('');
+    setAccountPhone('');
+    setAccountPassword('');
+    setAccountPasswordConfirm('');
     setFormError(null);
   };
 
@@ -194,7 +219,7 @@ export default function BranchesListPage() {
     if (loading) return;
     const params = new URLSearchParams(window.location.search);
     const shouldCreate = params.get('create') === '1' || Boolean(params.get('business'));
-    if (!shouldCreate) return;
+    if (!shouldCreate || !canCreate) return;
 
     if (!businesses.length) {
       toast.error('Create a business first, then add a branch under it.');
@@ -360,6 +385,24 @@ export default function BranchesListPage() {
       toast.error(message);
       return;
     }
+    if (!accountEmail.trim() || !accountUsername.trim() || !accountPhone.trim() || !accountPassword) {
+      const message = 'Branch Admin email, username, phone, and password are required';
+      setFormError(message);
+      toast.error(message);
+      return;
+    }
+    if (accountPassword.length < 8 || !/[A-Z]/.test(accountPassword) || !/[0-9]/.test(accountPassword)) {
+      const message = 'Password must be at least 8 characters with one uppercase letter and one number';
+      setFormError(message);
+      toast.error(message);
+      return;
+    }
+    if (accountPassword !== accountPasswordConfirm) {
+      const message = 'Passwords do not match';
+      setFormError(message);
+      toast.error(message);
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -376,6 +419,10 @@ export default function BranchesListPage() {
           is_active: branchStatus === 'active',
           organization_type: 'branch',
           parent_tenant_id: parentId,
+          account_email: accountEmail.trim().toLowerCase(),
+          account_username: accountUsername.trim(),
+          account_phone: accountPhone.trim(),
+          account_password: accountPassword,
         }),
       });
       const data = await res.json();
@@ -396,10 +443,14 @@ export default function BranchesListPage() {
     <ListPageShell
       title="Branches"
       description="Select a business first, then add a branch under it."
-      primaryAction={{
-        label: 'Add Branch',
-        onClick: openCreate,
-      }}
+      primaryAction={
+        canCreate
+          ? {
+              label: 'Add Branch',
+              onClick: openCreate,
+            }
+          : undefined
+      }
       search={list.search}
       onSearchChange={list.setSearch}
       searchPlaceholder="Search branches…"
@@ -426,6 +477,19 @@ export default function BranchesListPage() {
       ]}
       loading={loading}
       columns={[
+        {
+          key: 'images',
+          header: 'Images',
+          className: 'w-[7rem]',
+          render: (r) => {
+            const own = [r.logo_url, r.cover_url].filter((src): src is string => Boolean(src));
+            const images =
+              own.length || !r.parent_tenant_id
+                ? own
+                : parentImages.get(r.parent_tenant_id) ?? [];
+            return <ImageThumbs images={images} alt={r.name} />;
+          },
+        },
         {
           key: 'name',
           header: 'Branch',
@@ -487,25 +551,33 @@ export default function BranchesListPage() {
                   icon: <Eye size={16} />,
                   onClick: () => openView(r),
                 },
-                {
-                  key: 'edit',
-                  label: 'Edit',
-                  icon: <Pencil size={16} />,
-                  onClick: () => openEdit(r),
-                },
-                {
-                  key: 'status',
-                  label: 'Change Status',
-                  icon: <CircleDot size={16} />,
-                  onClick: () => openChangeStatus(r),
-                },
-                {
-                  key: 'delete',
-                  label: 'Delete',
-                  icon: <Trash2 size={16} />,
-                  danger: true,
-                  onClick: () => handleDelete(r),
-                },
+                ...(canEdit
+                  ? [
+                      {
+                        key: 'edit',
+                        label: 'Edit',
+                        icon: <Pencil size={16} />,
+                        onClick: () => openEdit(r),
+                      },
+                      {
+                        key: 'status',
+                        label: 'Change Status',
+                        icon: <CircleDot size={16} />,
+                        onClick: () => openChangeStatus(r),
+                      },
+                    ]
+                  : []),
+                ...(canDelete
+                  ? [
+                      {
+                        key: 'delete',
+                        label: 'Delete',
+                        icon: <Trash2 size={16} />,
+                        danger: true,
+                        onClick: () => handleDelete(r),
+                      },
+                    ]
+                  : []),
               ]}
             />
           ),
@@ -611,6 +683,52 @@ export default function BranchesListPage() {
                 rows={3}
               />
             </div>
+            <div className="sm:col-span-2 rounded-xl border border-border bg-muted/40 p-3 text-sm">
+              <p className="font-semibold">Branch Admin account</p>
+              <p className="text-muted-foreground">
+                Login for this branch. Email and password are used to sign in.
+              </p>
+            </div>
+            <InputField
+              label="Account email"
+              type="email"
+              required
+              value={accountEmail}
+              disabled={!parentId}
+              onChange={(e) => setAccountEmail(e.target.value)}
+              placeholder="branch.admin@example.com"
+            />
+            <InputField
+              label="Username"
+              required
+              value={accountUsername}
+              disabled={!parentId}
+              onChange={(e) => setAccountUsername(e.target.value)}
+              placeholder="e.g. kabul.admin"
+            />
+            <InputField
+              label="Account phone"
+              required
+              value={accountPhone}
+              disabled={!parentId}
+              onChange={(e) => setAccountPhone(e.target.value)}
+            />
+            <div className="hidden sm:block" />
+            <PasswordField
+              label="Password"
+              required
+              value={accountPassword}
+              disabled={!parentId}
+              onChange={(e) => setAccountPassword(e.target.value)}
+              hint="Min 8 characters, one uppercase letter, one number"
+            />
+            <PasswordField
+              label="Confirm password"
+              required
+              value={accountPasswordConfirm}
+              disabled={!parentId}
+              onChange={(e) => setAccountPasswordConfirm(e.target.value)}
+            />
           </div>
           {!businesses.length && (
             <ErrorBanner message="Create a business first. Branches cannot exist without a parent business." />
@@ -626,16 +744,18 @@ export default function BranchesListPage() {
         maxWidth="lg"
         footer={
           <>
-            <PortButton
-              variant="secondary"
-              onClick={() => {
-                if (!selected) return;
-                setShowView(false);
-                openEdit(selected);
-              }}
-            >
-              Edit
-            </PortButton>
+            {canEdit ? (
+              <PortButton
+                variant="secondary"
+                onClick={() => {
+                  if (!selected) return;
+                  setShowView(false);
+                  openEdit(selected);
+                }}
+              >
+                Edit
+              </PortButton>
+            ) : null}
             <PortButton variant="primary" onClick={() => setShowView(false)}>
               Close
             </PortButton>

@@ -1,5 +1,21 @@
 # DreamFlow course_web — Agent instructions
 
+## Always: check the live schema dump
+
+Before any database / API / form field work, read repo-root **`SCHEMA.md`** and the relevant tables in **`new_schema.sql`**. That file is the current Supabase table snapshot (context only — do not execute it). Prefer it over inventing columns. Cross-check `supabase/migrations/` if a table is missing from the dump.
+
+## Always: page permissions (Karwann-style)
+
+Dashboard pages are gated by `{module}.{action}` (`create` / `edit` / `delete` / `view`):
+
+- Modules: `lib/permission-modules.ts`
+- Route → module: `lib/route-permissions.ts`
+- UI gate: `components/auth/PermissionGate.tsx` + `hooks/useModulePermissions.ts`
+- Sidebar hides items without `{module}.view`
+- List actions must respect `canCreate` / `canEdit` / `canDelete` from `useModulePermissions('module')`
+- CEO + Super Admin receive all permissions (seed / create API)
+- Portals (`/student`, `/guardian`, `/teacher`, `/employee`, `/leave`): modules `portal_{portal}_{page}` via `lib/portal-permissions.ts`; `PortalShell` gates nav + pages; seed grants each role its default portal set
+
 ## Always: shared Ports UI on every page
 
 Whenever you **create** or **edit** a page under `app/`, use the shared kit from `@/components/ports`. Do not invent a new table, search bar, filter bar, button, input, dialog, or pagination style.

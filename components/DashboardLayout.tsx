@@ -12,7 +12,9 @@ import NavUserMenu, { type NavUser } from './NavUserMenu';
 import { useDataRefresh } from '@/context/DataRefreshContext';
 import AppBreadcrumb from './AppBreadcrumb';
 import NotificationBell from './notifications/NotificationBell';
+import NetworkStatusBadge from './NetworkStatusBadge';
 import AIAssistantWidget from './ai/AIAssistantWidget';
+import { RoutePermissionGate } from '@/components/auth/PermissionGate';
 
 function MessagingNavBack() {
   const pathname = usePathname();
@@ -42,6 +44,8 @@ export default function DashboardLayout({
 }) {
   const { isRTL, lang, setLang } = useLanguage();
   const pathname = usePathname() || '/dashboard';
+  // Bumped only after a successful mutation, so saving a form reloads the page
+  // data without remounting on every background change.
   const { tick } = useDataRefresh();
 
   return (
@@ -68,6 +72,7 @@ export default function DashboardLayout({
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            <NetworkStatusBadge />
             <LanguageSelector
               currentLang={lang}
               onLanguageChange={setLang}
@@ -95,7 +100,7 @@ export default function DashboardLayout({
               : 'overflow-y-auto p-4 sm:p-6'
           )}
         >
-          {children}
+          <RoutePermissionGate>{children}</RoutePermissionGate>
         </div>
       </main>
       <AIAssistantWidget />

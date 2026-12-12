@@ -123,6 +123,26 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Name and slug are required' }, { status: 400 });
     }
 
+    const { parseOrgAccount, validateOrgAccount, createOrgAccount } = await import(
+      '@/lib/business-account'
+    );
+    const account = parseOrgAccount(body as Record<string, unknown>);
+    if (!account) {
+      return NextResponse.json(
+        {
+          error:
+            payload.organization_type === 'branch'
+              ? 'Branch Admin account is required (email, username, phone, password)'
+              : 'Admin account is required (email, username, phone, password)',
+        },
+        { status: 400 }
+      );
+    }
+    const accountError = validateOrgAccount(account);
+    if (accountError) {
+      return NextResponse.json({ error: accountError }, { status: 400 });
+    }
+
     if (payload.organization_type === 'central' && isReservedBusinessSlug(payload.slug)) {
       return NextResponse.json(
         { error: 'This slug is reserved. Choose another public URL.' },
@@ -168,6 +188,17 @@ export async function POST(request: Request) {
         );
       }
       parentCode = parent.tenant_code || null;
+
+      if (payload.organization_type === 'branch') {
+        const { assertPlanAllows } = await import('@/lib/subscription-limits');
+        const limit = await assertPlanAllows(supabase, payload.parent_tenant_id, 'branches');
+        if (!limit.ok) {
+          return NextResponse.json(
+            { error: limit.message, code: limit.code, usage: limit.usage, limit: limit.limit },
+            { status: 403 }
+          );
+        }
+      }
     }
 
     if (await slugIsTaken(supabase, payload.slug)) {
@@ -236,6 +267,63 @@ export async function POST(request: Request) {
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
+    let businessId: string | null = null;
+    let roleId: string | null = null;
+    try {
+      const { syncBusinessRegistry } = await import('@/lib/business-registry');
+      const synced = await syncBusinessRegistry(
+        supabase,
+        {
+          id: data!.id,
+          name: data!.name,
+          slug: data!.slug,
+          tenant_code: data!.tenant_code,
+          organization_type: data!.organization_type,
+          parent_tenant_id: data!.parent_tenant_id,
+          description: data!.description,
+          website: data!.website,
+          address: data!.address,
+          phone: data!.phone,
+          email: data!.email,
+          plan: data!.plan,
+          logo_url: data!.logo_url,
+          cover_url: coverUrl,
+          is_active: data!.is_active,
+          settings: (data!.settings as Record<string, unknown> | null) ?? null,
+          services: data!.services,
+          working_hours: data!.working_hours as Record<string, unknown> | string | null,
+        },
+        { createdBy: access.user.id }
+      );
+      businessId = synced.id;
+      roleId = synced.role_id;
+      if (synced.error && !/schema cache|does not exist|Could not find the table/i.test(synced.error)) {
+        console.warn('[businesses] registry sync:', synced.error);
+      }
+    } catch (syncErr) {
+      console.warn('[businesses] registry sync failed', syncErr);
+    }
+
+    const orgType =
+      data!.organization_type === 'branch' ? ('branch' as const) : ('central' as const);
+    const accountResult = await createOrgAccount(supabase, {
+      organizationType: orgType,
+      tenantId: data!.id,
+      account,
+      businessId,
+    });
+
+    if (accountResult.error || !accountResult.userId) {
+      await supabase.from('businesses').delete().eq('tenant_id', data!.id);
+      await supabase.from('tenants').delete().eq('id', data!.id);
+      return NextResponse.json(
+        { error: accountResult.error || 'Failed to create login account' },
+        { status: 400 }
+      );
+    }
+
+    if (accountResult.roleId) roleId = accountResult.roleId;
+
     try {
       const { logAccountWork } = await import('@/lib/audit');
       const { requestMeta } = await import('@/lib/system-access');
@@ -262,6 +350,10 @@ export async function POST(request: Request) {
           details: {
             display_name: data?.name,
             organization_type: data?.organization_type,
+            business_id: businessId,
+            role_id: roleId,
+            manager_id: accountResult.userId,
+            account_email: account.email,
           },
           newValues: { name: data?.name, slug: data?.slug },
         }
@@ -277,6 +369,9 @@ export async function POST(request: Request) {
           coverUrl ??
           (data as { settings?: { cover_url?: string } } | null)?.settings?.cover_url ??
           null,
+        business_id: businessId,
+        role_id: roleId,
+        manager_id: accountResult.userId,
       }),
       { status: 201 }
     );

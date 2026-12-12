@@ -25,6 +25,7 @@ export { default as SvgFrameLoader } from './SvgFrameLoader';
 export { default as LikeButton } from './LikeButton';
 export { default as DataTable } from './DataTable';
 export type { DataColumn } from './DataTable';
+export { default as ImageThumbs } from './ImageThumbs';
 export { default as LazySection } from './LazySection';
 export { default as ListPageShell } from './ListPageShell';
 export type { ListFilter } from './ListPageShell';

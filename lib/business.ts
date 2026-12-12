@@ -94,10 +94,10 @@ export function statusNotesFromRow(row: {
   const raw = row.settings?.status_notes;
   if (Array.isArray(raw)) {
     return raw
-      .map((item) => {
+      .map((item): StatusNote | null => {
         if (typeof item === 'string') {
           const text = item.trim();
-          return text ? { text, status: 'pending' as const, at: '' } : null;
+          return text ? { text, status: 'pending', at: '' } : null;
         }
         if (!item || typeof item !== 'object') return null;
         const record = item as Record<string, unknown>;
@@ -110,7 +110,7 @@ export function statusNotesFromRow(row: {
           at: typeof record.at === 'string' ? record.at : '',
         };
       })
-      .filter((item): item is StatusNote => Boolean(item));
+      .filter((item): item is StatusNote => item !== null);
   }
   const fallback = String(row.description ?? '').trim();
   return fallback ? [{ text: fallback, status: 'pending', at: '' }] : [];
@@ -167,7 +167,11 @@ export function workingHoursDisplayFromRow(row: {
   working_hours?: Record<string, unknown> | string | null;
   settings?: Record<string, unknown> | null;
 }): string {
-  const hours = row.working_hours ?? row.settings?.working_hours;
+  const hours = (row.working_hours ?? row.settings?.working_hours) as
+    | Record<string, unknown>
+    | string
+    | null
+    | undefined;
   if (typeof hours === 'string') return hours.trim();
   if (hours && typeof hours === 'object' && !Array.isArray(hours)) {
     const display = hours.display;
@@ -383,7 +387,7 @@ export function normalizeTenantPayload(body: Record<string, unknown>) {
   return {
     name,
     slug,
-    tenant_code: null,
+    tenant_code: null as string | null,
     organization_type: organizationType as OrganizationType,
     parent_tenant_id: parentTenantId,
     description: body.description ? String(body.description).trim() : null,

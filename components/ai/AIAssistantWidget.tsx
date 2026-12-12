@@ -5,10 +5,16 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Maximize2, Minus, Plus, Sparkles, X } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { useLanguage } from '@/context/LanguageContext';
-import AIChatPanel from '@/components/ai/AIChatPanel';
 import { AI_STRINGS } from '@/components/ai/strings';
 import { useAIChat, useAIStatus } from '@/components/ai/useAIChat';
+
+// The chat panel pulls in Recharts; keep it out of every page's initial bundle.
+const AIChatPanel = dynamic(() => import('@/components/ai/AIChatPanel'), {
+  ssr: false,
+  loading: () => <div className="flex-1" />,
+});
 
 const STORAGE_KEY = 'dreamflow-ai-widget-conversation';
 const HIDDEN_REASONS = new Set(['ai_tables_missing', 'role_not_allowed', 'unauthorized', 'no_organization', 'account_inactive', 'forbidden']);

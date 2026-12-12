@@ -7,6 +7,7 @@ import {
   ErrorBanner,
   FormDialog,
   FormDialogFooter,
+  ImageThumbs,
   InputField,
   ListPageShell,
   RowActions,
@@ -17,6 +18,7 @@ import {
 } from '@/components/ports';
 import { toast } from '@/components/ui/Toast';
 import { useListQuery } from '@/hooks/useListQuery';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { dateLabel } from '@/lib/display';
 
 type PersonType = 'staff' | 'teacher';
@@ -27,6 +29,7 @@ type AttendanceRow = {
   personType: PersonType;
   employeeName: string;
   employeeCode?: string | null;
+  photoUrl?: string | null;
   date?: string | null;
   checkIn?: string | null;
   checkOut?: string | null;
@@ -93,6 +96,7 @@ const blankForm = () => ({
 type FormState = ReturnType<typeof blankForm>;
 
 export default function HrAttendancePage() {
+  const { canCreate, canEdit, canDelete } = useModulePermissions('hr_attendance');
   const [items, setItems] = useState<AttendanceRow[]>([]);
   const [employees, setEmployees] = useState<EmployeeOption[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -253,7 +257,9 @@ export default function HrAttendancePage() {
       <ListPageShell
         title="Staff Attendance"
         description="Daily check-in and check-out records for employees and teachers"
-        primaryAction={{ label: 'Mark attendance', onClick: openCreate }}
+        primaryAction={
+          canCreate ? { label: 'Mark attendance', onClick: openCreate } : undefined
+        }
         search={list.search}
         onSearchChange={list.setSearch}
         searchPlaceholder="Search employee, date, or remarks…"
@@ -289,6 +295,12 @@ export default function HrAttendancePage() {
         ]}
         loading={loading}
         columns={[
+          {
+            key: 'images',
+            header: 'Images',
+            className: 'w-[7rem]',
+            render: (r) => <ImageThumbs images={[r.photoUrl]} alt={r.employeeName} />,
+          },
           {
             key: 'employeeName',
             header: 'Employee',
@@ -328,8 +340,8 @@ export default function HrAttendancePage() {
             align: 'right',
             render: (r) => (
               <RowActions
-                onEdit={() => openEdit(r)}
-                onDelete={() => setDeleting(r)}
+                onEdit={canEdit ? () => openEdit(r) : undefined}
+                onDelete={canDelete ? () => setDeleting(r) : undefined}
               />
             ),
           },

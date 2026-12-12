@@ -35,7 +35,7 @@ import {
 } from 'lucide-react';
 import type { Language } from '@/lib/i18n';
 
-export type PortalId = 'student' | 'teacher' | 'employee' | 'leave';
+export type PortalId = 'student' | 'guardian' | 'teacher' | 'employee' | 'leave';
 
 export type PortalNavItem = {
   href: string;
@@ -173,6 +173,56 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
         icon: Settings,
         items: [
           { href: '/student/settings', label: { en: 'Settings', dr: 'تنظیمات', ps: 'ترتیبات' }, icon: Settings },
+        ],
+      },
+    ],
+  },
+  guardian: {
+    id: 'guardian',
+    name: 'Guardian Portal',
+    label: { en: 'Guardian Portal', dr: 'پورتال سرپرست', ps: 'د سرپرست پورتال' },
+    shortName: { en: 'Guardian', dr: 'سرپرست', ps: 'سرپرست' },
+    audience: {
+      en: 'Your children’s academics, attendance and fees',
+      dr: 'تحصیل، حاضری او فیس فرزندان',
+      ps: 'د ماشومانو زده‌کړې، حاضري او فیس',
+    },
+    icon: Users,
+    basePath: '/guardian',
+    accentText: 'text-rose-700 dark:text-rose-300',
+    accentBg: 'bg-rose-600 hover:bg-rose-500',
+    accentSoft: 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-200',
+    accentBorder: 'border-rose-200 dark:border-rose-900',
+    accentGradient: 'from-rose-500 via-pink-600 to-fuchsia-600',
+    nav: [
+      {
+        id: 'overview',
+        label: { en: 'Overview', dr: 'نمای کلی', ps: 'عمومي کتنه' },
+        icon: LayoutDashboard,
+        items: [
+          { href: '/guardian', label: { en: 'Dashboard', dr: 'داشبورد', ps: 'داشبورډ' }, icon: LayoutDashboard },
+          { href: '/guardian/profile', label: { en: 'My Profile', dr: 'پروفایل من', ps: 'زما پروفایل' }, icon: UserRound },
+        ],
+      },
+      {
+        id: 'children',
+        label: { en: 'My Children', dr: 'فرزندان من', ps: 'زما ماشومان' },
+        icon: Users,
+        items: [
+          { href: '/guardian/children', label: { en: 'Children', dr: 'فرزندان', ps: 'ماشومان' }, icon: Users },
+          { href: '/guardian/attendance', label: { en: 'Attendance', dr: 'حاضری', ps: 'حاضري' }, icon: CalendarCheck },
+          { href: '/guardian/results', label: { en: 'Results', dr: 'نتایج', ps: 'پایلې' }, icon: BarChart3 },
+          { href: '/guardian/finance', label: { en: 'Fees & Invoices', dr: 'فیس او بلونه', ps: 'فیس او بلونه' }, icon: CreditCard },
+        ],
+      },
+      {
+        id: 'communication',
+        label: { en: 'Communication', dr: 'ارتباطات', ps: 'اړیکې' },
+        icon: MessageSquare,
+        items: [
+          { href: '/guardian/announcements', label: { en: 'Announcements', dr: 'اطلاعیه‌ها', ps: 'خبرتیاوې' }, icon: Megaphone },
+          MESSAGES,
+          NOTIFICATIONS,
         ],
       },
     ],
@@ -383,7 +433,7 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
   },
 };
 
-export const PORTAL_IDS: PortalId[] = ['student', 'teacher', 'employee', 'leave'];
+export const PORTAL_IDS: PortalId[] = ['student', 'guardian', 'teacher', 'employee', 'leave'];
 
 const NON_PORTAL_ROLES = new Set(['student', 'guardian', 'parent']);
 
@@ -391,7 +441,7 @@ const NON_PORTAL_ROLES = new Set(['student', 'guardian', 'parent']);
 export function portalsForRole(role: string | null | undefined): PortalId[] {
   if (!role) return [];
   if (role === 'student') return ['student', 'leave'];
-  if (role === 'guardian' || role === 'parent') return [];
+  if (role === 'guardian' || role === 'parent') return ['guardian'];
   if (role === 'teacher') return ['teacher', 'employee', 'leave'];
   if (NON_PORTAL_ROLES.has(role)) return [];
   return ['employee', 'leave'];
@@ -411,9 +461,9 @@ export function portalHomeForRole(role: string | null | undefined): string {
 export function portalsForNav(role: string | null | undefined): PortalId[] {
   if (!role) return [];
   if (role === 'student') return ['student', 'leave'];
-  if (role === 'guardian' || role === 'parent') return [];
+  if (role === 'guardian' || role === 'parent') return ['guardian'];
   if (role === 'teacher') return ['teacher', 'employee', 'leave'];
-  return PORTAL_IDS;
+  return ['student', 'teacher', 'employee', 'leave'];
 }
 
 export function canOpenPortal(
@@ -424,7 +474,7 @@ export function canOpenPortal(
 }
 
 export function isPortalId(value: string): value is PortalId {
-  return value === 'student' || value === 'teacher' || value === 'employee' || value === 'leave';
+  return PORTAL_IDS.includes(value as PortalId);
 }
 
 export function portalNavItemActive(pathname: string, item: PortalNavItem) {

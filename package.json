@@ -9,6 +9,8 @@
     "lint": "oxlint",
     "type-check": "tsc --noEmit",
     "test:ai": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/ai/register.mjs --test \"tests/ai/**/*.test.ts\"",
+    "test:erp": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/ai/register.mjs --test \"tests/erp/**/*.test.ts\"",
+    "test": "npm run test:ai && npm run test:erp",
     "check-all": "npm run lint && npm run type-check"
   },
   "dependencies": {

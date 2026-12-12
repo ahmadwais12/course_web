@@ -7,6 +7,7 @@ import {
   Dropdown,
   ErrorBanner,
   InputField,
+  PasswordField,
   PortButton,
   TextAreaField,
 } from '@/components/ports';
@@ -21,8 +22,9 @@ import { cn } from '@/lib/utils';
 
 const STEPS = [
   { id: 1, title: 'Details', hint: 'Bio and profile' },
-  { id: 2, title: 'Logo', hint: 'Square brand mark' },
-  { id: 3, title: 'Cover', hint: 'Wide header image' },
+  { id: 2, title: 'Admin account', hint: 'Login for this business' },
+  { id: 3, title: 'Logo', hint: 'Square brand mark' },
+  { id: 4, title: 'Cover', hint: 'Wide header image' },
 ] as const;
 
 type ImagePick = {
@@ -55,6 +57,11 @@ export default function CreateBusinessPage() {
   const [businessTypeId, setBusinessTypeId] = useState('');
   const [businessTypes, setBusinessTypes] = useState<BusinessTypeRow[]>([]);
   const status = 'pending' as const;
+  const [accountEmail, setAccountEmail] = useState('');
+  const [accountUsername, setAccountUsername] = useState('');
+  const [accountPhone, setAccountPhone] = useState('');
+  const [accountPassword, setAccountPassword] = useState('');
+  const [accountPasswordConfirm, setAccountPasswordConfirm] = useState('');
   const [logo, setLogo] = useState<ImagePick>(emptyImage);
   const [cover, setCover] = useState<ImagePick>(emptyImage);
   const [uploading, setUploading] = useState<'logo' | 'cover' | null>(null);
@@ -175,10 +182,70 @@ export default function CreateBusinessPage() {
     return true;
   };
 
+  const validateAccountStep = () => {
+    if (!accountEmail.trim()) {
+      const message = 'Admin account email is required';
+      setError(message);
+      toast.error(message);
+      return false;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(accountEmail.trim())) {
+      const message = 'Admin account email is invalid';
+      setError(message);
+      toast.error(message);
+      return false;
+    }
+    if (!accountUsername.trim() || accountUsername.trim().length < 2) {
+      const message = 'Admin username is required';
+      setError(message);
+      toast.error(message);
+      return false;
+    }
+    if (!accountPhone.trim()) {
+      const message = 'Admin phone number is required';
+      setError(message);
+      toast.error(message);
+      return false;
+    }
+    if (!accountPassword) {
+      const message = 'Admin password is required';
+      setError(message);
+      toast.error(message);
+      return false;
+    }
+    if (accountPassword.length < 8) {
+      const message = 'Password must be at least 8 characters';
+      setError(message);
+      toast.error(message);
+      return false;
+    }
+    if (!/[A-Z]/.test(accountPassword)) {
+      const message = 'Password must contain at least one uppercase letter';
+      setError(message);
+      toast.error(message);
+      return false;
+    }
+    if (!/[0-9]/.test(accountPassword)) {
+      const message = 'Password must contain at least one number';
+      setError(message);
+      toast.error(message);
+      return false;
+    }
+    if (accountPassword !== accountPasswordConfirm) {
+      const message = 'Passwords do not match';
+      setError(message);
+      toast.error(message);
+      return false;
+    }
+    setError(null);
+    return true;
+  };
+
   const goNext = () => {
     if (step === 1 && !validateStep1()) return;
+    if (step === 2 && !validateAccountStep()) return;
     setError(null);
-    setStep((s) => Math.min(3, s + 1));
+    setStep((s) => Math.min(4, s + 1));
   };
 
   const goBack = () => {
@@ -222,6 +289,10 @@ export default function CreateBusinessPage() {
       setStep(1);
       return;
     }
+    if (!validateAccountStep()) {
+      setStep(2);
+      return;
+    }
 
     setSubmitting(true);
     setError(null);
@@ -256,6 +327,10 @@ export default function CreateBusinessPage() {
           business_type_id: selectedType?.id || businessTypeId,
           business_type_name: selectedType?.name || null,
           business_type_slug: selectedType?.slug || null,
+          account_email: accountEmail.trim().toLowerCase(),
+          account_username: accountUsername.trim(),
+          account_phone: accountPhone.trim(),
+          account_password: accountPassword,
         }),
       });
       const data = await res.json();
@@ -279,8 +354,8 @@ export default function CreateBusinessPage() {
     <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Create Business"
-        description="Collect the business bio and profile details, then add logo and cover images."
-        pill={`STEP ${step}/3`}
+        description="Collect the business details, create the Admin login, then add logo and cover images."
+        pill={`STEP ${step}/4`}
         pillTone="neutral"
         actions={
           <PortButton variant="ghost" onClick={() => router.push('/business')}>
@@ -289,7 +364,7 @@ export default function CreateBusinessPage() {
         }
       />
 
-      <ol className="grid gap-2 sm:grid-cols-3">
+      <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {STEPS.map((item) => {
           const active = step === item.id;
           const done = step > item.id;
@@ -472,6 +547,56 @@ export default function CreateBusinessPage() {
         )}
 
         {step === 2 && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2 rounded-xl border border-border bg-muted/40 p-4 text-sm">
+              <p className="font-semibold">Admin account</p>
+              <p className="text-muted-foreground">
+                This login is created with the Admin role for {name || 'this business'}. Use email and
+                password to sign in.
+              </p>
+            </div>
+            <InputField
+              label="Email"
+              type="email"
+              required
+              value={accountEmail}
+              onChange={(e) => setAccountEmail(e.target.value)}
+              placeholder="admin@example.com"
+              hint="Used to sign in"
+            />
+            <InputField
+              label="Username"
+              required
+              value={accountUsername}
+              onChange={(e) => setAccountUsername(e.target.value)}
+              placeholder="e.g. academy.admin"
+              hint="Display name for this Admin"
+            />
+            <InputField
+              label="Phone number"
+              required
+              value={accountPhone}
+              onChange={(e) => setAccountPhone(e.target.value)}
+              placeholder="+93 …"
+            />
+            <div className="hidden sm:block" />
+            <PasswordField
+              label="Password"
+              required
+              value={accountPassword}
+              onChange={(e) => setAccountPassword(e.target.value)}
+              hint="Min 8 characters, one uppercase letter, one number"
+            />
+            <PasswordField
+              label="Confirm password"
+              required
+              value={accountPasswordConfirm}
+              onChange={(e) => setAccountPasswordConfirm(e.target.value)}
+            />
+          </div>
+        )}
+
+        {step === 3 && (
           <ImageStep
             title="Logo image"
             hint="Square PNG or JPG works best. This is the business mark."
@@ -483,7 +608,7 @@ export default function CreateBusinessPage() {
           />
         )}
 
-        {step === 3 && (
+        {step === 4 && (
           <div className="space-y-4">
             <ImageStep
               title="Cover image"
@@ -501,6 +626,9 @@ export default function CreateBusinessPage() {
                 {selectedType ? ` · ${selectedType.name}` : ''}
                 {city ? ` · ${city}` : ''}
                 {country ? `, ${country}` : ''}
+              </p>
+              <p className="mt-2 text-xs text-muted-foreground">
+                Admin {accountEmail || '—'} · {accountUsername || 'no username'}
               </p>
               {tagline && <p className="mt-2 text-sm">{tagline}</p>}
               {bio && <p className="mt-2 text-sm leading-relaxed">{bio}</p>}
@@ -520,7 +648,7 @@ export default function CreateBusinessPage() {
           >
             {step === 1 ? 'Cancel' : 'Back'}
           </PortButton>
-          {step < 3 ? (
+          {step < 4 ? (
             <PortButton variant="primary" type="button" onClick={goNext}>
               Continue
             </PortButton>

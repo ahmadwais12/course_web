@@ -11,6 +11,7 @@ import ThemeToggle from '@/components/ThemeToggle';
 import NavUserMenu, { type NavUser } from '@/components/NavUserMenu';
 import NotificationBell from '@/components/notifications/NotificationBell';
 import { useLanguage } from '@/context/LanguageContext';
+import { usePermissions } from '@/context/PermissionsContext';
 import { APP_NAME } from '@/lib/branding';
 import { cn } from '@/lib/utils';
 import {
@@ -21,13 +22,37 @@ import {
   portalPageLabel,
   portalsForNav,
   type PortalId,
+  type PortalNavItem,
 } from '@/lib/portals';
+import { viewPermissionForHref } from '@/lib/route-permissions';
+import { isPlatformRole } from '@/lib/platform-access';
+import { RoutePermissionGate } from '@/components/auth/PermissionGate';
 import { PortalDataProvider } from '@/components/portal/PortalDataContext';
+import { createClient } from '@/lib/supabase/client';
 
 type Session = { role: string; user: NavUser };
 
 /** Survive layout remounts so portal navigation never flashes the loader. */
 let cachedSession: Session | null = null;
+
+const USER_KEY = 'emis_user';
+
+/** Last known profile — lets the portal paint before the network answers. */
+function readStoredSession(): Session | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(USER_KEY);
+    if (!raw) return null;
+    const stored = JSON.parse(raw) as NavUser;
+    if (!stored?.role) return null;
+    return {
+      role: stored.role,
+      user: stored,
+    };
+  } catch {
+    return null;
+  }
+}
 
 export default function PortalShell({
   portal,
@@ -70,6 +95,39 @@ export default function PortalShell({
       return next;
     });
 
+  // Paint from the last stored profile first; the sync below verifies it.
+  useEffect(() => {
+    if (session) return;
+    const stored = readStoredSession();
+    if (stored && canOpenPortal(stored.role, portal)) {
+      setSession(stored);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const {
+        data: { session: authSession },
+      } = await createClient().auth.getSession();
+      const meta = authSession?.user?.user_metadata ?? {};
+      const role = typeof meta.role === 'string' ? meta.role : '';
+      if (cancelled || !role || !canOpenPortal(role, portal)) return;
+      setSession({
+        role,
+        user: {
+          id: authSession?.user.id,
+          name: meta.full_name || authSession?.user.email,
+          email: authSession?.user.email,
+          role,
+          avatarUrl: meta.avatar_url ?? null,
+        },
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- hydrate once on mount
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -80,18 +138,18 @@ export default function PortalShell({
         if (!response.ok || !body?.id) throw new Error('unauthenticated');
 
         const role = String(body.role ?? '');
-        if (!cachedSession || cachedSession.role !== role) {
-          cachedSession = {
+        cachedSession = {
+          role,
+          user: {
+            id: body.id,
+            name: body.name,
+            email: body.email,
             role,
-            user: {
-              id: body.id,
-              name: body.name,
-              email: body.email,
-              role,
-              avatarUrl: body.avatarUrl,
-            },
-          };
-        }
+            avatarUrl: body.avatarUrl,
+          },
+        };
+        if (!cancelled) window.localStorage.setItem(USER_KEY, JSON.stringify(cachedSession.user));
+
         if (cancelled) return;
 
         if (!canOpenPortal(role, portal)) {
@@ -116,6 +174,14 @@ export default function PortalShell({
 
   const pageLabel = useMemo(() => portalPageLabel(portal, pathname), [portal, pathname]);
   const portalIds = useMemo(() => portalsForNav(session?.role), [session?.role]);
+  const { can, loading: permsLoading } = usePermissions();
+
+  const canSeeNavItem = (item: PortalNavItem) => {
+    if (permsLoading || isPlatformRole(session?.role)) return true;
+    const viewPerm = viewPermissionForHref(item.href);
+    if (!viewPerm) return true;
+    return can(viewPerm);
+  };
 
   if (!session) {
     return (
@@ -128,8 +194,10 @@ export default function PortalShell({
   const nav = (
     <nav className="flex-1 overflow-y-auto space-y-1 p-4">
       {meta.nav.map((section) => {
+        const items = section.items.filter(canSeeNavItem);
+        if (!items.length) return null;
         const sectionOpen = openSections.has(section.id);
-        const sectionActive = section.items.some((item) => portalNavItemActive(pathname, item));
+        const sectionActive = items.some((item) => portalNavItemActive(pathname, item));
         return (
           <div key={section.id} className="pt-3 mt-2 border-t border-border space-y-1">
             <button
@@ -160,7 +228,7 @@ export default function PortalShell({
             >
               <div className="min-h-0 overflow-hidden">
                 <div className="mt-1 ms-2 space-y-1 border-s border-border ps-2">
-                  {section.items.map((item) => {
+                  {items.map((item) => {
                     const active = portalNavItemActive(pathname, item);
                     return (
                       <Link
@@ -302,15 +370,17 @@ export default function PortalShell({
 
           {nav}
 
-          <div className="space-y-1 border-t border-border p-3">
-            <Link
-              href="/dashboard"
-              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-muted-foreground transition-all hover:bg-muted hover:text-foreground"
-            >
-              <LayoutDashboard size={20} />
-              Full workspace
-            </Link>
-          </div>
+          {session.role !== 'guardian' && session.role !== 'parent' && (
+            <div className="space-y-1 border-t border-border p-3">
+              <Link
+                href="/dashboard"
+                className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-muted-foreground transition-all hover:bg-muted hover:text-foreground"
+              >
+                <LayoutDashboard size={20} />
+                Full workspace
+              </Link>
+            </div>
+          )}
         </aside>
 
         {open && (
@@ -370,7 +440,7 @@ export default function PortalShell({
           </header>
 
           <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overscroll-y-contain overflow-y-auto rounded-2xl bg-background p-1 sm:p-2">
-            {children}
+            <RoutePermissionGate>{children}</RoutePermissionGate>
           </div>
         </main>
       </div>

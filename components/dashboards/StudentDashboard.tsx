@@ -80,7 +80,7 @@ export default function StudentDashboard() {
         <DashboardBarChart title="Recent grades" data={gradeChart} config={GRADE_CONFIG} />
         <DashboardPieChart title="Payment mix" data={payChart} config={PAY_CONFIG} />
       </div>
-      <DataTable
+      <DataTable<any>
         columns={[
           { key: 'name', header: 'Course', render: (r) => r.name || '—' },
           { key: 'code', header: 'Code', render: (r) => r.code || '—' },
@@ -90,7 +90,7 @@ export default function StudentDashboard() {
         rowKey={(r) => r.id || r.code || r.name}
         emptyMessage="No courses enrolled yet."
       />
-      <DataTable
+      <DataTable<any>
         columns={[
           { key: 'type', header: 'Payment', render: (r) => r.type || r.payment_type || '—' },
           {

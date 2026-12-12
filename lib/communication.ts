@@ -78,6 +78,7 @@ export type AnnouncementRow = {
   created_by_name: string | null;
   created_at: string | null;
   updated_at: string | null;
+  banner_image_url: string | null;
 };
 
 export type MessageLogRow = {
