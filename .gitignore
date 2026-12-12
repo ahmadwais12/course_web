@@ -45,3 +45,6 @@ next-env.d.ts
 /data/operations.json
 /data/change-log.json
 /data/backups/
+
+# Local Netlify folder
+.netlify

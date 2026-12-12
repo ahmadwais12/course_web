@@ -1,0 +1,17 @@
+---
+description: Always consult new_schema.sql for live Supabase table/column truth
+alwaysApply: true
+---
+
+# Schema — mandatory for DB / API / form work
+
+Follow repo-root **`SCHEMA.md`**.
+
+**Before writing or changing any query, API, form field, or migration that touches the database:**
+
+1. Open **`new_schema.sql`** (repo root) and read the relevant `CREATE TABLE` block(s).
+2. Use only columns/tables that exist there (or in a newer `supabase/migrations/*.sql` if the dump is stale).
+3. Do **not** execute `new_schema.sql` — it is a context dump, not a migration.
+4. Do **not** invent tables/columns from memory.
+
+RBAC / permission page modules live in `lib/permission-modules.ts` and `lib/route-permissions.ts`; seed SQL is under `supabase/migrations/`.

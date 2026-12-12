@@ -1,0 +1,25 @@
+---
+description: Gate dashboard pages with module.create/edit/delete/view permissions
+alwaysApply: true
+---
+
+# Page permissions — mandatory for dashboard pages
+
+Follow **`SCHEMA.md`**, **`lib/permission-modules.ts`**, and **`lib/route-permissions.ts`**.
+
+When creating or editing a page under `app/(dashboard)/`:
+
+1. Resolve the module via `moduleForPath` / `useModulePermissions('module')`.
+2. Page access is enforced by `RoutePermissionGate` (`.view`). Do not remove it from `DashboardLayout`.
+3. Hide **Add/Create** unless `canCreate`; **Edit** unless `canEdit`; **Delete** unless `canDelete`.
+4. Sidebar visibility uses `{module}.view` via `viewPermissionForHref` — keep `lib/route-permissions.ts` in sync when adding routes.
+5. New modules: add to `PERMISSION_MODULES`, update route map, seed CRUD (`POST /api/permissions/seed` or migration).
+
+CEO / Super Admin receive all permissions automatically on seed and on permission create.
+
+## Portals
+
+Student / guardian / teacher / employee / leave portals use `portal_{portal}_{page}` modules
+(see `lib/portal-permissions.ts`). `PortalShell` hides nav without `.view` and wraps pages
+with `RoutePermissionGate`. Seed also grants each role its default portal modules so
+students/teachers are not locked out.

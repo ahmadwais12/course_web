@@ -4,6 +4,10 @@
   # Next.js is deployed through Netlify's automatically detected Next.js runtime.
   # Do not set a static publish directory or SPA fallback for this app.
 
+[build.environment]
+  NODE_VERSION = "24"
+  NPM_FLAGS = "--no-fund --no-audit"
+
 [[headers]]
   for = "/*"
   [headers.values]
