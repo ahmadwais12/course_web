@@ -1,0 +1,13 @@
+[build]
+  base = "."
+  command = "npm run build"
+  # Next.js is deployed through Netlify's automatically detected Next.js runtime.
+  # Do not set a static publish directory or SPA fallback for this app.
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Strict-Transport-Security = "max-age=31536000"
+    Permissions-Policy = "camera=(self), microphone=(self), geolocation=()"
