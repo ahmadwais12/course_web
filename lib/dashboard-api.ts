@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { isPlatformRole } from '@/lib/platform-access';
 
 const NON_STAFF_ROLES = new Set(['student', 'guardian', 'parent']);
 
@@ -9,38 +10,69 @@ export type DashboardSession = {
   userId: string;
   role: string;
   tenantId: string | null;
+  isPlatformUser: boolean;
 };
 
 export type DashboardAuthResult =
   | { ok: true; session: DashboardSession }
   | { ok: false; response: NextResponse };
 
-/** Cookie session + service-role client for internal management APIs. */
+/**
+ * Authenticate against Supabase Auth, then load the authoritative server-side
+ * profile. Never use user_metadata for authorization: users can edit it.
+ * Service-role access is returned only after profile, active-state, role and
+ * tenant context have been validated.
+ */
 export async function requireDashboardUser(): Promise<DashboardAuthResult> {
   const auth = await createClient();
   const {
     data: { user },
+    error: authError,
   } = await auth.auth.getUser();
+
+  if (authError) {
+    return {
+      ok: false,
+      response: NextResponse.json({ error: 'Unable to validate session' }, { status: 503 }),
+    };
+  }
   if (!user) {
     return { ok: false, response: NextResponse.json({ error: 'Sign in required' }, { status: 401 }) };
   }
 
   const admin = createSupabaseAdminClient();
-  const { data: profile } = await admin
+  const { data: profile, error: profileError } = await admin
     .from('users')
-    .select('id, role, tenant_id')
+    .select('id, role, tenant_id, is_active')
     .eq('id', user.id)
     .maybeSingle();
 
-  const role = String(
-    (profile as { role?: string } | null)?.role ||
-      (typeof user.user_metadata?.role === 'string' ? user.user_metadata.role : '') ||
-      ''
-  );
-  if (NON_STAFF_ROLES.has(role)) {
+  if (profileError) {
+    return {
+      ok: false,
+      response: NextResponse.json({ error: 'Unable to verify account permissions' }, { status: 503 }),
+    };
+  }
+  if (!profile || profile.is_active === false) {
+    return {
+      ok: false,
+      response: NextResponse.json({ error: 'Active staff profile required' }, { status: 403 }),
+    };
+  }
+
+  const role = String(profile.role ?? '').trim().toLowerCase();
+  if (!role || NON_STAFF_ROLES.has(role)) {
     return {
       ok: false,
       response: NextResponse.json({ error: 'Staff access required' }, { status: 403 }),
+    };
+  }
+
+  const isPlatformUser = isPlatformRole(role);
+  if (!isPlatformUser && !profile.tenant_id) {
+    return {
+      ok: false,
+      response: NextResponse.json({ error: 'Your account is not assigned to an organization' }, { status: 403 }),
     };
   }
 
@@ -50,7 +82,8 @@ export async function requireDashboardUser(): Promise<DashboardAuthResult> {
       admin,
       userId: user.id,
       role,
-      tenantId: (profile as { tenant_id?: string | null } | null)?.tenant_id ?? null,
+      tenantId: profile.tenant_id ?? null,
+      isPlatformUser,
     },
   };
 }
