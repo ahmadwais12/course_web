@@ -37,6 +37,10 @@ export function addDecimal8(values: string[]): string {
   return scaledToDecimal8(values.reduce((sum, value) => sum + decimal8ToScaled(value), 0n));
 }
 
+export function subtractDecimal8(left: string, right: string): string {
+  return scaledToDecimal8(decimal8ToScaled(left) - decimal8ToScaled(right));
+}
+
 export function compareDecimal8(left: string, right: string): number {
   const a = decimal8ToScaled(left);
   const b = decimal8ToScaled(right);
