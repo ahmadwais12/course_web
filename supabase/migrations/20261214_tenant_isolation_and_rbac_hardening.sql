@@ -761,4 +761,105 @@ alter view public.tenant_branches_with_parent set (security_invoker = true);
 alter view public.tenant_hierarchy set (security_invoker = true);
 alter view public.upcoming_events set (security_invoker = true);
 
+
+-- Tenant-wide isolation policies previously granted ALL commands to every
+-- user in the tenant. Add restrictive write guards so permissive legacy
+-- tenant policies cannot authorize writes by students/guardians or unrelated
+-- staff. Reads remain governed by existing table-specific policies and must
+-- receive a separate least-privilege review.
+create or replace function private.tenant_write_roles(p_table_name text)
+returns text[]
+language sql
+immutable
+set search_path = pg_catalog
+as $
+  select case
+    when p_table_name = any(array[
+      'accounts','budgets','expenses','fee_installments','fee_items','fee_structures',
+      'fee_types','fees','finance','installment_plans','invoice_items','invoices',
+      'journals','payroll','payroll_items','petty_cash_entries','petty_cash_funds',
+      'receipts','discounts','promotions'
+    ]) then array['admin','accountant','cashier']::text[]
+    when p_table_name = any(array[
+      'asset_assignments','assets','book_copies','book_issues','book_purchases',
+      'book_sales','books','inventory_categories','inventory_items',
+      'inventory_transactions','item_condition_history','purchase_orders',
+      'maintenance_requests','maintenance_tasks'
+    ]) then array['admin','inventory_manager']::text[]
+    when p_table_name = any(array[
+      'academic_years','class_subjects','classes','course_content','course_details',
+      'courses','departments','enrollments','exam_schedules','exams','grades',
+      'homework','lesson_plans','lms_content','programs','certificates',
+      'certificates_issued','holidays','homework_submissions'
+    ]) then array['admin','academic_support','teacher']::text[]
+    when p_table_name = any(array[
+      'leave_requests','performance_reviews','recruitment'
+    ]) then array['admin','hr_manager']::text[]
+    when p_table_name = any(array[
+      'announcements','complaints','events','event_venues','it_devices','it_tickets',
+      'job_announcements','job_applications','jobs','notification_queue',
+      'notification_templates','reservations'
+    ]) then array['admin','receptionist','staff','it_support']::text[]
+    when p_table_name = 'menu_items' then array['admin','kitchen_manager']::text[]
+    when p_table_name = any(array[
+      'report_categories','report_schedules','report_templates','reports'
+    ]) then array['admin','accountant','hr_manager']::text[]
+    else array['admin']::text[]
+  end;
+$;
+
+revoke all on function private.tenant_write_roles(text) from public, anon;
+grant execute on function private.tenant_write_roles(text) to authenticated;
+
+do $
+declare
+  tbl record;
+  insert_policy text;
+  update_policy text;
+  delete_policy text;
+  scope_expression text;
+begin
+  for tbl in
+    select distinct p.tablename
+    from pg_policies p
+    join information_schema.columns c
+      on c.table_schema = p.schemaname
+     and c.table_name = p.tablename
+     and c.column_name = 'tenant_id'
+    where p.schemaname = 'public'
+      and p.cmd = 'ALL'
+      and p.policyname like '%tenant_isolation%'
+      and p.tablename not in (
+        'users','students','parents','parent_students','payments','salaries',
+        'employee_leaves','attendance','roles','businesses','branches'
+      )
+  loop
+    insert_policy := left('pouyan_' || tbl.tablename || '_insert_guard', 63);
+    update_policy := left('pouyan_' || tbl.tablename || '_update_guard', 63);
+    delete_policy := left('pouyan_' || tbl.tablename || '_delete_guard', 63);
+    scope_expression := format(
+      '(auth.role() = ''authenticated'' and (private.is_platform_admin() or (tenant_id = private.current_user_tenant_id() and private.has_tenant_role(private.tenant_write_roles(%L)))))',
+      tbl.tablename
+    );
+
+    execute format('drop policy if exists %I on public.%I', insert_policy, tbl.tablename);
+    execute format('drop policy if exists %I on public.%I', update_policy, tbl.tablename);
+    execute format('drop policy if exists %I on public.%I', delete_policy, tbl.tablename);
+
+    execute format(
+      'create policy %I on public.%I as restrictive for insert to public with check %s',
+      insert_policy, tbl.tablename, scope_expression
+    );
+    execute format(
+      'create policy %I on public.%I as restrictive for update to public using %s with check %s',
+      update_policy, tbl.tablename, scope_expression, scope_expression
+    );
+    execute format(
+      'create policy %I on public.%I as restrictive for delete to public using %s',
+      delete_policy, tbl.tablename, scope_expression
+    );
+  end loop;
+end
+$;
+
 commit;
