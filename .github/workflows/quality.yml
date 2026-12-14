@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - audit/data-safety-and-ci
 
 permissions:
   contents: read
