@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { requireDashboardUser } from '@/lib/dashboard-api';
+import { loadUserAbilities } from '@/lib/abilities-server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { logAccountWork } from '@/lib/audit';
 import { createInAppNotification } from '@/lib/notify';
@@ -45,20 +46,29 @@ function optionalNumber(value: unknown): number | null {
 
 export async function GET() {
   try {
-    const supabase = await createClient();
+    const access = await requireDashboardUser();
+    if (!access.ok) return access.response;
+    const allowedRoles = new Set(['admin','academic_support','teacher','receptionist','accountant','cashier']);
+    if (!access.session.isPlatformUser && !allowedRoles.has(access.session.role)) {
+      return NextResponse.json({ error: 'Student directory access required' }, { status: 403 });
+    }
+    const supabase = access.session.admin;
     let query = supabase
       .from('students')
       .select('id, student_code, full_name, email, phone, status, enrollment_date, program_id, photo_url, profile_id')
       .order('created_at', { ascending: false })
       .limit(100);
+    if (!access.session.isPlatformUser) query = query.eq('tenant_id', access.session.tenantId);
 
     let { data, error } = await query.is('deleted_at', null);
     if (error && /deleted_at/i.test(error.message)) {
-      const retry = await supabase
+      let retryQuery = supabase
         .from('students')
         .select('id, student_code, full_name, email, phone, status, enrollment_date, program_id, photo_url, profile_id')
         .order('created_at', { ascending: false })
         .limit(100);
+      if (!access.session.isPlatformUser) retryQuery = retryQuery.eq('tenant_id', access.session.tenantId);
+      const retry = await retryQuery;
       data = retry.data;
       error = retry.error;
     }
@@ -107,12 +117,16 @@ export async function GET() {
  */
 export async function POST(request: Request) {
   try {
-    const auth = await createClient();
-    const {
-      data: { user: actor },
-    } = await auth.auth.getUser();
-    if (!actor) {
-      return NextResponse.json({ error: 'Sign in required' }, { status: 401 });
+    const access = await requireDashboardUser();
+    if (!access.ok) return access.response;
+    const actor = { id: access.session.userId };
+    if (!access.session.isPlatformUser && access.session.role !== 'admin') {
+      const permission = await loadUserAbilities(access.session.admin, actor.id);
+      if (permission.error) return NextResponse.json({ error: 'Unable to verify student permissions' }, { status: 503 });
+      const allowed = ['students.create', 'enrollment.create', 'admissions.create', 'admissions_enrollment.create'];
+      if (!allowed.some((name) => permission.abilities.includes(name))) {
+        return NextResponse.json({ error: 'Student creation permission required' }, { status: 403 });
+      }
     }
 
     const body = await request.json();
@@ -150,6 +164,9 @@ export async function POST(request: Request) {
     const relationship = normalizeRelationship(body.relationship ?? 'guardian');
     const permissions = parsePermissionsBody(body.guardian_permissions ?? body);
     const tenantIdBody = body.tenant_id ? String(body.tenant_id) : null;
+    if (!access.session.isPlatformUser && tenantIdBody && tenantIdBody !== access.session.tenantId) {
+      return NextResponse.json({ error: 'You cannot create students in another organization' }, { status: 403 });
+    }
 
     if (!studentName || !studentEmail || !studentPassword) {
       return NextResponse.json(
@@ -222,13 +239,9 @@ export async function POST(request: Request) {
     }
 
     const admin = createSupabaseAdminClient();
-    const { data: actorProfile } = await admin
-      .from('users')
-      .select('id, tenant_id, role')
-      .eq('id', actor.id)
-      .maybeSingle();
-
-    const tenantId = tenantIdBody || (actorProfile?.tenant_id as string | null) || null;
+    const tenantId = access.session.isPlatformUser
+      ? tenantIdBody
+      : access.session.tenantId;
     if (!tenantId) {
       return NextResponse.json(
         { error: 'Your account has no tenant assigned. Contact an administrator.' },
