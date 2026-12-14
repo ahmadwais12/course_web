@@ -90,3 +90,86 @@ create index if not exists tenant_exchange_rates_lookup_idx
 alter table public.tenant_exchange_rates enable row level security;
 revoke all on public.tenant_exchange_rates from anon, authenticated;
 grant all on public.tenant_exchange_rates to service_role;
+
+-- Extend exact 8-decimal storage to the other core Finance and payroll amounts.
+alter table public.fee_structures
+  alter column amount type numeric(24,8) using amount::numeric(24,8),
+  alter column late_fee type numeric(24,8) using late_fee::numeric(24,8),
+  alter column total_amount type numeric(24,8) using total_amount::numeric(24,8);
+
+alter table public.fee_installments
+  alter column amount type numeric(24,8) using amount::numeric(24,8),
+  alter column paid_amount type numeric(24,8) using paid_amount::numeric(24,8),
+  alter column late_fee type numeric(24,8) using late_fee::numeric(24,8);
+
+alter table public.fee_items
+  alter column amount type numeric(24,8) using amount::numeric(24,8);
+
+alter table public.fees
+  alter column amount type numeric(24,8) using amount::numeric(24,8);
+
+alter table public.student_fee_assignments
+  alter column amount type numeric(24,8) using amount::numeric(24,8),
+  alter column total_amount type numeric(24,8) using total_amount::numeric(24,8),
+  alter column balance_amount type numeric(24,8) using balance_amount::numeric(24,8),
+  alter column paid_amount type numeric(24,8) using paid_amount::numeric(24,8),
+  alter column outstanding_amount type numeric(24,8) using outstanding_amount::numeric(24,8),
+  alter column late_fee_applied type numeric(24,8) using late_fee_applied::numeric(24,8),
+  alter column discount_amount type numeric(24,8) using discount_amount::numeric(24,8);
+
+alter table public.students
+  alter column total_fees type numeric(24,8) using total_fees::numeric(24,8),
+  alter column paid_amount type numeric(24,8) using paid_amount::numeric(24,8),
+  alter column outstanding_balance type numeric(24,8) using outstanding_balance::numeric(24,8);
+
+alter table public.payroll
+  alter column total_gross type numeric(24,8) using total_gross::numeric(24,8),
+  alter column total_deductions type numeric(24,8) using total_deductions::numeric(24,8),
+  alter column total_net type numeric(24,8) using total_net::numeric(24,8);
+
+alter table public.payroll_items
+  alter column base_salary type numeric(24,8) using base_salary::numeric(24,8),
+  alter column bonus type numeric(24,8) using bonus::numeric(24,8),
+  alter column overtime_rate type numeric(24,8) using overtime_rate::numeric(24,8),
+  alter column overtime_pay type numeric(24,8) using overtime_pay::numeric(24,8),
+  alter column gross_pay type numeric(24,8) using gross_pay::numeric(24,8),
+  alter column total_deductions type numeric(24,8) using total_deductions::numeric(24,8),
+  alter column net_pay type numeric(24,8) using net_pay::numeric(24,8);
+
+alter table public.salaries
+  alter column basic_salary type numeric(24,8) using basic_salary::numeric(24,8),
+  alter column bonus type numeric(24,8) using bonus::numeric(24,8),
+  alter column overtime_pay type numeric(24,8) using overtime_pay::numeric(24,8),
+  alter column gross_salary type numeric(24,8) using gross_salary::numeric(24,8),
+  alter column net_salary type numeric(24,8) using net_salary::numeric(24,8);
+
+alter table public.staff
+  alter column salary type numeric(24,8) using salary::numeric(24,8);
+
+alter table public.petty_cash_entries
+  alter column amount type numeric(24,8) using amount::numeric(24,8);
+
+alter table public.petty_cash_funds
+  alter column initial_balance type numeric(24,8) using initial_balance::numeric(24,8),
+  alter column current_balance type numeric(24,8) using current_balance::numeric(24,8);
+
+alter table public.receipts
+  alter column amount type numeric(24,8) using amount::numeric(24,8);
+
+alter table public.budgets
+  alter column allocated_amount type numeric(24,8) using allocated_amount::numeric(24,8),
+  alter column spent_amount type numeric(24,8) using spent_amount::numeric(24,8),
+  alter column remaining_amount type numeric(24,8) using remaining_amount::numeric(24,8);
+
+alter table public.assets
+  alter column purchase_cost type numeric(24,8) using purchase_cost::numeric(24,8),
+  alter column current_value type numeric(24,8) using current_value::numeric(24,8);
+
+alter table public.inventory_items
+  alter column unit_price type numeric(24,8) using unit_price::numeric(24,8);
+
+alter table public.purchase_orders
+  alter column subtotal type numeric(24,8) using subtotal::numeric(24,8),
+  alter column tax_amount type numeric(24,8) using tax_amount::numeric(24,8),
+  alter column shipping_cost type numeric(24,8) using shipping_cost::numeric(24,8),
+  alter column total_amount type numeric(24,8) using total_amount::numeric(24,8);
