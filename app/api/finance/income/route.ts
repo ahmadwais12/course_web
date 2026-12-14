@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireDashboardUser, dashboardError } from '@/lib/dashboard-api';
 import { num, str } from '@/lib/portal-api';
+import { addDecimal8 } from '@/lib/money';
 
 type PaymentRow = {
   id: string;
@@ -8,7 +9,7 @@ type PaymentRow = {
   student_id: string | null;
   amount: number | null;
   currency_code: string | null;
-  base_amount: number | null;
+  base_amount: number | string | null;
   payment_method: string | null;
   payment_date: string | null;
   payment_type: string | null;
@@ -41,7 +42,7 @@ export async function GET() {
           .order('payment_date', { ascending: false });
         return tenantId ? query.eq('tenant_id', tenantId) : query;
       })(),
-      admin.from('students').select('id, full_name, student_code'),
+      (() => { const query = admin.from('students').select('id, full_name, student_code'); return tenantId ? query.eq('tenant_id', tenantId) : query; })(),
       tenantId ? admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle() : Promise.resolve({ data: null, error: null }),
     ]);
 
@@ -61,7 +62,7 @@ export async function GET() {
         studentCode: str(student?.student_code),
         amount: num(row.amount),
         currencyCode: row.currency_code || 'AFN',
-        baseAmount: row.base_amount == null ? num(row.amount) : num(row.base_amount),
+        baseAmount: String(row.base_amount == null ? row.amount ?? 0 : row.base_amount),
         method: str(row.payment_method) ?? 'other',
         type: str(row.payment_type) ?? 'fee',
         referenceNumber: str(row.reference_number),
@@ -87,7 +88,7 @@ export async function GET() {
       methodTotals.set(row.method, (methodTotals.get(row.method) ?? 0) + row.baseAmount);
     }
 
-    const total = rows.reduce((sum, row) => sum + row.baseAmount, 0);
+    const completedRows = rows.filter((row) => row.status === 'completed');\n    const total = addDecimal8(completedRows.map((row) => row.baseAmount));
     const thisMonth = months[months.length - 1]?.income ?? 0;
 
     return NextResponse.json({
