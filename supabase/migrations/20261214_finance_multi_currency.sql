@@ -261,3 +261,338 @@ alter table public.invoice_items
 
 alter table public.finance
   alter column amount type numeric(24,8) using amount::numeric(24,8);
+
+
+-- Invoice and student-fee currency snapshots. Fee structures already carry a
+-- currency; the issued invoice and assigned fee must snapshot the conversion rate.
+alter table public.invoices
+  add column if not exists base_paid_amount numeric(24,8),
+  add column if not exists base_outstanding_amount numeric(24,8);
+
+update public.invoices
+set base_paid_amount = coalesce(base_paid_amount, paid_amount * exchange_rate),
+    base_outstanding_amount = coalesce(base_outstanding_amount, outstanding_amount * exchange_rate);
+
+alter table public.student_fee_assignments
+  add column if not exists exchange_rate numeric(24,8) not null default 1,
+  add column if not exists base_amount numeric(24,8),
+  add column if not exists base_paid_amount numeric(24,8),
+  add column if not exists base_outstanding_amount numeric(24,8),
+  add column if not exists base_currency_code text not null default 'AFN';
+
+update public.student_fee_assignments
+set base_amount = coalesce(base_amount, coalesce(total_amount, amount) * exchange_rate),
+    base_paid_amount = coalesce(base_paid_amount, paid_amount * exchange_rate),
+    base_outstanding_amount = coalesce(base_outstanding_amount, outstanding_amount * exchange_rate);
+
+-- Payroll and salary currency snapshots.
+alter table public.payroll
+  add column if not exists currency_code text not null default 'AFN',
+  add column if not exists exchange_rate numeric(24,8) not null default 1,
+  add column if not exists base_currency_code text not null default 'AFN',
+  add column if not exists base_total_gross numeric(24,8),
+  add column if not exists base_total_deductions numeric(24,8),
+  add column if not exists base_total_net numeric(24,8);
+
+update public.payroll
+set base_total_gross = coalesce(base_total_gross, total_gross * exchange_rate),
+    base_total_deductions = coalesce(base_total_deductions, total_deductions * exchange_rate),
+    base_total_net = coalesce(base_total_net, total_net * exchange_rate);
+
+alter table public.payroll_items
+  add column if not exists currency_code text not null default 'AFN',
+  add column if not exists exchange_rate numeric(24,8) not null default 1,
+  add column if not exists base_currency_code text not null default 'AFN',
+  add column if not exists base_salary_amount numeric(24,8),
+  add column if not exists base_bonus_amount numeric(24,8),
+  add column if not exists base_overtime_pay numeric(24,8),
+  add column if not exists base_gross_pay numeric(24,8),
+  add column if not exists base_total_deductions numeric(24,8),
+  add column if not exists base_net_pay numeric(24,8);
+
+update public.payroll_items
+set base_salary_amount = coalesce(base_salary_amount, base_salary * exchange_rate),
+    base_bonus_amount = coalesce(base_bonus_amount, bonus * exchange_rate),
+    base_overtime_pay = coalesce(base_overtime_pay, overtime_pay * exchange_rate),
+    base_gross_pay = coalesce(base_gross_pay, gross_pay * exchange_rate),
+    base_total_deductions = coalesce(base_total_deductions, total_deductions * exchange_rate),
+    base_net_pay = coalesce(base_net_pay, net_pay * exchange_rate);
+
+alter table public.salaries
+  add column if not exists currency_code text not null default 'AFN',
+  add column if not exists exchange_rate numeric(24,8) not null default 1,
+  add column if not exists base_currency_code text not null default 'AFN',
+  add column if not exists base_basic_salary numeric(24,8),
+  add column if not exists base_gross_salary numeric(24,8),
+  add column if not exists base_net_salary numeric(24,8);
+
+update public.salaries
+set base_basic_salary = coalesce(base_basic_salary, basic_salary * exchange_rate),
+    base_gross_salary = coalesce(base_gross_salary, gross_salary * exchange_rate),
+    base_net_salary = coalesce(base_net_salary, net_salary * exchange_rate);
+
+alter table public.staff
+  add column if not exists salary_currency_code text not null default 'AFN',
+  add column if not exists salary_exchange_rate numeric(24,8) not null default 1,
+  add column if not exists salary_base_amount numeric(24,8),
+  add column if not exists salary_base_currency_code text not null default 'AFN';
+
+update public.staff
+set salary_base_amount = coalesce(salary_base_amount, salary * salary_exchange_rate);
+
+-- Other Finance, procurement, and asset values keep both source and base values.
+alter table public.receipts
+  add column if not exists currency_code text not null default 'AFN',
+  add column if not exists exchange_rate numeric(24,8) not null default 1,
+  add column if not exists base_amount numeric(24,8),
+  add column if not exists base_currency_code text not null default 'AFN';
+
+update public.receipts set base_amount = coalesce(base_amount, amount * exchange_rate);
+
+alter table public.petty_cash_entries
+  add column if not exists currency_code text not null default 'AFN',
+  add column if not exists exchange_rate numeric(24,8) not null default 1,
+  add column if not exists base_amount numeric(24,8),
+  add column if not exists base_currency_code text not null default 'AFN';
+
+update public.petty_cash_entries set base_amount = coalesce(base_amount, amount * exchange_rate);
+
+alter table public.petty_cash_funds
+  add column if not exists currency_code text not null default 'AFN',
+  add column if not exists base_currency_code text not null default 'AFN';
+
+alter table public.budgets
+  add column if not exists currency_code text not null default 'AFN',
+  add column if not exists exchange_rate numeric(24,8) not null default 1,
+  add column if not exists base_currency_code text not null default 'AFN',
+  add column if not exists base_allocated_amount numeric(24,8),
+  add column if not exists base_spent_amount numeric(24,8),
+  add column if not exists base_remaining_amount numeric(24,8);
+
+update public.budgets
+set base_allocated_amount = coalesce(base_allocated_amount, allocated_amount * exchange_rate),
+    base_spent_amount = coalesce(base_spent_amount, spent_amount * exchange_rate),
+    base_remaining_amount = coalesce(base_remaining_amount, remaining_amount * exchange_rate);
+
+alter table public.assets
+  add column if not exists currency_code text not null default 'AFN',
+  add column if not exists exchange_rate numeric(24,8) not null default 1,
+  add column if not exists base_currency_code text not null default 'AFN',
+  add column if not exists base_purchase_cost numeric(24,8),
+  add column if not exists base_current_value numeric(24,8);
+
+update public.assets
+set base_purchase_cost = coalesce(base_purchase_cost, purchase_cost * exchange_rate),
+    base_current_value = coalesce(base_current_value, current_value * exchange_rate);
+
+alter table public.inventory_items
+  add column if not exists currency_code text not null default 'AFN',
+  add column if not exists exchange_rate numeric(24,8) not null default 1,
+  add column if not exists base_currency_code text not null default 'AFN',
+  add column if not exists base_unit_price numeric(24,8);
+
+update public.inventory_items
+set base_unit_price = coalesce(base_unit_price, unit_price * exchange_rate);
+
+alter table public.purchase_orders
+  add column if not exists currency_code text not null default 'AFN',
+  add column if not exists exchange_rate numeric(24,8) not null default 1,
+  add column if not exists base_currency_code text not null default 'AFN',
+  add column if not exists base_subtotal numeric(24,8),
+  add column if not exists base_tax_amount numeric(24,8),
+  add column if not exists base_shipping_cost numeric(24,8),
+  add column if not exists base_total_amount numeric(24,8);
+
+update public.purchase_orders
+set base_subtotal = coalesce(base_subtotal, subtotal * exchange_rate),
+    base_tax_amount = coalesce(base_tax_amount, tax_amount * exchange_rate),
+    base_shipping_cost = coalesce(base_shipping_cost, shipping_cost * exchange_rate),
+    base_total_amount = coalesce(base_total_amount, total_amount * exchange_rate);
+
+alter table public.finance
+  add column if not exists currency_code text not null default 'AFN',
+  add column if not exists exchange_rate numeric(24,8) not null default 1,
+  add column if not exists base_amount numeric(24,8),
+  add column if not exists base_currency_code text not null default 'AFN';
+
+update public.finance set base_amount = coalesce(base_amount, amount * exchange_rate);
+
+-- Every journal line has a base-currency equivalent for GL, trial balance and reports.
+alter table public.journal_entries
+  add column if not exists currency_code text not null default 'AFN',
+  add column if not exists exchange_rate numeric(24,8) not null default 1,
+  add column if not exists base_currency_code text not null default 'AFN';
+
+update public.journal_entries
+set base_debit = coalesce(base_debit, debit * exchange_rate),
+    base_credit = coalesce(base_credit, credit * exchange_rate);
+
+create index if not exists payments_invoice_id_idx on public.payments(invoice_id);
+create index if not exists payments_student_status_idx on public.payments(student_id, status);
+
+-- Recalculate invoice paid amounts in invoice currency and base currency from
+-- completed payment rows. Student denormalized totals are maintained in base currency.
+create or replace function public.recalculate_invoice_payment_totals(p_invoice_id uuid)
+returns void
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  v_total numeric(24,8);
+  v_base_total numeric(24,8);
+  v_rate numeric(24,8);
+  v_paid numeric(24,8);
+  v_base_paid numeric(24,8);
+  v_due_date date;
+begin
+  select coalesce(i.total_amount, i.amount, 0),
+         coalesce(i.base_amount, coalesce(i.total_amount, i.amount, 0) * i.exchange_rate),
+         coalesce(i.exchange_rate, 1),
+         i.due_date
+    into v_total, v_base_total, v_rate, v_due_date
+    from public.invoices i
+   where i.id = p_invoice_id;
+
+  if not found then return; end if;
+
+  select coalesce(round(sum(p.base_amount / nullif(v_rate, 0)), 8), 0),
+         coalesce(sum(p.base_amount), 0)
+    into v_paid, v_base_paid
+    from public.payments p
+   where p.invoice_id = p_invoice_id
+     and p.status = 'completed';
+
+  update public.invoices
+     set paid_amount = v_paid,
+         base_paid_amount = v_base_paid,
+         outstanding_amount = greatest(v_total - v_paid, 0),
+         base_outstanding_amount = greatest(v_base_total - v_base_paid, 0),
+         status = case
+           when v_paid >= v_total and v_total > 0 then 'paid'
+           when v_paid > 0 then 'partial'
+           when v_due_date < current_date then 'overdue'
+           else 'pending'
+         end,
+         paid_date = case when v_paid >= v_total and v_total > 0 then current_date else null end,
+         updated_at = now()
+   where id = p_invoice_id;
+end;
+$$;
+
+create or replace function public.recalculate_student_payment_totals(p_student_id uuid)
+returns void
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  v_paid numeric(24,8);
+begin
+  select coalesce(sum(p.base_amount), 0)
+    into v_paid
+    from public.payments p
+   where p.student_id = p_student_id
+     and p.status = 'completed';
+
+  update public.students
+     set paid_amount = v_paid,
+         outstanding_balance = greatest(coalesce(total_fees, 0) - v_paid, 0),
+         updated_at = now()
+   where id = p_student_id;
+end;
+$$;
+
+create or replace function public.sync_payment_finance_totals()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public
+as $$
+begin
+  if tg_op <> 'INSERT' then
+    if old.invoice_id is not null then perform public.recalculate_invoice_payment_totals(old.invoice_id); end if;
+    if old.student_id is not null then perform public.recalculate_student_payment_totals(old.student_id); end if;
+  end if;
+  if tg_op <> 'DELETE' then
+    if new.invoice_id is not null then perform public.recalculate_invoice_payment_totals(new.invoice_id); end if;
+    if new.student_id is not null then perform public.recalculate_student_payment_totals(new.student_id); end if;
+  end if;
+  return null;
+end;
+$$;
+
+drop trigger if exists payments_sync_finance_totals on public.payments;
+create trigger payments_sync_finance_totals
+after insert or update of invoice_id, student_id, status, amount, base_amount or delete
+on public.payments
+for each row execute function public.sync_payment_finance_totals();
+
+revoke all on function public.recalculate_invoice_payment_totals(uuid) from public, anon, authenticated;
+revoke all on function public.recalculate_student_payment_totals(uuid) from public, anon, authenticated;
+revoke all on function public.sync_payment_finance_totals() from public, anon, authenticated;
+
+-- Backfill invoice and student balances after installing the recalculation helpers.
+do $$
+declare
+  r record;
+begin
+  for r in select id from public.invoices loop
+    perform public.recalculate_invoice_payment_totals(r.id);
+  end loop;
+  for r in select id from public.students loop
+    perform public.recalculate_student_payment_totals(r.id);
+  end loop;
+end;
+$$;
+
+-- Include source and base amounts in finance reporting views.
+drop view if exists public.overdue_invoices;
+drop view if exists public.student_payment_summary;
+
+create view public.overdue_invoices
+with (security_invoker = true)
+as
+select
+  i.id,
+  i.invoice_number,
+  i.student_id,
+  s.full_name as student_name,
+  i.amount,
+  i.currency_code,
+  i.exchange_rate,
+  i.base_amount,
+  i.base_currency_code,
+  i.due_date,
+  i.status,
+  current_date - i.due_date as days_overdue
+from public.invoices i
+left join public.students s on s.id = i.student_id
+where i.due_date < current_date
+  and i.status = any (array['Pending'::text, 'Overdue'::text])
+order by i.due_date;
+
+create view public.student_payment_summary
+with (security_invoker = true)
+as
+select
+  s.id as student_id,
+  s.full_name,
+  s.student_code,
+  s.total_fees,
+  s.paid_amount,
+  s.outstanding_balance,
+  t.base_currency_code,
+  count(p.id) as total_payments,
+  sum(p.base_amount) as total_paid
+from public.students s
+left join public.tenants t on t.id = s.tenant_id
+left join public.payments p
+  on p.student_id = s.id
+  and p.status = 'completed'
+group by
+  s.id, s.full_name, s.student_code, s.total_fees, s.paid_amount,
+  s.outstanding_balance, t.base_currency_code;
+
+revoke all on public.overdue_invoices, public.student_payment_summary from anon;
+grant select on public.overdue_invoices, public.student_payment_summary to authenticated, service_role;
