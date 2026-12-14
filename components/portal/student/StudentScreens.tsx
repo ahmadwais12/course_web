@@ -482,15 +482,15 @@ export function StudentProfileScreen() {
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="rounded-xl bg-muted/60 p-3">
                   <p className="text-[11px] font-semibold uppercase text-muted-foreground">Total fees</p>
-                  <p className="text-lg font-bold">{formatMoney(student.totalFees, CURRENCY)}</p>
+                  <p className="text-lg font-bold">{formatMoney(student.totalFees, data.finance.baseCurrencyCode)}</p>
                 </div>
                 <div className="rounded-xl bg-muted/60 p-3">
                   <p className="text-[11px] font-semibold uppercase text-muted-foreground">Paid</p>
-                  <p className="text-lg font-bold">{formatMoney(student.paidAmount, CURRENCY)}</p>
+                  <p className="text-lg font-bold">{formatMoney(student.paidAmount, data.finance.baseCurrencyCode)}</p>
                 </div>
                 <div className="rounded-xl bg-muted/60 p-3">
                   <p className="text-[11px] font-semibold uppercase text-muted-foreground">Outstanding</p>
-                  <p className="text-lg font-bold">{formatMoney(student.outstandingBalance, CURRENCY)}</p>
+                  <p className="text-lg font-bold">{formatMoney(student.outstandingBalance, data.finance.baseCurrencyCode)}</p>
                 </div>
               </div>
             </SectionPanel>
@@ -985,10 +985,10 @@ export function StudentFinanceScreen() {
               description="Your fee balance, invoices, and payment history. Finance records are read-only in the portal."
             />
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <StatCard label="Billed" value={formatMoney(data.finance.totals.billed, CURRENCY)} accent="blue" />
-              <StatCard label="Paid" value={formatMoney(data.finance.totals.paid, CURRENCY)} accent="green" />
-              <StatCard label="Outstanding" value={formatMoney(data.finance.totals.outstanding, CURRENCY)} accent="gold" />
-              <StatCard label="Overdue" value={formatMoney(data.finance.totals.overdue, CURRENCY)} accent="purple" />
+              <StatCard label="Billed" value={formatMoney(data.finance.totals.billed, data.finance.baseCurrencyCode)} accent="blue" />
+              <StatCard label="Paid" value={formatMoney(data.finance.totals.paid, data.finance.baseCurrencyCode)} accent="green" />
+              <StatCard label="Outstanding" value={formatMoney(data.finance.totals.outstanding, data.finance.baseCurrencyCode)} accent="gold" />
+              <StatCard label="Overdue" value={formatMoney(data.finance.totals.overdue, data.finance.baseCurrencyCode)} accent="purple" />
             </div>
             <SectionPanel title="Invoices">
               <DataTable columns={invoiceColumns} rows={data.finance.invoices} rowKey={(row) => row.id} emptyMessage="No invoices have been issued." />
