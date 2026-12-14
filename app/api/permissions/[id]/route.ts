@@ -4,12 +4,15 @@ import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { GUARD_NAME } from '@/lib/rbac';
 import { softDeleteEntity } from '@/lib/soft-delete';
 import { requestMeta } from '@/lib/system-access';
+import { requirePlatformAdmin } from '@/lib/dashboard-api';
 
 export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const access = await requirePlatformAdmin();
+    if (!access.ok) return access.response;
     const { id } = await params;
     const body = await request.json();
     const name = String(body.name ?? '').trim();
@@ -36,6 +39,8 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const access = await requirePlatformAdmin();
+    if (!access.ok) return access.response;
     const { id } = await params;
     const supabase = await createClient();
     const {
