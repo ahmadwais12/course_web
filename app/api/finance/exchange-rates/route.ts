@@ -20,9 +20,6 @@ export async function GET(request: Request) {
     const date = params.get('date') || new Date().toISOString().slice(0, 10);
     if (from && to) {
       if (!CURRENCY.test(from) || !CURRENCY.test(to) || from === to) return NextResponse.json({ error: 'Invalid currency pair.' }, { status: 400 });
-      if (from === (await admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle()).data?.base_currency_code) {
-        return NextResponse.json({ rate: '1', fromCurrency: from, toCurrency: to, effectiveDate: date });
-      }
       const { data: matchingRate, error: matchingRateError } = await admin
         .from('tenant_exchange_rates')
         .select('rate, effective_date, source')
