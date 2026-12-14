@@ -6,7 +6,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 const STATUSES = new Set(['pending', 'approved', 'rejected', 'paid']);
 
-const MONEY_8 = /^\d{1,16}(?:\\.\d{1,8})?$/;
+const MONEY_8 = /^\d{1,16}(?:\.\d{1,8})?$/;
 
 function multiplyDecimal8(left: string, right: string): string {
   const parse = (value: string) => {
