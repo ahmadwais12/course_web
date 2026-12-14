@@ -48,11 +48,14 @@ export async function GET() {
   try {
     const access = await requireDashboardUser();
     if (!access.ok) return access.response;
-    const allowedRoles = new Set(['admin','branch_manager','academic_support','teacher','receptionist','accountant','cashier']);
-    if (!access.session.isPlatformUser && !allowedRoles.has(access.session.role)) {
-      return NextResponse.json({ error: 'Student directory access required' }, { status: 403 });
-    }
     const supabase = access.session.admin;
+    if (!access.session.isPlatformUser && access.session.role !== 'admin') {
+      const permission = await loadUserAbilities(supabase, access.session.userId);
+      if (permission.error) return NextResponse.json({ error: 'Unable to verify student permissions' }, { status: 503 });
+      if (!permission.abilities.includes('students.view')) {
+        return NextResponse.json({ error: 'Student directory access required' }, { status: 403 });
+      }
+    }
     let query = supabase
       .from('students')
       .select('id, student_code, full_name, email, phone, status, enrollment_date, program_id, photo_url, profile_id')
