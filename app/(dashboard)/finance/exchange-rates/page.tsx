@@ -119,7 +119,7 @@ export default function ExchangeRatesPage() {
               {CURRENCIES.map((currency) => <option key={currency.value} value={currency.value}>{currency.label}</option>)}
             </select>
           </label>
-          <InputField label="Exchange rate" type="number" required value={form.rate} onChange={(event) => setForm({ ...form, rate: event.target.value })} placeholder="e.g. 70.25000000" />
+          <InputField label="Exchange rate" type="number" min="0" step="0.00000001" required value={form.rate} onChange={(event) => setForm({ ...form, rate: event.target.value })} placeholder="e.g. 70.25000000" />
           <InputField label="Effective date" type="date" required value={form.effectiveDate} onChange={(event) => setForm({ ...form, effectiveDate: event.target.value })} />
           <InputField label="Rate source" value={form.source} onChange={(event) => setForm({ ...form, source: event.target.value })} placeholder="Manual, bank, central bank..." />
           <InputField label="Notes" value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} placeholder="Optional notes" />
