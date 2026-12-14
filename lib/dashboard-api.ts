@@ -53,7 +53,7 @@ export async function requireDashboardUser(): Promise<DashboardAuthResult> {
       response: NextResponse.json({ error: 'Unable to verify account permissions' }, { status: 503 }),
     };
   }
-  if (!profile || profile.is_active === false) {
+  if (!profile || profile.is_active !== true) {
     return {
       ok: false,
       response: NextResponse.json({ error: 'Active staff profile required' }, { status: 403 }),
