@@ -23,19 +23,48 @@ type ExpenseRow = {
 
 const STATUSES = new Set(['pending', 'approved', 'rejected', 'paid']);
 
-function toScaled8(value: string): bigint {
-  const [whole, fraction = ''] = value.split('.');
-  return BigInt(whole) * 100000000n + BigInt((fraction + '00000000').slice(0, 8));
-}
-
 function multiplyDecimal8(left: string, right: string): string {
-  const scale = 100000000n;
-  const product = toScaled8(left) * toScaled8(right);
-  let rounded = product / scale;
-  if ((product % scale) * 2n >= scale) rounded += 1n;
-  const whole = rounded / scale;
-  const fraction = String(rounded % scale).padStart(8, '0').replace(/0+$/, '');
-  return fraction ? `${whole}.${fraction}` : String(whole);
+  const parse = (value: string) => {
+    const [whole, fraction = ''] = value.split('.');
+    return { digits: `${whole}${fraction}`.replace(/^0+(?=\\d)/, ''), scale: fraction.length };
+  };
+  const a = parse(left);
+  const b = parse(right);
+  const result = Array(a.digits.length + b.digits.length).fill(0) as number[];
+  for (let i = a.digits.length - 1; i >= 0; i -= 1) {
+    for (let j = b.digits.length - 1; j >= 0; j -= 1) {
+      result[i + j + 1] += Number(a.digits[i]) * Number(b.digits[j]);
+    }
+  }
+  for (let i = result.length - 1; i > 0; i -= 1) {
+    const carry = Math.floor(result[i] / 10);
+    result[i] %= 10;
+    result[i - 1] += carry;
+  }
+  let product = result.join('').replace(/^0+(?=\\d)/, '');
+  const scale = a.scale + b.scale;
+  if (scale > 8) {
+    const cut = product.length - (scale - 8);
+    const roundDigit = cut >= 0 ? Number(product[cut] ?? '0') : 0;
+    product = cut > 0 ? product.slice(0, cut) : '0';
+    if (roundDigit >= 5) {
+      const digits = product.split('');
+      let index = digits.length - 1;
+      while (index >= 0 && digits[index] === '9') {
+        digits[index] = '0';
+        index -= 1;
+      }
+      if (index >= 0) digits[index] = String(Number(digits[index]) + 1);
+      else digits.unshift('1');
+      product = digits.join('');
+    }
+  }
+  const finalScale = Math.min(scale, 8);
+  if (finalScale < 8) product += '0'.repeat(8 - finalScale);
+  product = product.padStart(9, '0');
+  const whole = product.slice(0, -8).replace(/^0+(?=\\d)/, '');
+  const fraction = product.slice(-8).replace(/0+$/, '');
+  return fraction ? `${whole || '0'}.${fraction}` : (whole || '0');
 }
 
 const MONEY_8 = /^\\d{1,16}(?:\\.\\d{1,8})?$/;
