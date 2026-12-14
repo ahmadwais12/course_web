@@ -18,7 +18,7 @@ describe('multi-currency decimal precision', () => {
 
   it('multiplies amounts and exchange rates without floating-point drift', () => {
     assert.equal(multiplyDecimal8('100', '70.12345678'), '7012.345678');
-    assert.equal(multiplyDecimal8('1.23456789', '70.12345678'), '86.572345');
+    assert.equal(multiplyDecimal8('1.23456789', '70.12345678'), '86.57216808');
     assert.equal(multiplyDecimal8('0.00000001', '70.12345678'), '0.0000007');
   });
 
