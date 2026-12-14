@@ -8,10 +8,12 @@ export type FaqItem = { question: string; answer: string };
 
 export default function Faq({
   items,
+  eyebrow = 'FAQ',
   title = 'Questions, answered',
   description,
 }: {
   items: FaqItem[];
+  eyebrow?: string;
   title?: string;
   description?: string;
 }) {
@@ -19,7 +21,7 @@ export default function Faq({
 
   return (
     <div>
-      <SectionHeader eyebrow="FAQ" title={title} description={description} align="center" />
+      <SectionHeader eyebrow={eyebrow} title={title} description={description} align="center" />
       <div className="mx-auto mt-8 max-w-2xl divide-y divide-[var(--mkt-line)] border-y border-[var(--mkt-line)]">
         {items.map((item, index) => {
           const isOpen = index === open;

@@ -14,6 +14,7 @@ export type LandingContent = {
   eyebrow: string;
   title: string;
   titleAccent: string;
+  heroTerms: string[];
   subtitle: string;
   primaryCta: string;
   secondaryCta: string;
@@ -29,9 +30,17 @@ export type LandingContent = {
     features: LandingPageMeta;
     modules: LandingPageMeta;
     pricing: LandingPageMeta;
+    faq: LandingPageMeta;
     docs: LandingPageMeta;
     download: LandingPageMeta;
     about: LandingPageMeta;
+  };
+  homeCta: {
+    eyebrow: string;
+    title: string;
+    description: string;
+    browseLabel: string;
+    loginLabel: string;
   };
   aboutMission: string;
   aboutBody: string;
@@ -64,6 +73,7 @@ export const DEFAULT_LANDING_CONTENT: LandingContent = {
   eyebrow: 'Education Management Information System',
   title: 'Run your institute on one connected platform.',
   titleAccent: 'connected platform',
+  heroTerms: ['institute', 'courses', 'students', 'classes', 'attendance', 'finance', 'staff'],
   subtitle:
     'Pouyan brings admissions, students, attendance, academics, finance, HR, and reporting into a single workspace built for schools, academies, and training centers.',
   primaryCta: 'Open an institute',
@@ -140,6 +150,11 @@ export const DEFAULT_LANDING_CONTENT: LandingContent = {
       'Plans with real limits.',
       'Prices, users, storage, branches, and features come from platform configuration — no hidden tiers.'
     ),
+    faq: DEFAULT_PAGE(
+      'FAQ',
+      'Questions, answered.',
+      'A few quick answers about the platform.'
+    ),
     docs: DEFAULT_PAGE(
       'Guides',
       'Documentation, without the manual.',
@@ -155,6 +170,13 @@ export const DEFAULT_LANDING_CONTENT: LandingContent = {
       'Software that keeps an institute in step.',
       'Pouyan connects students, staff, finance, and reporting — with clear records on web, mobile, and desktop.'
     ),
+  },
+  homeCta: {
+    eyebrow: 'A better day starts here',
+    title: 'Bring your institute into sync.',
+    description: 'Sign in to your workspace or explore institutes already on Pouyan Education.',
+    browseLabel: 'Browse institutes',
+    loginLabel: 'Sign in',
   },
   aboutMission:
     'We build software for education teams who need clear records, multilingual support, and tools that work on the website, mobile app, and desktop EXE.',
@@ -272,6 +294,7 @@ function cleanFaqs(value: unknown, fallback: LandingFaq[]): LandingFaq[] {
 export function normalizeContent(source: Partial<LandingContent>): LandingContent {
   const pagesSource = (source.pages ?? {}) as Partial<LandingContent['pages']>;
   const notes = (source.downloadNotes ?? {}) as Partial<LandingContent['downloadNotes']>;
+  const homeCta = (source.homeCta ?? {}) as Partial<LandingContent['homeCta']>;
   return {
     eyebrow: cleanText(source.eyebrow, DEFAULT_LANDING_CONTENT.eyebrow, 120),
     title: cleanText(source.title, DEFAULT_LANDING_CONTENT.title, 160),
@@ -279,6 +302,9 @@ export function normalizeContent(source: Partial<LandingContent>): LandingConten
       typeof source.titleAccent === 'string'
         ? source.titleAccent.trim().slice(0, 80)
         : DEFAULT_LANDING_CONTENT.titleAccent,
+    heroTerms: Array.isArray(source.heroTerms)
+      ? source.heroTerms.map((term) => String(term ?? '').trim().slice(0, 40)).filter(Boolean).slice(0, 12)
+      : DEFAULT_LANDING_CONTENT.heroTerms,
     subtitle: cleanText(source.subtitle, DEFAULT_LANDING_CONTENT.subtitle, 480),
     primaryCta: cleanText(source.primaryCta, DEFAULT_LANDING_CONTENT.primaryCta, 60),
     secondaryCta: cleanText(source.secondaryCta, DEFAULT_LANDING_CONTENT.secondaryCta, 60),
@@ -304,9 +330,17 @@ export function normalizeContent(source: Partial<LandingContent>): LandingConten
       features: cleanPageMeta(pagesSource.features, DEFAULT_LANDING_CONTENT.pages.features),
       modules: cleanPageMeta(pagesSource.modules, DEFAULT_LANDING_CONTENT.pages.modules),
       pricing: cleanPageMeta(pagesSource.pricing, DEFAULT_LANDING_CONTENT.pages.pricing),
+      faq: cleanPageMeta(pagesSource.faq, DEFAULT_LANDING_CONTENT.pages.faq),
       docs: cleanPageMeta(pagesSource.docs, DEFAULT_LANDING_CONTENT.pages.docs),
       download: cleanPageMeta(pagesSource.download, DEFAULT_LANDING_CONTENT.pages.download),
       about: cleanPageMeta(pagesSource.about, DEFAULT_LANDING_CONTENT.pages.about),
+    },
+    homeCta: {
+      eyebrow: cleanText(homeCta.eyebrow, DEFAULT_LANDING_CONTENT.homeCta.eyebrow, 100),
+      title: cleanText(homeCta.title, DEFAULT_LANDING_CONTENT.homeCta.title, 160),
+      description: cleanText(homeCta.description, DEFAULT_LANDING_CONTENT.homeCta.description, 480),
+      browseLabel: cleanText(homeCta.browseLabel, DEFAULT_LANDING_CONTENT.homeCta.browseLabel, 60),
+      loginLabel: cleanText(homeCta.loginLabel, DEFAULT_LANDING_CONTENT.homeCta.loginLabel, 60),
     },
     aboutMission: cleanText(source.aboutMission, DEFAULT_LANDING_CONTENT.aboutMission, 480),
     aboutBody: cleanText(source.aboutBody, DEFAULT_LANDING_CONTENT.aboutBody, 800),

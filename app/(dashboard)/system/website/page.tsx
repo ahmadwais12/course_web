@@ -38,6 +38,7 @@ const PAGE_KEYS = [
   'download',
   'about',
   'businesses',
+  'faq',
 ] as const;
 
 const PREVIEW: Record<Tab, string> = {
@@ -272,6 +273,22 @@ export default function WebsiteContentPage() {
               />
               <div className="sm:col-span-2">
                 <TextAreaField
+                  label="Headline rotation terms"
+                  value={content.heroTerms.join('\n')}
+                  onChange={(e) =>
+                    update({
+                      heroTerms: e.target.value
+                        .split('\n')
+                        .map((term) => term.trim())
+                        .filter(Boolean),
+                    })
+                  }
+                  hint="One term per line. Put the current headline word first; the remaining terms rotate in its place."
+                  rows={4}
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <TextAreaField
                   label="Subtitle"
                   value={content.subtitle}
                   onChange={(e) => update({ subtitle: e.target.value })}
@@ -305,6 +322,42 @@ export default function WebsiteContentPage() {
                 onChange={(e) => update({ heroImageUrl: e.target.value })}
                 placeholder="https://…"
                 containerClassName="sm:col-span-2"
+              />
+            </div>
+          </SectionPanel>
+
+          <SectionPanel
+            title="Closing callout"
+            description="Final heading and actions shown near the bottom of the homepage."
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              <InputField
+                label="Eyebrow"
+                value={content.homeCta.eyebrow}
+                onChange={(e) => update({ homeCta: { ...content.homeCta, eyebrow: e.target.value } })}
+              />
+              <InputField
+                label="Headline"
+                value={content.homeCta.title}
+                onChange={(e) => update({ homeCta: { ...content.homeCta, title: e.target.value } })}
+              />
+              <div className="sm:col-span-2">
+                <TextAreaField
+                  label="Description"
+                  value={content.homeCta.description}
+                  onChange={(e) => update({ homeCta: { ...content.homeCta, description: e.target.value } })}
+                  rows={3}
+                />
+              </div>
+              <InputField
+                label="Browse button"
+                value={content.homeCta.browseLabel}
+                onChange={(e) => update({ homeCta: { ...content.homeCta, browseLabel: e.target.value } })}
+              />
+              <InputField
+                label="Sign-in button"
+                value={content.homeCta.loginLabel}
+                onChange={(e) => update({ homeCta: { ...content.homeCta, loginLabel: e.target.value } })}
               />
             </div>
           </SectionPanel>
@@ -639,61 +692,69 @@ export default function WebsiteContentPage() {
       ) : null}
 
       {tab === 'faq' ? (
-        <SectionPanel
-          title="FAQs"
-          description="Shown on the homepage (and can be reused on Pricing)."
-          headerRight={
-            <PortButton
-              variant="ghost"
-              onClick={() =>
-                update({ faqs: [...content.faqs, { ...EMPTY_FAQ }].slice(0, 10) })
-              }
-              disabled={content.faqs.length >= 10}
-            >
-              Add FAQ
-            </PortButton>
-          }
-        >
-          <div className="space-y-4">
-            {content.faqs.map((faq, index) => (
-              <div key={index} className="space-y-3 rounded-2xl border border-border bg-muted/30 p-4">
-                <div className="flex items-start gap-2">
-                  <InputField
-                    label={`Question ${index + 1}`}
-                    value={faq.question}
+        <>
+          <SectionPanel title="Homepage FAQ heading">
+            <PageMetaFields
+              meta={content.pages.faq}
+              onChange={(patch) => updatePage('faq', patch)}
+            />
+          </SectionPanel>
+          <SectionPanel
+            title="FAQs"
+            description="Shown on the homepage (and can be reused on Pricing)."
+            headerRight={
+              <PortButton
+                variant="ghost"
+                onClick={() =>
+                  update({ faqs: [...content.faqs, { ...EMPTY_FAQ }].slice(0, 10) })
+                }
+                disabled={content.faqs.length >= 10}
+              >
+                Add FAQ
+              </PortButton>
+            }
+          >
+            <div className="space-y-4">
+              {content.faqs.map((faq, index) => (
+                <div key={index} className="space-y-3 rounded-2xl border border-border bg-muted/30 p-4">
+                  <div className="flex items-start gap-2">
+                    <InputField
+                      label={`Question ${index + 1}`}
+                      value={faq.question}
+                      onChange={(e) => {
+                        const faqs = content.faqs.map((item, i) =>
+                          i === index ? { ...item, question: e.target.value } : item
+                        );
+                        update({ faqs });
+                      }}
+                      containerClassName="flex-1"
+                    />
+                    <PortButton
+                      variant="ghost"
+                      className="mt-6"
+                      onClick={() =>
+                        update({ faqs: content.faqs.filter((_, i) => i !== index) })
+                      }
+                    >
+                      <Trash2 size={16} />
+                    </PortButton>
+                  </div>
+                  <TextAreaField
+                    label="Answer"
+                    value={faq.answer}
                     onChange={(e) => {
                       const faqs = content.faqs.map((item, i) =>
-                        i === index ? { ...item, question: e.target.value } : item
+                        i === index ? { ...item, answer: e.target.value } : item
                       );
                       update({ faqs });
                     }}
-                    containerClassName="flex-1"
+                    rows={3}
                   />
-                  <PortButton
-                    variant="ghost"
-                    className="mt-6"
-                    onClick={() =>
-                      update({ faqs: content.faqs.filter((_, i) => i !== index) })
-                    }
-                  >
-                    <Trash2 size={16} />
-                  </PortButton>
                 </div>
-                <TextAreaField
-                  label="Answer"
-                  value={faq.answer}
-                  onChange={(e) => {
-                    const faqs = content.faqs.map((item, i) =>
-                      i === index ? { ...item, answer: e.target.value } : item
-                    );
-                    update({ faqs });
-                  }}
-                  rows={3}
-                />
-              </div>
-            ))}
-          </div>
-        </SectionPanel>
+              ))}
+            </div>
+          </SectionPanel>
+        </>
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground shadow-card">

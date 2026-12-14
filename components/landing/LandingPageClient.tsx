@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowDown,
   ArrowRight,
@@ -27,7 +27,6 @@ import BusinessCard from '@/components/landing/BusinessCard';
 import { marketingCssVars } from '@/components/landing/marketing-theme';
 import { marketingFontClass } from '@/components/landing/MarketingFonts';
 import { createClient } from '@/lib/supabase/client';
-import { APP_NAME } from '@/lib/branding';
 import type { PublicBusinessOption, LandingBusinessOption } from '@/lib/public-business';
 import type { PublicDurationOption } from '@/lib/public-durations';
 import type { PublicPlan } from '@/lib/public-plans';
@@ -51,7 +50,6 @@ const FEATURE_ICONS = [
   Layers3,
   Building2,
 ];
-
 function TitleWithAccent({ title, accent }: { title: string; accent: string }) {
   if (!accent) return <>{title}</>;
   const index = title.toLowerCase().indexOf(accent.toLowerCase());
@@ -113,10 +111,28 @@ export default function LandingPageClient({
   const router = useRouter();
   const { isRTL } = useLanguage();
   const reduceMotion = useReducedMotion();
+  const [heroTermIndex, setHeroTermIndex] = React.useState(0);
   const supabase = useMemo(() => createClient(), []);
   const motionSafe = reduceMotion === true;
   const highlightedPlanIndex = plans.length > 1 ? 1 : 0;
   const showPrimaryToDirectory = allBusinesses.length > 0;
+  const baseHeroTerm = content.heroTerms[0]?.trim() ?? '';
+  const heroTermPattern = useMemo(() => {
+    const escaped = baseHeroTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return escaped ? new RegExp(`\\b${escaped}\\b`, 'i') : null;
+  }, [baseHeroTerm]);
+
+  useEffect(() => {
+    if (
+      reduceMotion === true ||
+      content.heroTerms.length < 2 ||
+      !heroTermPattern?.test(content.title)
+    ) return;
+    const timer = window.setInterval(() => {
+      setHeroTermIndex((index) => (index + 1) % content.heroTerms.length);
+    }, 2600);
+    return () => window.clearInterval(timer);
+  }, [content.heroTerms, content.title, heroTermPattern, reduceMotion]);
 
   useEffect(() => {
     let cancelled = false;
@@ -129,6 +145,38 @@ export default function LandingPageClient({
 
   const goTo = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const renderHeroTitle = () => {
+    const match = heroTermPattern?.exec(content.title);
+    const activeTermIndex = content.heroTerms.length
+      ? heroTermIndex % content.heroTerms.length
+      : 0;
+    if (!match || activeTermIndex === 0) {
+      return <TitleWithAccent title={content.title} accent={content.titleAccent} />;
+    }
+    const before = content.title.slice(0, match.index);
+    const after = content.title.slice(match.index + match[0].length);
+    return (
+      <>
+        <TitleWithAccent title={before} accent={content.titleAccent} />
+        <span className="inline-grid overflow-hidden align-bottom">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={activeTermIndex}
+              initial={motionSafe ? false : { opacity: 0, y: '70%' }}
+              animate={{ opacity: 1, y: '0%' }}
+              exit={motionSafe ? undefined : { opacity: 0, y: '-70%' }}
+              transition={{ duration: 0.28, ease: 'easeOut' }}
+              className="col-start-1 row-start-1 whitespace-nowrap"
+            >
+              {content.heroTerms[activeTermIndex] ?? baseHeroTerm}
+            </motion.span>
+          </AnimatePresence>
+        </span>
+        <TitleWithAccent title={after} accent={content.titleAccent} />
+      </>
+    );
   };
 
   const statsItems = [
@@ -167,7 +215,7 @@ export default function LandingPageClient({
                 {content.eyebrow || 'Education operations, in sync'}
               </div>
               <h1 className="mt-6 text-[2.65rem] font-semibold leading-[1.03] tracking-[-0.055em] sm:text-6xl lg:text-[4.35rem]" style={{ fontFamily: 'var(--font-marketing-display), sans-serif' }}>
-                <TitleWithAccent title={content.title} accent={content.titleAccent} />
+                {renderHeroTitle()}
               </h1>
               <p className="mt-6 max-w-xl text-base leading-7 text-white/70 sm:text-lg sm:leading-8">
                 {content.subtitle}
@@ -185,11 +233,6 @@ export default function LandingPageClient({
                 <button type="button" onClick={() => goTo('modules')} className="inline-flex h-12 items-center gap-2 rounded-xl border border-white/20 bg-white/[0.06] px-5 text-sm font-semibold text-white transition hover:bg-white/[0.12]">
                   {content.secondaryCta}<ArrowDown size={15} />
                 </button>
-              </div>
-              <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-white/55">
-                <span className="inline-flex items-center gap-1.5"><Check size={14} className="text-[#75dec8]" />Web, mobile & desktop</span>
-                <span className="inline-flex items-center gap-1.5"><Check size={14} className="text-[#75dec8]" />Role-based access</span>
-                <Link href="/login" className="text-white/80 underline decoration-white/25 underline-offset-4 transition hover:text-white">Already have an account? Sign in</Link>
               </div>
             </motion.div>
 
@@ -235,7 +278,7 @@ export default function LandingPageClient({
 
         <section id="features" className="scroll-mt-24 bg-white">
           <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-24 lg:px-10">
-            <SectionIntro eyebrow="Built for the whole institute" title="Less admin. More room to teach." description="Bring your everyday work into one calm, connected workspace. Your teams get the tools they need, with the right information always in reach." href="/features" linkLabel="Explore all features" />
+            <SectionIntro eyebrow={content.pages.features.eyebrow} title={content.pages.features.title} description={content.pages.features.description} href="/features" linkLabel={content.pages.features.eyebrow} />
             <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {content.features.slice(0, 6).map((feature, index) => {
                 const Icon = FEATURE_ICONS[index % FEATURE_ICONS.length];
@@ -253,32 +296,26 @@ export default function LandingPageClient({
 
         <section id="modules" className="scroll-mt-24 bg-[#edf4f2]">
           <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-24 lg:px-10">
-            <SectionIntro eyebrow="One connected system" title="Every team, moving together." description="Shared institute records connect academic, people, and finance workflows without juggling separate tools." href="/modules" linkLabel="Browse modules" />
+            <SectionIntro eyebrow={content.pages.modules.eyebrow} title={content.pages.modules.title} description={content.pages.modules.description} href="/modules" linkLabel={content.pages.modules.eyebrow} />
             <div className="mt-10 rounded-[1.75rem] border border-white bg-white p-4 shadow-[0_20px_65px_rgba(22,53,54,.07)] sm:p-8">
-              <ModuleExplorer modules={content.modules} ctaHref="/login" ctaLabel="Explore the workspace" />
+              <ModuleExplorer modules={content.modules} ctaHref="/login" ctaLabel={content.secondaryCta} />
             </div>
           </div>
         </section>
 
-        <section id="businesses" className="scroll-mt-24 bg-white">
+        {allBusinesses.length ? <section id="businesses" className="scroll-mt-24 bg-white">
           <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-24 lg:px-10">
-            <SectionIntro eyebrow="Institute directory" title={content.directoryHeading || 'Find your institute on Pouyan.'} description="Explore published institute profiles and discover the programs, classes, and services they offer." href="/businesses" linkLabel="View all institutes" />
+            <SectionIntro eyebrow={content.pages.businesses.eyebrow} title={content.directoryHeading || content.pages.businesses.title} description={content.pages.businesses.description} href="/businesses" linkLabel={content.pages.businesses.eyebrow} />
             <div className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {allBusinesses.length ? allBusinesses.slice(0, 6).map((item) => <BusinessCard key={item.id} item={item} />) : (
-                <div className="col-span-full rounded-2xl border border-dashed border-[var(--mkt-line-strong)] bg-[#fbfcfc] px-6 py-12 text-center">
-                  <Building2 className="mx-auto text-[var(--mkt-accent)]" size={24} />
-                  <p className="mt-3 text-sm font-semibold">Institute profiles will appear here</p>
-                  <p className="mt-1 text-sm text-[var(--mkt-ink-muted)]">Published businesses are easy to discover from this directory.</p>
-                </div>
-              )}
+              {allBusinesses.slice(0, 6).map((item) => <BusinessCard key={item.id} item={item} />)}
             </div>
           </div>
-        </section>
+        </section> : null}
 
         {plans.length > 0 ? (
           <section id="pricing" className="scroll-mt-24 bg-[#f4f7f6]">
             <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-24 lg:px-10">
-              <SectionIntro eyebrow="Clear plans" title="Choose a plan that fits your next step." description="Compare the active plans configured for your institute, with transparent limits and billing." href="/pricing" linkLabel="Compare all plans" />
+              <SectionIntro eyebrow={content.pages.pricing.eyebrow} title={content.pages.pricing.title} description={content.pages.pricing.description} href="/pricing" linkLabel={content.pages.pricing.eyebrow} />
               <div className="mt-9 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {plans.slice(0, 3).map((plan, index) => <div key={plan.id} className="h-full"><PlanCard plan={plan} featured={index === highlightedPlanIndex} /></div>)}
               </div>
@@ -289,7 +326,7 @@ export default function LandingPageClient({
         {content.faqs.length ? (
           <section className="bg-white">
             <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-24 lg:px-10">
-              <Faq items={content.faqs} description="A few quick answers about the platform." />
+              <Faq items={content.faqs} eyebrow={content.pages.faq.eyebrow} title={content.pages.faq.title} description={content.pages.faq.description} />
             </div>
           </section>
         ) : null}
@@ -299,13 +336,13 @@ export default function LandingPageClient({
             <div aria-hidden className="pointer-events-none absolute -right-20 -top-32 h-96 w-96 rounded-full bg-[#38bd9f]/20 blur-3xl" />
             <div className="relative flex flex-col justify-between gap-7 md:flex-row md:items-center">
               <div className="max-w-xl">
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#75dec8]">A better day starts here</p>
-                <h2 className="mt-3 text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">Bring your institute into sync.</h2>
-                <p className="mt-3 text-sm leading-6 text-white/65 sm:text-base">Sign in to your workspace or explore institutes already on {APP_NAME}.</p>
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#75dec8]">{content.homeCta.eyebrow}</p>
+                <h2 className="mt-3 text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">{content.homeCta.title}</h2>
+                <p className="mt-3 text-sm leading-6 text-white/65 sm:text-base">{content.homeCta.description}</p>
               </div>
               <div className="flex shrink-0 flex-wrap gap-3">
-                <Link href="/businesses" className="inline-flex h-12 items-center justify-center rounded-xl border border-white/20 px-5 text-sm font-semibold text-white transition hover:bg-white/10">Browse institutes</Link>
-                <Link href="/login" className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#75dec8] px-5 text-sm font-bold text-[#08211e] transition hover:bg-[#91ead7]">Sign in<ArrowRight size={15} /></Link>
+                <Link href="/businesses" className="inline-flex h-12 items-center justify-center rounded-xl border border-white/20 px-5 text-sm font-semibold text-white transition hover:bg-white/10">{content.homeCta.browseLabel}</Link>
+                <Link href="/login" className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#75dec8] px-5 text-sm font-bold text-[#08211e] transition hover:bg-[#91ead7]">{content.homeCta.loginLabel}<ArrowRight size={15} /></Link>
               </div>
             </div>
           </div>

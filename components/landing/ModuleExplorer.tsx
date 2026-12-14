@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight, CheckCircle2, Layers } from 'lucide-react';
+import { ArrowRight, Layers } from 'lucide-react';
 import type { LandingModule } from '@/lib/landing-content';
 
 type ModuleExplorerProps = {
@@ -94,19 +94,6 @@ export default function ModuleExplorer({
           <p className="mt-2 text-sm leading-[1.55] text-[var(--mkt-ink-muted)]">
             {current.description}
           </p>
-
-          <div className="mt-6 space-y-2 border-t border-[var(--mkt-line)] pt-5">
-            {[
-              'Shares records with every other module',
-              'Server-side authorization on each action',
-              'Available on web, mobile, and desktop',
-            ].map((line) => (
-              <p key={line} className="flex items-start gap-2 text-sm font-medium">
-                <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-[var(--mkt-accent)]" />
-                {line}
-              </p>
-            ))}
-          </div>
 
           <Link
             href={ctaHref}
