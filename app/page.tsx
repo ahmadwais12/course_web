@@ -5,6 +5,7 @@ import { listPublicBusinesses, listLandingBusinesses } from '@/lib/public-busine
 import { listPublicDurations } from '@/lib/public-durations';
 import { listPublicPlans } from '@/lib/public-plans';
 import { getLandingContent, getPlatformStats } from '@/lib/landing-content';
+import { APP_NAME } from '@/lib/branding';
 import {
   buildPageMetadata,
   organizationJsonLd,
@@ -16,7 +17,7 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata(): Promise<Metadata> {
   const content = await getLandingContent();
   return buildPageMetadata({
-    title: `${content.eyebrow} — Pouyan`,
+    title: `${content.eyebrow} — ${APP_NAME}`,
     description: content.subtitle,
     path: '/',
     keywords: [

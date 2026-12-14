@@ -27,6 +27,7 @@ export default function MarketingNav() {
   const { lang, setLang, isRTL } = useLanguage();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const darkHero = pathname === '/' && !scrolled;
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 10);
@@ -47,12 +48,12 @@ export default function MarketingNav() {
       className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
         scrolled
           ? 'border-b border-[var(--mkt-line)] bg-[var(--mkt-paper)]/90 text-[var(--mkt-ink)] backdrop-blur-xl'
-          : 'border-b border-transparent bg-transparent text-[var(--mkt-ink)]'
+          : `border-b border-transparent bg-transparent ${darkHero ? 'text-white' : 'text-[var(--mkt-ink)]'}`
       }`}
     >
       <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-4 px-5 sm:h-16 sm:px-6">
         <Link href="/" className="flex min-w-0 shrink-0 items-center" aria-label={`${APP_NAME} home`}>
-          <BrandLogo size={28} showName={false} />
+          <BrandLogo size={28} showName={false} themeOverride={darkHero ? 'dark' : undefined} />
         </Link>
 
         <div className="hidden items-center gap-1 lg:flex">
@@ -66,7 +67,9 @@ export default function MarketingNav() {
                 className={`rounded-md px-2.5 py-1.5 text-[12px] font-medium transition-colors ${
                   active
                     ? 'bg-[var(--mkt-accent-soft)] text-[var(--mkt-accent-deep)]'
-                    : 'text-[var(--mkt-ink-muted)] hover:text-[var(--mkt-ink)]'
+                    : darkHero
+                      ? 'text-white/75 hover:text-white'
+                      : 'text-[var(--mkt-ink-muted)] hover:text-[var(--mkt-ink)]'
                 }`}
               >
                 {link.label}
@@ -76,7 +79,11 @@ export default function MarketingNav() {
         </div>
 
         <div className="flex items-center gap-1.5">
-          <LanguageSelector currentLang={lang} onLanguageChange={setLang} />
+          <LanguageSelector
+            currentLang={lang}
+            onLanguageChange={setLang}
+            {...(darkHero ? { variant: 'outline' as const, className: 'border-white/20 text-white hover:border-white/40' } : {})}
+          />
           <ThemeToggle />
           <Link
             href="/login"
@@ -87,7 +94,7 @@ export default function MarketingNav() {
           </Link>
           <button
             type="button"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-md hover:bg-black/[0.04] lg:hidden"
+            className={`inline-flex h-9 w-9 items-center justify-center rounded-md lg:hidden ${darkHero ? 'hover:bg-white/10' : 'hover:bg-black/[0.04]'}`}
             aria-label={menuOpen ? 'Close menu' : 'Open menu'}
             onClick={() => setMenuOpen((v) => !v)}
           >

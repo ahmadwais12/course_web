@@ -11,6 +11,7 @@ interface LanguageSelectorProps {
   currentLang: Language;
   onLanguageChange: (lang: Language) => void;
   variant?: 'ghost' | 'outline' | 'filled';
+  className?: string;
   /** Where the menu opens relative to the trigger */
   placement?: 'bottom' | 'top';
 }
@@ -25,6 +26,7 @@ export default function LanguageSelector({
   currentLang,
   onLanguageChange,
   variant = 'ghost',
+  className,
   placement = 'bottom',
 }: LanguageSelectorProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -66,7 +68,8 @@ export default function LanguageSelector({
           variant === 'ghost' && 'text-muted-foreground hover:bg-muted',
           variant === 'outline' && 'border border-border text-foreground hover:border-primary',
           variant === 'filled' && 'bg-muted text-foreground hover:bg-muted/80',
-          isOpen && 'border-primary ring-2 ring-ring/20'
+          isOpen && 'border-primary ring-2 ring-ring/20',
+          className
         )}
       >
         <Globe size={18} className="shrink-0 text-primary" />
