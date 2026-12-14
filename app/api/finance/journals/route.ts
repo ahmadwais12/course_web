@@ -61,7 +61,7 @@ export async function POST(request: Request) {
     const exchangeRate = Number(exchangeRateText);
     if (!['journal', 'voucher:receipt', 'voucher:payment', 'voucher:journal', 'opening_balance'].includes(referenceType)) return NextResponse.json({ error: 'Invalid voucher type.' }, { status: 400 });
     if (!validDate(date) || !description || lines.length < 2) return NextResponse.json({ error: 'A date, description, and at least two journal lines are required.' }, { status: 400 });
-    if (!/^[A-Z]{3}$/.test(currencyCode) || !/^\d{1,16}(?:\\.\d{1,8})?$/.test(exchangeRateText) || !Number.isFinite(exchangeRate) || exchangeRate <= 0) return NextResponse.json({ error: 'Choose a valid currency and positive exchange rate with up to 8 decimals.' }, { status: 400 });
+    if (!/^[A-Z]{3}$/.test(currencyCode) || !/^\d{1,16}(?:\.\d{1,8})?$/.test(exchangeRateText) || !Number.isFinite(exchangeRate) || exchangeRate <= 0) return NextResponse.json({ error: 'Choose a valid currency and positive exchange rate with up to 8 decimals.' }, { status: 400 });
     if (lines.some(l => !l.accountId || !Number.isFinite(Number(l.debit)) || !Number.isFinite(Number(l.credit)) || Number(l.debit) < 0 || Number(l.credit) < 0 || (Number(l.debit) > 0 && Number(l.credit) > 0) || (Number(l.debit) === 0 && Number(l.credit) === 0))) return NextResponse.json({ error: 'Each journal line must have one account and either a positive debit or credit.' }, { status: 400 });
     const debit = lines.reduce((s,l)=>s+Number(l.debit),0), credit=lines.reduce((s,l)=>s+Number(l.credit),0);
     if (Math.abs(debit-credit) > 0.01) return NextResponse.json({ error: 'Debits and credits must balance before posting.' }, { status: 400 });
