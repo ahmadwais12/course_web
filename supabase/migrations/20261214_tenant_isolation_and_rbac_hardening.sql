@@ -92,7 +92,8 @@ using (
   or private.is_platform_admin()
   or (
     tenant_id = private.current_user_tenant_id()
-    and private.has_tenant_role(array['admin','ceo','hr_manager'])
+    and role not in ('super_admin','ceo')
+    and private.has_tenant_role(array['admin','hr_manager'])
   )
 );
 
@@ -113,6 +114,7 @@ using (
   private.is_platform_admin()
   or (
     tenant_id = private.current_user_tenant_id()
+    and role not in ('super_admin','ceo')
     and private.has_tenant_role(array['admin'])
   )
 )
@@ -131,6 +133,7 @@ using (
   private.is_platform_admin()
   or (
     tenant_id = private.current_user_tenant_id()
+    and role not in ('super_admin','ceo')
     and private.has_tenant_role(array['admin'])
   )
 );
@@ -319,6 +322,18 @@ using (
     and private.has_tenant_role(array['admin','teacher','academic_support','hr_manager'])
   )
   or person_id = (select auth.uid())
+  or exists (
+    select 1 from public.students s
+    where s.id = attendance.person_id
+      and s.profile_id = (select auth.uid())
+      and s.tenant_id = attendance.tenant_id
+  )
+  or exists (
+    select 1 from public.staff e
+    where e.id = attendance.person_id
+      and e.profile_id = (select auth.uid())
+      and e.tenant_id = attendance.tenant_id
+  )
 );
 
 create policy attendance_manage_scoped on public.attendance
