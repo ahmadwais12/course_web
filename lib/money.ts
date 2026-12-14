@@ -4,7 +4,20 @@ const SCALE = 100_000_000n;
 
 export function normalizeDecimal8(value: unknown): string | null {
   if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'bigint') return null;
-  const raw = String(value).trim();
+  let raw = String(value).trim();
+  if (/e/i.test(raw)) {
+    const [coefficient, exponentText] = raw.toLowerCase().split('e');
+    const exponent = Number(exponentText);
+    if (!Number.isInteger(exponent) || Math.abs(exponent) > 32) return null;
+    const [integerPart, fractionalPart = ''] = coefficient.split('.');
+    const digits = `${integerPart}${fractionalPart}`;
+    const decimalPosition = integerPart.length + exponent;
+    raw = decimalPosition <= 0
+      ? `0.${'0'.repeat(-decimalPosition)}${digits}`
+      : decimalPosition >= digits.length
+        ? `${digits}${'0'.repeat(decimalPosition - digits.length)}`
+        : `${digits.slice(0, decimalPosition)}.${digits.slice(decimalPosition)}`;
+  }
   if (!DECIMAL_8_PATTERN.test(raw)) return null;
   const [whole, fraction = ''] = raw.split('.');
   const normalizedWhole = whole.replace(/^0+(?=\d)/, '');
