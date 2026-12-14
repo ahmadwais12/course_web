@@ -72,7 +72,7 @@ export default function VouchersPage() {
       setAccounts(options); setForm({type:'journal',date:new Date().toISOString().slice(0,10),description:'',debitAccount:options[0]?.value??'',creditAccount:options[1]?.value??'',amount:'',currencyCode:baseCurrencyCode,exchangeRate:'1'}); setCreateOpen(true);
     } catch(e) { toast.error(e instanceof Error ? e.message : 'Could not load accounts'); }
   };
-  const saveVoucher = async (event: React.FormEvent) => { event.preventDefault(); const amount=form.amount; if(!form.description.trim()||!form.date||!form.debitAccount||!form.creditAccount||form.debitAccount===form.creditAccount||!/^\\d{1,16}(?:\\.\\d{1,8})?$/.test(amount)||Number(amount)<=0){toast.error('Complete the voucher fields and choose two different accounts.');return;}
+  const saveVoucher = async (event: React.FormEvent) => { event.preventDefault(); const amount=form.amount; if(!form.description.trim()||!form.date||!form.debitAccount||!form.creditAccount||form.debitAccount===form.creditAccount||!/^\d{1,16}(?:\.\d{1,8})?$/.test(amount)||Number(amount)<=0){toast.error('Complete the voucher fields and choose two different accounts.');return;}
     if (!Number.isFinite(Number(form.exchangeRate)) || Number(form.exchangeRate) <= 0) { toast.error('Enter a valid positive exchange rate.'); return; }
     if (form.currencyCode === baseCurrencyCode && Number(form.exchangeRate) !== 1) { toast.error(`Exchange rate must be 1 for ${baseCurrencyCode}.`); return; }
     if (form.currencyCode !== baseCurrencyCode && Number(form.exchangeRate) === 1) { toast.error(`Enter the ${form.currencyCode} to ${baseCurrencyCode} exchange rate.`); return; }
