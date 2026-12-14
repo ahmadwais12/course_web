@@ -62,7 +62,7 @@ export async function proxy(request: NextRequest) {
       profile = primary.data;
     }
 
-    if (!profile || profile.is_active === false) {
+    if (!profile || profile.is_active !== true) {
       const denied = NextResponse.json({ error: 'Account is inactive' }, { status: 401 });
       clearAuthCookies(denied, request);
       return denied;
