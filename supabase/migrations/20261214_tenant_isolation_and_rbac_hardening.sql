@@ -862,4 +862,115 @@ begin
 end
 $;
 
+
+-- Organization and branch records have separate read and write privileges.
+drop policy if exists businesses_write_admins on public.businesses;
+create policy businesses_manage_scoped on public.businesses
+for all to authenticated
+using (
+  private.is_platform_admin()
+  or (
+    tenant_id = private.current_user_tenant_id()
+    and private.has_tenant_role(array['admin'])
+  )
+)
+with check (
+  private.is_platform_admin()
+  or (
+    tenant_id = private.current_user_tenant_id()
+    and private.has_tenant_role(array['admin'])
+  )
+);
+
+drop policy if exists branches_tenant_isolation on public.branches;
+drop policy if exists branches_select_tenant on public.branches;
+drop policy if exists branches_manage_tenant on public.branches;
+create policy branches_select_tenant on public.branches
+for select to authenticated
+using (private.can_access_tenant(tenant_id));
+
+create policy branches_manage_tenant on public.branches
+for all to authenticated
+using (
+  private.is_platform_admin()
+  or (
+    tenant_id = private.current_user_tenant_id()
+    and private.has_tenant_role(array['admin'])
+  )
+)
+with check (
+  private.is_platform_admin()
+  or (
+    tenant_id = private.current_user_tenant_id()
+    and private.has_tenant_role(array['admin'])
+  )
+);
+
+-- Journal lines inherit their tenant from the parent journal; only finance
+-- roles can create, alter or remove them.
+create policy journal_entries_insert_guard on public.journal_entries
+as restrictive for insert to public
+with check (
+  auth.role() = 'authenticated'
+  and (
+    private.is_platform_admin()
+    or (
+      private.has_tenant_role(array['admin','accountant'])
+      and exists (
+        select 1 from public.journals j
+        where j.id = journal_entries.journal_id
+          and j.tenant_id = private.current_user_tenant_id()
+      )
+    )
+  )
+);
+
+create policy journal_entries_update_guard on public.journal_entries
+as restrictive for update to public
+using (
+  auth.role() = 'authenticated'
+  and (
+    private.is_platform_admin()
+    or (
+      private.has_tenant_role(array['admin','accountant'])
+      and exists (
+        select 1 from public.journals j
+        where j.id = journal_entries.journal_id
+          and j.tenant_id = private.current_user_tenant_id()
+      )
+    )
+  )
+)
+with check (
+  auth.role() = 'authenticated'
+  and (
+    private.is_platform_admin()
+    or (
+      private.has_tenant_role(array['admin','accountant'])
+      and exists (
+        select 1 from public.journals j
+        where j.id = journal_entries.journal_id
+          and j.tenant_id = private.current_user_tenant_id()
+      )
+    )
+  )
+);
+
+create policy journal_entries_delete_guard on public.journal_entries
+as restrictive for delete to public
+using (
+  auth.role() = 'authenticated'
+  and (
+    private.is_platform_admin()
+    or (
+      private.has_tenant_role(array['admin','accountant'])
+      and exists (
+        select 1 from public.journals j
+        where j.id = journal_entries.journal_id
+          and j.tenant_id = private.current_user_tenant_id()
+      )
+    )
+  )
+);
+
 commit;
