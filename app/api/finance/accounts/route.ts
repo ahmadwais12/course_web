@@ -20,7 +20,8 @@ export async function GET() {
   try {
     const auth = await requireDashboardUser();
     if (!auth.ok) return auth.response;
-    const { admin, tenantId } = auth.session;\n    const { data: tenant } = tenantId ? await admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle() : { data: null };
+    const { admin, tenantId } = auth.session;
+    const { data: tenant } = tenantId ? await admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle() : { data: null };
 
     const [accountsRes, paymentsRes, expensesRes] = await Promise.all([
       (() => {
@@ -65,7 +66,8 @@ export async function GET() {
     const bankOut = expenses.filter((row) => row.status === 'paid' && !isCash(row.payment_method)).reduce((sum, row) => sum + num(row.base_amount ?? row.amount), 0);
 
     return NextResponse.json({
-      rows: accounts,\n      baseCurrencyCode: tenant?.base_currency_code ?? 'AFN',
+      rows: accounts,
+      baseCurrencyCode: tenant?.base_currency_code ?? 'AFN',
       summary: {
         accounts: accounts.length,
         active: accounts.filter((row) => row.isActive).length,
