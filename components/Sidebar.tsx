@@ -71,7 +71,25 @@ export default function Sidebar({ role }: { role?: string }) {
       return next;
     });
 
-  const { status: aiStatus } = useAIStatus(lang);
+  useEffect(() => {
+    setIsOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsOpen(false);
+    };
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isOpen]);
+
+    const { status: aiStatus } = useAIStatus(lang);
 
   const canSeeModuleItem = (item: SidebarItem) => {
     if (permsLoading || isPlatformRole(role)) return true;
@@ -153,14 +171,29 @@ export default function Sidebar({ role }: { role?: string }) {
     <>
       <div className={cn('lg:hidden fixed top-4 z-50', isRTL ? 'right-4' : 'left-4')}>
         <button
+          type="button"
           onClick={() => setIsOpen(!isOpen)}
+          aria-label={isOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          aria-expanded={isOpen}
+          aria-controls="primary-navigation"
           className="rounded-xl border border-border bg-card p-2 text-muted-foreground shadow-soft transition-colors hover:text-primary"
         >
           {isOpen ? <X size={24} /> : <Menu size={24} />}
         </button>
       </div>
 
+      {isOpen && (
+        <button
+          type="button"
+          aria-label="Close navigation menu"
+          onClick={() => setIsOpen(false)}
+          className="fixed inset-0 z-30 bg-slate-950/45 backdrop-blur-[1px] lg:hidden"
+        />
+      )}
+
       <aside
+        id="primary-navigation"
+        aria-label="Primary navigation"
         className={cn(
           'fixed top-3 bottom-3 z-40 w-64 overflow-hidden rounded-2xl border border-border bg-card shadow-card transition-transform duration-300 ease-in-out lg:translate-x-0',
           isRTL ? 'right-3 border-s' : 'left-3 border-e',
