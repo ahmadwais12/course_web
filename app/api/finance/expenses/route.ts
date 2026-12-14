@@ -118,10 +118,10 @@ export async function POST(request: Request) {
     const { data: tenantCurrency, error: tenantCurrencyError } = await admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle();
     if (tenantCurrencyError || !tenantCurrency) return NextResponse.json({ error: 'Unable to load organization base currency.' }, { status: 503 });
     const baseCurrencyCode = tenantCurrency?.base_currency_code || 'AFN';
-    if (currencyCode === baseCurrencyCode && exchangeRate !== 1) {
+    if (currencyCode === baseCurrencyCode && rateText !== '1') {
       return NextResponse.json({ error: `Exchange rate must be 1 when transaction currency is the base currency (${baseCurrencyCode}).` }, { status: 400 });
     }
-    if (currencyCode !== baseCurrencyCode && exchangeRate === 1) {
+    if (currencyCode !== baseCurrencyCode && rateText === '1') {
       return NextResponse.json({ error: `Enter the ${currencyCode} to ${baseCurrencyCode} exchange rate.` }, { status: 400 });
     }
     const baseAmount = multiplyDecimal8(amountText, currencyCode === baseCurrencyCode ? '1' : rateText);
