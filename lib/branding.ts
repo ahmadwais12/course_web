@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/client';
 
 /** Product / system display name. */
-export const APP_NAME = 'Pouyan';
+export const APP_NAME = 'Pouyan Education';
 
 /**
  * Full horizontal lockup (icon + wordmark). Prefer this in headers and splash.

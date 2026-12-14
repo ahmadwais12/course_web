@@ -17,6 +17,8 @@ type BrandLogoProps = {
   nameClassName?: string;
   /** Force square crop area (icon-style). Default is wide lockup. */
   square?: boolean;
+  /** Pin the logo palette when the surrounding surface has a fixed theme. */
+  themeOverride?: 'light' | 'dark';
 };
 
 /** Pouyan logo lockup from /public/logo. */
@@ -26,9 +28,10 @@ export default function BrandLogo({
   className,
   nameClassName,
   square = false,
+  themeOverride,
 }: BrandLogoProps) {
   const { resolvedTheme } = useTheme();
-  const mode = resolvedTheme === 'dark' ? 'dark' : 'light';
+  const mode = themeOverride ?? (resolvedTheme === 'dark' ? 'dark' : 'light');
 
   const src = useMemo(() => getLocalLogoPath(mode), [mode]);
 

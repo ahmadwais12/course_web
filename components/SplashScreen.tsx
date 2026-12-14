@@ -49,7 +49,7 @@ export default function SplashScreen() {
 
       <div className="df-splash__stage">
         <div className="df-splash__mark">
-          <BrandLogo size={64} showName={false} />
+          <BrandLogo size={64} showName={false} themeOverride="dark" />
         </div>
 
         <div className="df-splash__copy">

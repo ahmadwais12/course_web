@@ -12,8 +12,8 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: '#0f172a',
     icons: [
       {
-        src: '/logo/Pouyan-icon-filled-256.png',
-        sizes: '256x256',
+        src: '/logo/pouyan-icon.png',
+        sizes: '512x512',
         type: 'image/png',
       },
       {

@@ -109,8 +109,12 @@ export function buildRootMetadata(): Metadata {
     publisher: SEO.siteName,
     formatDetection: { email: false, address: false, telephone: false },
     icons: {
-      icon: [{ url: '/favicon.ico' }, { url: SEO.defaultOgImagePath, type: 'image/png' }],
-      apple: [{ url: SEO.defaultOgImagePath }],
+      icon: [
+        { url: '/favicon.ico' },
+        { url: '/logo/pouyan-icon-32.png', type: 'image/png', sizes: '32x32' },
+        { url: '/logo/pouyan-icon.png', type: 'image/png', sizes: '512x512' },
+      ],
+      apple: [{ url: '/apple-icon.png', sizes: '180x180', type: 'image/png' }],
     },
     openGraph: {
       title: SEO.defaultTitle,
