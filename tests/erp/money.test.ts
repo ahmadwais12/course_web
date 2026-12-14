@@ -6,7 +6,7 @@ import {
   formatCurrencyAmount,
   multiplyDecimal8,
   normalizeDecimal8,
-} from '../../lib/money.ts';
+} from '../../lib/money';
 
 describe('multi-currency decimal precision', () => {
   it('normalizes and rejects values beyond eight decimal places', () => {
