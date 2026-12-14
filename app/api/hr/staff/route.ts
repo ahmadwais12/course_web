@@ -39,6 +39,10 @@ type TeacherRow = {
   specialization: string | null;
   department_id: string | null;
   salary: number | null;
+  salary_currency_code: string | null;
+  salary_exchange_rate: number | null;
+  salary_base_amount: number | null;
+  salary_base_currency_code: string | null;
   status: string | null;
   join_date: string | null;
   contract_type: string | null;
@@ -67,7 +71,7 @@ export async function GET() {
         const query = admin
           .from('teachers')
           .select(
-            'id, profile_id, full_name, employee_code, email, phone, specialization, department_id, salary, status, join_date, contract_type, photo_url'
+            'id, profile_id, full_name, employee_code, email, phone, specialization, department_id, salary, salary_currency_code, salary_exchange_rate, salary_base_amount, salary_base_currency_code, status, join_date, contract_type, photo_url'
           )
           .order('join_date', { ascending: false });
         return tenantId ? query.eq('tenant_id', tenantId) : query;
