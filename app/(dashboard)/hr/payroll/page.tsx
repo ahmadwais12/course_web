@@ -24,6 +24,11 @@ type PayrollRow = {
   period: string;
   periodKey: string;
   basicSalary: number;
+  currencyCode: string;
+  baseCurrencyCode: string;
+  baseBasicSalary: number;
+  baseGrossSalary: number;
+  baseNetSalary: number;
   allowances: number;
   deductions: number;
   bonus: number;
@@ -43,6 +48,9 @@ type PayrollRun = {
   status: string;
   employeeCount: number;
   totalNet: number;
+  baseTotalNet: number;
+  currencyCode: string;
+  baseCurrencyCode: string;
 };
 
 type Summary = {
@@ -53,6 +61,7 @@ type Summary = {
   pending: number;
   paid: number;
   totalPaid: number;
+  baseCurrencyCode: string;
 };
 
 export default function HrPayrollPage() {
@@ -60,6 +69,7 @@ export default function HrPayrollPage() {
   const [runs, setRuns] = useState<PayrollRun[]>([]);
   const [periods, setPeriods] = useState<string[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
+  const [baseCurrencyCode, setBaseCurrencyCode] = useState('AFN');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [period, setPeriod] = useState('');
@@ -78,7 +88,8 @@ export default function HrPayrollPage() {
       setRows(Array.isArray(data.rows) ? data.rows : []);
       setRuns(Array.isArray(data.runs) ? data.runs : []);
       setPeriods(Array.isArray(data.periods) ? data.periods : []);
-      setSummary(data.summary ?? null);
+      setSummary(data.summary ? { ...data.summary, baseCurrencyCode: data.baseCurrencyCode || 'AFN' } : null);
+      setBaseCurrencyCode(data.baseCurrencyCode || 'AFN');
       setError(null);
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Failed to load payroll';
@@ -216,9 +227,9 @@ export default function HrPayrollPage() {
           align: 'right',
           render: (row) => (
             <div>
-              <div>{money(row.grossSalary || row.basicSalary + row.allowances + row.bonus + row.overtimePay)}</div>
+              <div>{money(row.grossSalary || row.basicSalary + row.allowances + row.bonus + row.overtimePay, row.currencyCode)}</div>
               <div className="text-[11px] text-muted-foreground">
-                Basic {money(row.basicSalary)} · Allow. {money(row.allowances)}
+                Basic {money(row.basicSalary, row.currencyCode)} · Allow. {money(row.allowances, row.currencyCode)}
               </div>
             </div>
           ),
@@ -227,13 +238,13 @@ export default function HrPayrollPage() {
           key: 'deductions',
           header: 'Deductions',
           align: 'right',
-          render: (row) => money(row.deductions),
+          render: (row) => money(row.deductions, row.currencyCode),
         },
         {
           key: 'netSalary',
           header: 'Net pay',
           align: 'right',
-          render: (row) => <span className="font-semibold">{money(row.netSalary)}</span>,
+          render: (row) => <span className="font-semibold">{money(row.netSalary, row.currencyCode)}</span>,
         },
         {
           key: 'paymentDate',
@@ -301,14 +312,14 @@ export default function HrPayrollPage() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
           label={`Net payroll · ${summary?.currentPeriodLabel ?? 'latest'}`}
-          value={summary ? money(summary.netPayroll) : '—'}
+          value={summary ? money(summary.netPayroll, baseCurrencyCode) : '—'}
           accent="blue"
         />
         <StatCard label="Employees on payroll" value={summary?.headcount ?? 0} accent="purple" />
         <StatCard label="Pending payslips" value={summary?.pending ?? 0} accent="gold" />
         <StatCard
           label="Total paid"
-          value={summary ? money(summary.totalPaid) : '—'}
+          value={summary ? money(summary.totalPaid, baseCurrencyCode) : '—'}
           hint={summary ? `${summary.paid} paid payslips` : undefined}
           accent="green"
         />
@@ -329,7 +340,7 @@ export default function HrPayrollPage() {
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="text-sm font-semibold">{money(run.totalNet)}</span>
+                  <span className="text-sm font-semibold">{money(run.baseTotalNet, run.baseCurrencyCode || baseCurrencyCode)}</span>
                   <StatusChip label={run.status} tone={statusToneFromValue(run.status)} />
                 </div>
               </div>
