@@ -6,6 +6,9 @@ type PaymentRow = {
   id: string;
   payment_number: string | null;
   amount: number | null;
+  currency_code: string | null;
+  exchange_rate: number | null;
+  base_amount: number | null;
   payment_date: string | null;
   payment_method: string | null;
   payment_type: string | null;
@@ -17,6 +20,9 @@ type ExpenseRow = {
   id: string;
   category: string;
   amount: number | null;
+  currency_code: string | null;
+  exchange_rate: number | null;
+  base_amount: number | null;
   expense_date: string | null;
   payment_method: string | null;
   status: string | null;
@@ -32,6 +38,9 @@ type JournalRow = {
   description: string | null;
   reference_type: string | null;
   total_debit: number | null;
+  currency_code: string | null;
+  exchange_rate: number | null;
+  base_total_debit: number | null;
   is_posted: boolean | null;
 };
 
@@ -43,31 +52,33 @@ export async function GET() {
     if (!auth.ok) return auth.response;
     const { admin, tenantId } = auth.session;
 
-    const [paymentsRes, expensesRes, journalsRes, studentsRes] = await Promise.all([
+    const [paymentsRes, expensesRes, journalsRes, studentsRes, tenantRes] = await Promise.all([
       (() => {
         const query = admin
           .from('payments')
-          .select('id, payment_number, amount, payment_date, payment_method, payment_type, status, student_id')
+          .select('id, payment_number, amount, currency_code, exchange_rate, base_amount, payment_date, payment_method, payment_type, status, student_id')
           .order('payment_date', { ascending: false });
         return tenantId ? query.eq('tenant_id', tenantId) : query;
       })(),
       (() => {
         const query = admin
           .from('expenses')
-          .select('id, category, amount, expense_date, payment_method, status, vendor, invoice_number, description')
+          .select('id, category, amount, currency_code, exchange_rate, base_amount, expense_date, payment_method, status, vendor, invoice_number, description')
           .order('expense_date', { ascending: false });
         return tenantId ? query.eq('tenant_id', tenantId) : query;
       })(),
       (() => {
         const query = admin
           .from('journals')
-          .select('id, journal_no, journal_date, description, reference_type, total_debit, is_posted')
+          .select('id, journal_no, journal_date, description, reference_type, total_debit, currency_code, exchange_rate, base_total_debit, is_posted')
           .order('journal_date', { ascending: false });
         return tenantId ? query.eq('tenant_id', tenantId) : query;
       })(),
       admin.from('students').select('id, full_name'),
+      tenantId ? admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle() : Promise.resolve({ data: null }),
     ]);
 
+    const baseCurrencyCode = tenantRes.data?.base_currency_code ?? 'AFN';
     const studentById = new Map(
       ((studentsRes.data ?? []) as StudentRow[]).map((row) => [row.id, str(row.full_name)])
     );
@@ -81,6 +92,9 @@ export async function GET() {
         party: row.student_id ? studentById.get(row.student_id) ?? 'Student' : 'Student',
         description: str(row.payment_type) ?? 'Fee payment',
         amount: num(row.amount),
+        currencyCode: row.currency_code || 'AFN',
+        baseAmount: row.base_amount == null ? num(row.amount) : num(row.base_amount),
+        baseCurrencyCode: baseCurrencyCode,
         method: str(row.payment_method),
         status: str(row.status) ?? 'completed',
       })),
@@ -92,6 +106,9 @@ export async function GET() {
         party: str(row.vendor) ?? 'Vendor',
         description: str(row.description) ?? row.category,
         amount: num(row.amount),
+        currencyCode: row.currency_code || 'AFN',
+        baseAmount: row.base_amount == null ? num(row.amount) : num(row.base_amount),
+        baseCurrencyCode: baseCurrencyCode,
         method: str(row.payment_method),
         status: str(row.status) ?? 'pending',
       })),
@@ -103,15 +120,19 @@ export async function GET() {
         party: str(row.reference_type) ?? 'General ledger',
         description: str(row.description) ?? 'Journal entry',
         amount: num(row.total_debit),
+        currencyCode: row.currency_code || 'AFN',
+        baseAmount: row.base_total_debit == null ? num(row.total_debit) : num(row.base_total_debit),
+        baseCurrencyCode: baseCurrencyCode,
         method: null,
         status: row.is_posted ? 'posted' : 'draft',
       })),
     ].sort((a, b) => String(b.date ?? '').localeCompare(String(a.date ?? '')));
 
     const sum = (type: 'receipt' | 'payment' | 'journal') =>
-      rows.filter((row) => row.type === type).reduce((total, row) => total + row.amount, 0);
+      rows.filter((row) => row.type === type).reduce((total, row) => total + row.baseAmount, 0);
 
     return NextResponse.json({
+      baseCurrencyCode,
       rows,
       summary: {
         receipts: rows.filter((row) => row.type === 'receipt').length,
