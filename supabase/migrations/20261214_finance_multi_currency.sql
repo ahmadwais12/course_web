@@ -1,6 +1,11 @@
 -- Multi-currency foundation for tenant finance.
 -- Amount columns retain exact decimal arithmetic with 8 fractional digits.
 -- Historical rows are treated as AFN because the legacy UI recorded AFN only.
+-- These views depend on columns whose numeric scale is widened below; recreate them
+-- as security-invoker views and aggregate payment values in the tenant base currency.
+drop view if exists public.overdue_invoices;
+drop view if exists public.student_payment_summary;
+
 alter table public.tenants
   add column if not exists base_currency_code text not null default 'AFN';
 
@@ -173,3 +178,51 @@ alter table public.purchase_orders
   alter column tax_amount type numeric(24,8) using tax_amount::numeric(24,8),
   alter column shipping_cost type numeric(24,8) using shipping_cost::numeric(24,8),
   alter column total_amount type numeric(24,8) using total_amount::numeric(24,8);
+
+-- Recreate finance views after widening their source monetary columns.
+create view public.overdue_invoices
+with (security_invoker = true)
+as
+select
+  i.id,
+  i.invoice_number,
+  i.student_id,
+  s.full_name as student_name,
+  i.amount,
+  i.currency_code,
+  i.exchange_rate,
+  i.base_amount,
+  i.base_currency_code,
+  i.due_date,
+  i.status,
+  current_date - i.due_date as days_overdue
+from public.invoices i
+left join public.students s on s.id = i.student_id
+where i.due_date < current_date
+  and i.status = any (array['Pending'::text, 'Overdue'::text])
+order by i.due_date;
+
+create view public.student_payment_summary
+with (security_invoker = true)
+as
+select
+  s.id as student_id,
+  s.full_name,
+  s.student_code,
+  s.total_fees,
+  s.paid_amount,
+  s.outstanding_balance,
+  t.base_currency_code,
+  count(p.id) as total_payments,
+  sum(p.base_amount) as total_paid
+from public.students s
+left join public.tenants t on t.id = s.tenant_id
+left join public.payments p
+  on p.student_id = s.id
+  and p.status = 'completed'::text
+group by
+  s.id, s.full_name, s.student_code, s.total_fees, s.paid_amount,
+  s.outstanding_balance, t.base_currency_code;
+
+revoke all on public.overdue_invoices, public.student_payment_summary from anon;
+grant select on public.overdue_invoices, public.student_payment_summary to authenticated, service_role;
