@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     const from = params.get('from')?.trim().toUpperCase();
     const to = params.get('to')?.trim().toUpperCase();
     const date = params.get('date') || new Date().toISOString().slice(0, 10);
-    const parsedRateDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(date) ? new Date(`${date}T00:00:00.000Z`) : null;
+    const parsedRateDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00.000Z`) : null;
     if (!parsedRateDate || Number.isNaN(parsedRateDate.valueOf()) || parsedRateDate.toISOString().slice(0, 10) !== date) {
       return NextResponse.json({ error: 'A valid exchange-rate date is required.' }, { status: 400 });
     }
