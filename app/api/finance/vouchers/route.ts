@@ -75,7 +75,7 @@ export async function GET() {
         return tenantId ? query.eq('tenant_id', tenantId) : query;
       })(),
       admin.from('students').select('id, full_name'),
-      tenantId ? admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle() : Promise.resolve({ data: null }),
+      tenantId ? admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle() : Promise.resolve({ data: null, error: null }),
     ]);
 
     const baseCurrencyCode = tenantRes.data?.base_currency_code ?? 'AFN';
