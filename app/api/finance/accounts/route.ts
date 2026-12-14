@@ -14,7 +14,7 @@ type AccountRow = {
   display_order: number | null;
 };
 
-type FlowRow = { amount: number | null; base_amount: number | null; payment_method: string | null };
+type FlowRow = { amount: number | null; base_amount: number | null; payment_method: string | null; status: string | null };
 
 export async function GET() {
   try {
