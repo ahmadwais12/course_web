@@ -115,11 +115,11 @@ The live Supabase migration history returned empty, while the repository contain
 
 ## Changes made on this GitHub branch
 
-- `lib/dashboard-api.ts`: no metadata role fallback; requires a real active profile and tenant for ordinary staff; adds platform-admin and tenant-admin guards.
+- `lib/dashboard-api.ts`: no metadata role fallback; requires `is_active = true` and a tenant for ordinary staff; adds platform-admin and tenant-admin guards.
 - `lib/business-access.ts`: platform-role check before returning service-role access.
 - `lib/supabase/admin.ts`: server-only module; removes public-prefixed service key fallback.
-- `proxy.ts`: fails closed on session-validation errors; fixes JWT issued-at unit conversion.
-- `app/api/payments/route.ts`: explicit read authorization and tenant scoping; finance role and student tenant validation; client status ignored; pending payment handling.
+- `proxy.ts`: fails closed on session-validation errors and unset/inactive account status; fixes JWT issued-at unit conversion.
+- `app/api/payments/route.ts`: explicit payment-view and payment-create permission checks, tenant scoping, student tenant validation, client status ignored, and pending online-payment handling.
 - `app/api/users/route.ts`: tenant-admin authorization, tenant-scoped list/create, role tenant validation.
 - `app/api/users/[id]/route.ts`: tenant-admin authorization and target/role tenant checks.
 - `app/api/roles/route.ts`, `app/api/permissions/route.ts`, ID routes: authenticated catalog reads and platform-admin writes.
