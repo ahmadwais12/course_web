@@ -74,7 +74,7 @@ export async function GET() {
           .order('journal_date', { ascending: false });
         return tenantId ? query.eq('tenant_id', tenantId) : query;
       })(),
-      admin.from('students').select('id, full_name'),
+      (() => { const query = admin.from('students').select('id, full_name'); return tenantId ? query.eq('tenant_id', tenantId) : query; })(),
       tenantId ? admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle() : Promise.resolve({ data: null, error: null }),
     ]);
 
@@ -129,17 +129,17 @@ export async function GET() {
     ].sort((a, b) => String(b.date ?? '').localeCompare(String(a.date ?? '')));
 
     const sum = (type: 'receipt' | 'payment' | 'journal') =>
-      rows.filter((row) => row.type === type).reduce((total, row) => total + row.baseAmount, 0);
+      rows.filter((row) => row.type === type && (type === 'receipt' ? row.status === 'completed' : type === 'payment' ? row.status === 'paid' : row.status === 'posted')).reduce((total, row) => total + row.baseAmount, 0);
 
     return NextResponse.json({
       baseCurrencyCode,
       rows,
       summary: {
-        receipts: rows.filter((row) => row.type === 'receipt').length,
+        receipts: rows.filter((row) => row.type === 'receipt' && row.status === 'completed').length,
         receiptValue: sum('receipt'),
-        payments: rows.filter((row) => row.type === 'payment').length,
+        payments: rows.filter((row) => row.type === 'payment' && row.status === 'paid').length,
         paymentValue: sum('payment'),
-        journals: rows.filter((row) => row.type === 'journal').length,
+        journals: rows.filter((row) => row.type === 'journal' && row.status === 'posted').length,
       },
     });
   } catch (error: unknown) {
