@@ -51,7 +51,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Payment entry permission required' }, { status: 403 });
       }
     }
-    const tenantId = profileTenantId ?? (typeof body.tenant_id === 'string' ? body.tenant_id : null);
+    const tenantId = profileTenantId ?? (isPlatformUser && typeof body.tenant_id === 'string' ? body.tenant_id : null);
     if (!tenantId) return NextResponse.json({ error: 'Select an organization for this payment' }, { status: 400 });
 
     const studentId = String(body.student_id ?? body.studentId ?? '').trim();
@@ -72,6 +72,7 @@ export async function POST(request: Request) {
     const { data: tenantCurrency, error: tenantCurrencyError } = await admin
       .from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle();
     if (tenantCurrencyError) return NextResponse.json({ error: 'Unable to load organization base currency.' }, { status: 503 });
+    if (!tenantCurrency) return NextResponse.json({ error: 'Organization not found.' }, { status: 404 });
     const baseCurrencyCode = tenantCurrency?.base_currency_code || 'AFN';
     if (currencyCode === baseCurrencyCode && compareDecimal8(exchangeRateText, '1') !== 0) {
       return NextResponse.json({ error: `Exchange rate must be 1 for base currency ${baseCurrencyCode}.` }, { status: 400 });
