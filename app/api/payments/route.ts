@@ -5,12 +5,16 @@ import { notifyGuardiansForStudent } from '@/lib/guardian-notify';
 
 export async function GET() {
   try {
-    const supabase = await createClient();
-    const { data, error } = await supabase
+    const auth = await requireDashboardUser();
+    if (!auth.ok) return auth.response;
+    const { admin, tenantId, isPlatformUser } = auth.session;
+    let query = admin
       .from('payments')
-      .select('id, payment_number, amount, payment_method, payment_date, payment_type, status, student_id')
+      .select('id, payment_number, amount, payment_method, payment_date, payment_type, status, student_id, tenant_id')
       .order('payment_date', { ascending: false })
       .limit(100);
+    if (!isPlatformUser && tenantId) query = query.eq('tenant_id', tenantId);
+    const { data, error } = await query;
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
