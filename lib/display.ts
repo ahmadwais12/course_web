@@ -1,14 +1,17 @@
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-export function money(value: number | null | undefined, currency = 'AFN') {
+export function money(value: number | string | null | undefined, currency = 'AFN') {
   const amount = Number(value ?? 0);
-  return `${currency} ${amount.toLocaleString('en-US', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
+  if (!Number.isFinite(amount)) return `${currency} —`;
+  const code = currency.toUpperCase();
+  const fractionDigits = code === 'AFN' ? 0 : code === 'USD' ? 2 : 2;
+  return `${code} ${amount.toLocaleString('en-US', {
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
   })}`;
 }
 
-export function compactMoney(value: number | null | undefined, currency = 'AFN') {
+export function compactMoney(value: number | string | null | undefined, currency = 'AFN') {
   const amount = Number(value ?? 0);
   if (Math.abs(amount) >= 1_000_000) return `${currency} ${(amount / 1_000_000).toFixed(1)}M`;
   if (Math.abs(amount) >= 1_000) return `${currency} ${(amount / 1_000).toFixed(1)}k`;
