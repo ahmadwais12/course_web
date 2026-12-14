@@ -7,6 +7,8 @@ type PaymentRow = {
   payment_number: string | null;
   student_id: string | null;
   amount: number | null;
+  currency_code: string | null;
+  base_amount: number | null;
   payment_method: string | null;
   payment_date: string | null;
   payment_type: string | null;
@@ -29,19 +31,21 @@ export async function GET() {
     if (!auth.ok) return auth.response;
     const { admin, tenantId } = auth.session;
 
-    const [paymentsRes, studentsRes] = await Promise.all([
+    const [paymentsRes, studentsRes, tenantRes] = await Promise.all([
       (() => {
         const query = admin
           .from('payments')
           .select(
-            'id, payment_number, student_id, amount, payment_method, payment_date, payment_type, reference_number, status, notes'
+            'id, payment_number, student_id, amount, currency_code, base_amount, payment_method, payment_date, payment_type, reference_number, status, notes'
           )
           .order('payment_date', { ascending: false });
         return tenantId ? query.eq('tenant_id', tenantId) : query;
       })(),
       admin.from('students').select('id, full_name, student_code'),
+      tenantId ? admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle() : Promise.resolve({ data: null }),
     ]);
 
+    const baseCurrencyCode = tenantRes.data?.base_currency_code ?? 'AFN';
     const payments = (paymentsRes.data ?? []) as PaymentRow[];
     const byStudent = new Map(
       ((studentsRes.data ?? []) as StudentRow[]).map((row) => [row.id, row])
@@ -56,6 +60,8 @@ export async function GET() {
         studentName: str(student?.full_name) ?? 'Unassigned student',
         studentCode: str(student?.student_code),
         amount: num(row.amount),
+        currencyCode: row.currency_code || 'AFN',
+        baseAmount: row.base_amount == null ? num(row.amount) : num(row.base_amount),
         method: str(row.payment_method) ?? 'other',
         type: str(row.payment_type) ?? 'fee',
         referenceNumber: str(row.reference_number),
@@ -77,14 +83,15 @@ export async function GET() {
     for (const row of rows) {
       const key = String(row.date ?? '').slice(0, 7);
       const index = monthIndex.get(key);
-      if (index !== undefined) months[index].income += row.amount;
-      methodTotals.set(row.method, (methodTotals.get(row.method) ?? 0) + row.amount);
+      if (index !== undefined) months[index].income += row.baseAmount;
+      methodTotals.set(row.method, (methodTotals.get(row.method) ?? 0) + row.baseAmount);
     }
 
-    const total = rows.reduce((sum, row) => sum + row.amount, 0);
+    const total = rows.reduce((sum, row) => sum + row.baseAmount, 0);
     const thisMonth = months[months.length - 1]?.income ?? 0;
 
     return NextResponse.json({
+      baseCurrencyCode,
       rows,
       months,
       methods: [...methodTotals.entries()].map(([method, value]) => ({ method, value })),
