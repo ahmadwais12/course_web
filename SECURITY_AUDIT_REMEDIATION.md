@@ -54,7 +54,7 @@ Confirmed policy examples in the live database included:
 
 **Changes committed to this branch:** a staging migration draft introduces private tenant/role helper functions and replaces policies for users, businesses, students, payments, parents, parent-student links, attendance, employee leave, salaries, role catalog, and role assignments. The draft uses both USING and WITH CHECK for write policies and narrows student/guardian/payment access.
 
-**Important:** the migration is not applied. It must be reviewed against actual production data and tested with at least two tenants, platform admins, tenant admins, teachers, cashiers, students, and guardians before deployment. The branch-role/branch-access model is not yet enforced by these policies.
+**Important:** the migration is not applied. It must be reviewed against actual production data and tested with at least two tenants, platform admins, tenant admins, teachers, cashiers, students, and guardians before deployment. The branch-role/branch-access model is not yet enforced by these policies. The new module-aware write guards are tenant-wide; they do not yet constrain a branch manager or teacher to specific branch_id records.
 
 ### P0 — Storage policy and public buckets
 
@@ -77,6 +77,7 @@ The live `storage.objects` policy list showed a single policy named `avatars_all
 - Twelve SELECT policies use `USING (true)`. Some may be intentional reference catalogs, but each must be classified. Business directory is now replaced in the draft. Review public catalog data versus internal role mappings, forum data, and tenant-specific lookup data.
 - Do not treat every policy with a null `with_check` field as automatically vulnerable: for UPDATE/ALL PostgreSQL can use the USING expression as the implicit WITH CHECK. Still make write policies explicit where practical and verify ownership cannot be changed.
 - Replace deprecated `auth.role()` usage and use `TO authenticated` plus actual ownership/tenant predicates.
+- The migration adds restrictive INSERT/UPDATE/DELETE guards to legacy tenant-wide `FOR ALL` policies, using module role allowlists. This is a write-side guard only; SELECT policies still need per-table and per-field review. Some portal write flows may need secure RPCs before the stricter policy set can be applied.
 
 ### Tenant and branch data model
 - 48 tables lack `tenant_id`; some are intentionally platform/global (plans, business types, permission catalog, role pivots, etc.). Operational tables such as grades, attendance, schedules, progress, assignments, resources, parent messages, recruitment, and exam results need tenant ownership either directly or through a verified parent relation.
@@ -122,7 +123,7 @@ The live Supabase migration history returned empty, while the repository contain
 - `app/api/users/route.ts`: tenant-admin authorization, tenant-scoped list/create, role tenant validation.
 - `app/api/users/[id]/route.ts`: tenant-admin authorization and target/role tenant checks.
 - `app/api/roles/route.ts`, `app/api/permissions/route.ts`, ID routes: authenticated catalog reads and platform-admin writes.
-- `supabase/migrations/20261214_tenant_isolation_and_rbac_hardening.sql`: reviewed migration draft; not applied to Supabase. It also hardens public SECURITY DEFINER function search_path/execute grants and switches eight sensitive views to security-invoker mode.
+- `supabase/migrations/20261214_tenant_isolation_and_rbac_hardening.sql`: reviewed migration draft; not applied to Supabase. It also hardens public SECURITY DEFINER function search_path/execute grants, switches eight sensitive views to security-invoker mode, and adds restrictive module-role write guards.
 
 ## Required validation before production
 
