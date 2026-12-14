@@ -94,9 +94,22 @@ export async function POST(request: Request) {
       .eq('id', studentId)
       .eq('tenant_id', tenantId)
       .maybeSingle();
-    if (student) {
+    const isSettledImmediately = ['cash', 'bank'].includes(method);
+    if (student && isSettledImmediately) {
       const paid = Number((student as { paid_amount?: number | null }).paid_amount ?? 0) + amount;
-      await admin.from('students').update({ paid_amount: paid }).eq('id', studentId);
+      const { error: totalError } = await admin
+        .from('students')
+        .update({ paid_amount: paid })
+        .eq('id', studentId)
+        .eq('tenant_id', tenantId);
+      if (totalError) {
+        // The payment row remains the source of truth; report a reconciliation
+        // warning instead of silently pretending the denormalized total changed.
+        return NextResponse.json(
+          { ok: true, id: data.id, warning: 'Payment recorded; student balance summary requires reconciliation' },
+          { status: 201 }
+        );
+      }
     }
 
     try {
@@ -105,13 +118,15 @@ export async function POST(request: Request) {
         admin,
         studentId,
         channel: 'payment',
-        title: 'Payment received',
-        message: `A payment of ${amount} was recorded for ${name} (${paymentNumber}).`,
+        title: isSettledImmediately ? 'Payment received' : 'Payment submitted for verification',
+        message: isSettledImmediately
+          ? `A payment of ${amount} was recorded for ${name} (${paymentNumber}).`
+          : `A payment of ${amount} was submitted for ${name} (${paymentNumber}) and is awaiting verification.`,
         actionUrl: '/guardian/finance',
         data: { payment_id: data.id, amount, payment_number: paymentNumber },
       });
     } catch {
-      /* never block payment */
+      /* notification failure must not roll back a recorded payment */
     }
 
     return NextResponse.json({ ok: true, id: data.id }, { status: 201 });
