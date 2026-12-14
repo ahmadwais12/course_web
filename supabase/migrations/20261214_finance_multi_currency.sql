@@ -226,3 +226,36 @@ group by
 
 revoke all on public.overdue_invoices, public.student_payment_summary from anon;
 grant select on public.overdue_invoices, public.student_payment_summary to authenticated, service_role;
+
+-- Other monetary fields used by course billing, discounts, installments and invoices.
+alter table public.course_details
+  alter column tuition_fee type numeric(24,8) using tuition_fee::numeric(24,8),
+  alter column registration_fee type numeric(24,8) using registration_fee::numeric(24,8);
+
+alter table public.course_applications
+  alter column discount_amount type numeric(24,8) using discount_amount::numeric(24,8),
+  alter column final_fee type numeric(24,8) using final_fee::numeric(24,8);
+
+alter table public.courses
+  alter column promotion_price type numeric(24,8) using promotion_price::numeric(24,8);
+
+alter table public.discounts
+  alter column value type numeric(24,8) using value::numeric(24,8),
+  alter column min_purchase_amount type numeric(24,8) using min_purchase_amount::numeric(24,8),
+  alter column max_discount_amount type numeric(24,8) using max_discount_amount::numeric(24,8);
+
+alter table public.promotions
+  alter column value type numeric(24,8) using value::numeric(24,8),
+  alter column min_purchase_amount type numeric(24,8) using min_purchase_amount::numeric(24,8),
+  alter column max_discount_amount type numeric(24,8) using max_discount_amount::numeric(24,8);
+
+alter table public.installment_plans
+  alter column amount type numeric(24,8) using amount::numeric(24,8),
+  alter column late_fee type numeric(24,8) using late_fee::numeric(24,8);
+
+alter table public.invoice_items
+  alter column unit_price type numeric(24,8) using unit_price::numeric(24,8),
+  alter column total type numeric(24,8) using total::numeric(24,8);
+
+alter table public.finance
+  alter column amount type numeric(24,8) using amount::numeric(24,8);
