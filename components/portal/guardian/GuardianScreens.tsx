@@ -47,8 +47,6 @@ import type {
   PortalPayment,
 } from '@/lib/portal-types';
 
-const CURRENCY = 'AFN';
-
 export function GuardianGate({
   children,
 }: {
@@ -287,7 +285,7 @@ export function GuardianDashboardScreen() {
                         Outstanding
                       </p>
                       <p className="text-sm font-bold text-foreground">
-                        {formatMoney(child.outstandingBalance, CURRENCY)}
+                        {formatMoney(child.outstandingBalance, baseCurrencyCode)}
                       </p>
                     </div>
                   </div>
@@ -469,6 +467,7 @@ export function GuardianAttendanceScreen() {
   return (
     <GuardianGate>
       {(data) => {
+        const baseCurrencyCode = data.baseCurrencyCode || 'AFN';
         const children = visibleChildren(data, selected);
         return (
           <div className="space-y-4 p-1">
@@ -777,13 +776,13 @@ export function GuardianFinanceScreen() {
             key: 'total',
             header: 'Total',
             align: 'right',
-            render: (row) => formatMoney(row.totalAmount, CURRENCY),
+            render: (row) => formatMoney(row.totalAmount, row.currencyCode),
           },
           {
             key: 'paid',
             header: 'Paid',
             align: 'right',
-            render: (row) => formatMoney(row.paidAmount, CURRENCY),
+            render: (row) => formatMoney(row.paidAmount, row.currencyCode),
           },
           {
             key: 'outstanding',
@@ -797,7 +796,7 @@ export function GuardianFinanceScreen() {
                     : 'font-semibold'
                 }
               >
-                {formatMoney(row.outstandingAmount, CURRENCY)}
+                {formatMoney(row.outstandingAmount, row.currencyCode)}
               </span>
             ),
           },
@@ -837,7 +836,7 @@ export function GuardianFinanceScreen() {
             key: 'amount',
             header: 'Amount',
             align: 'right',
-            render: (row) => formatMoney(row.amount, CURRENCY),
+            render: (row) => formatMoney(row.amount, row.currencyCode),
           },
           {
             key: 'status',
@@ -883,7 +882,7 @@ export function GuardianFinanceScreen() {
                   children
                     .filter(childCanFinancial)
                     .reduce((sum, child) => sum + Math.max(0, child.outstandingBalance), 0),
-                  CURRENCY
+                  baseCurrencyCode
                 )}
                 accent="gold"
               />
@@ -893,7 +892,7 @@ export function GuardianFinanceScreen() {
                   children
                     .filter(childCanFinancial)
                     .reduce((sum, child) => sum + child.finance.totals.overdue, 0),
-                  CURRENCY
+                  baseCurrencyCode
                 )}
                 accent="purple"
               />
@@ -903,7 +902,7 @@ export function GuardianFinanceScreen() {
                   children
                     .filter(childCanFinancial)
                     .reduce((sum, child) => sum + child.finance.totals.paid, 0),
-                  CURRENCY
+                  baseCurrencyCode
                 )}
                 accent="green"
               />
