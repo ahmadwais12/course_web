@@ -20,11 +20,13 @@ export async function GET() {
     let { data: profiles, error } = await usersQuery;
 
     if (error && /deleted_at/i.test(error.message)) {
-      const retry = await supabase
+      let retryQuery = supabase
         .from('users')
         .select('id, email, full_name, phone, role, is_active, tenant_id, created_at, avatar_url')
         .order('created_at', { ascending: false })
         .limit(200);
+      if (!access.session.isPlatformUser) retryQuery = retryQuery.eq('tenant_id', access.session.tenantId);
+      const retry = await retryQuery;
       profiles = retry.data;
       error = retry.error;
     }
