@@ -3,6 +3,8 @@ import { requireDashboardUser, dashboardError } from '@/lib/dashboard-api';
 import { notifyGuardiansForStudent } from '@/lib/guardian-notify';
 import { loadUserAbilities } from '@/lib/abilities-server';
 import { randomUUID } from 'crypto';
+import { DECIMAL_8_PATTERN, compareDecimal8, isPositiveDecimal8, multiplyDecimal8, normalizeDecimal8, subtractDecimal8 } from '@/lib/money';
+
 
 export async function GET() {
   try {
@@ -18,7 +20,7 @@ export async function GET() {
     }
     let query = admin
       .from('payments')
-      .select('id, payment_number, amount, payment_method, payment_date, payment_type, status, student_id, tenant_id')
+      .select('id, payment_number, amount, currency_code, exchange_rate, base_amount, base_currency_code, payment_method, payment_date, payment_type, status, student_id, tenant_id')
       .order('payment_date', { ascending: false })
       .limit(100);
     if (!isPlatformUser && tenantId) query = query.eq('tenant_id', tenantId);
@@ -49,27 +51,58 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Payment entry permission required' }, { status: 403 });
       }
     }
-    const tenantId = profileTenantId ?? (typeof body.tenant_id === 'string' ? body.tenant_id : null);
+    const tenantId = profileTenantId ?? (isPlatformUser && typeof body.tenant_id === 'string' ? body.tenant_id : null);
     if (!tenantId) return NextResponse.json({ error: 'Select an organization for this payment' }, { status: 400 });
 
     const studentId = String(body.student_id ?? body.studentId ?? '').trim();
-    const amount = Number(body.amount);
+    const amountText = normalizeDecimal8(body.amount) ?? '';
+    const amount = Number(amountText);
+    const currencyCode = String(body.currency_code ?? body.currencyCode ?? 'AFN').trim().toUpperCase();
+    const exchangeRateText = normalizeDecimal8(body.exchange_rate ?? body.exchangeRate ?? '1') ?? '';
+    const exchangeRate = Number(exchangeRateText);
     if (!studentId) {
       return NextResponse.json({ error: 'student_id is required' }, { status: 400 });
     }
-    if (!Number.isFinite(amount) || amount <= 0) {
-      return NextResponse.json({ error: 'A positive amount is required' }, { status: 400 });
+    if (!DECIMAL_8_PATTERN.test(amountText) || !isPositiveDecimal8(amountText) || !Number.isFinite(amount)) {
+      return NextResponse.json({ error: 'Amount must be positive and have no more than 8 decimal places.' }, { status: 400 });
     }
+    if (!/^[A-Z]{3}$/.test(currencyCode) || !DECIMAL_8_PATTERN.test(exchangeRateText) || !isPositiveDecimal8(exchangeRateText) || !Number.isFinite(exchangeRate)) {
+      return NextResponse.json({ error: 'Choose a valid currency and a positive exchange rate (up to 8 decimals).' }, { status: 400 });
+    }
+    const { data: tenantCurrency, error: tenantCurrencyError } = await admin
+      .from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle();
+    if (tenantCurrencyError) return NextResponse.json({ error: 'Unable to load organization base currency.' }, { status: 503 });
+    if (!tenantCurrency) return NextResponse.json({ error: 'Organization not found.' }, { status: 404 });
+    const baseCurrencyCode = tenantCurrency?.base_currency_code || 'AFN';
+    if (currencyCode === baseCurrencyCode && compareDecimal8(exchangeRateText, '1') !== 0) {
+      return NextResponse.json({ error: `Exchange rate must be 1 for base currency ${baseCurrencyCode}.` }, { status: 400 });
+    }
+    if (currencyCode !== baseCurrencyCode && compareDecimal8(exchangeRateText, '1') === 0) {
+      return NextResponse.json({ error: `Enter the ${currencyCode} to ${baseCurrencyCode} exchange rate.` }, { status: 400 });
+    }
+    const baseAmount = multiplyDecimal8(amountText, currencyCode === baseCurrencyCode ? '1' : exchangeRateText);
 
     const paymentDate = String(body.payment_date ?? body.paymentDate ?? new Date().toISOString().slice(0, 10)).slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(paymentDate) || Number.isNaN(Date.parse(paymentDate))) {
+    const parsedPaymentDate = /^\d{4}-\d{2}-\d{2}$/.test(paymentDate) ? new Date(`${paymentDate}T00:00:00.000Z`) : null;
+    if (!parsedPaymentDate || Number.isNaN(parsedPaymentDate.valueOf()) || parsedPaymentDate.toISOString().slice(0, 10) !== paymentDate) {
       return NextResponse.json({ error: 'A valid payment date is required' }, { status: 400 });
+    }
+    const invoiceId = typeof body.invoice_id === 'string' && body.invoice_id.trim() ? body.invoice_id.trim() : null;
+    if (invoiceId) {
+      const { data: invoice, error: invoiceError } = await admin.from('invoices').select('id, base_amount, base_paid_amount, base_outstanding_amount').eq('id', invoiceId).eq('tenant_id', tenantId).eq('student_id', studentId).maybeSingle();
+      if (invoiceError) return NextResponse.json({ error: 'Unable to verify the selected invoice.' }, { status: 503 });
+      if (!invoice) return NextResponse.json({ error: 'The selected invoice does not belong to this student and organization.' }, { status: 400 });
+      const calculatedOutstanding = subtractDecimal8(String(invoice.base_amount ?? '0'), String(invoice.base_paid_amount ?? '0'));
+      const invoiceOutstanding = normalizeDecimal8(invoice.base_outstanding_amount) ?? (calculatedOutstanding.startsWith('-') ? '0' : calculatedOutstanding);
+      if (!isPositiveDecimal8(invoiceOutstanding)) return NextResponse.json({ error: 'The selected invoice has no outstanding balance.' }, { status: 400 });
+      if (compareDecimal8(baseAmount, invoiceOutstanding) > 0) return NextResponse.json({ error: 'Payment amount exceeds the invoice outstanding balance in the organization base currency.' }, { status: 400 });
     }
     const paymentNumber = `PAY-${randomUUID().replace(/-/g, '').slice(0, 12).toUpperCase()}`;
     const method = String(body.payment_method ?? body.paymentMethod ?? 'cash').toLowerCase();
     if (!['cash', 'bank', 'hesabpay', 'card', 'transfer'].includes(method)) {
       return NextResponse.json({ error: 'Unsupported payment method' }, { status: 400 });
     }
+    const isSettledImmediately = !['hesabpay', 'card', 'transfer'].includes(method);
     const { data: studentRecord, error: studentLookupError } = await admin
       .from('students')
       .select('id, full_name')
@@ -82,8 +115,13 @@ export async function POST(request: Request) {
     const payload: Record<string, unknown> = {
       tenant_id: tenantId,
       student_id: studentId,
+      invoice_id: invoiceId,
       payment_number: paymentNumber,
-      amount,
+      amount: amountText,
+      currency_code: currencyCode,
+      exchange_rate: currencyCode === baseCurrencyCode ? '1' : exchangeRateText,
+      base_amount: baseAmount,
+      base_currency_code: baseCurrencyCode,
       payment_method: method,
       payment_type: body.payment_type || body.paymentType || 'fee',
       payment_date: paymentDate,
@@ -93,48 +131,27 @@ export async function POST(request: Request) {
       notes: body.notes || null,
     };
 
-    const { data, error } = await admin.from('payments').insert(payload).select('id, amount').single();
+    const { data, error } = await admin.from('payments').insert(payload).select('id, amount, currency_code, exchange_rate, base_amount, base_currency_code').single();
     if (error) {
+      if (error.message.toLowerCase().includes('remaining invoice balance')) {
+        return NextResponse.json({ error: 'Another payment has already reduced this invoice balance. Refresh and enter the remaining amount.' }, { status: 409 });
+      }
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    // Legacy denormalized total; reconciliation with ledger is still required.
-    const { data: student } = await admin
-      .from('students')
-      .select('id, full_name, paid_amount')
-      .eq('id', studentId)
-      .eq('tenant_id', tenantId)
-      .maybeSingle();
-    const isSettledImmediately = ['cash', 'bank'].includes(method);
-    if (student && isSettledImmediately) {
-      const paid = Number((student as { paid_amount?: number | null }).paid_amount ?? 0) + amount;
-      const { error: totalError } = await admin
-        .from('students')
-        .update({ paid_amount: paid })
-        .eq('id', studentId)
-        .eq('tenant_id', tenantId);
-      if (totalError) {
-        // The payment row remains the source of truth; report a reconciliation
-        // warning instead of silently pretending the denormalized total changed.
-        return NextResponse.json(
-          { ok: true, id: data.id, warning: 'Payment recorded; student balance summary requires reconciliation' },
-          { status: 201 }
-        );
-      }
-    }
-
+    // Database triggers maintain invoice and student base-currency balances from posted payments.
     try {
-      const name = (student as { full_name?: string | null } | null)?.full_name || 'Student';
+      const name = studentRecord.full_name || 'Student';
       await notifyGuardiansForStudent({
         admin,
         studentId,
         channel: 'payment',
         title: isSettledImmediately ? 'Payment received' : 'Payment submitted for verification',
         message: isSettledImmediately
-          ? `A payment of ${amount} was recorded for ${name} (${paymentNumber}).`
-          : `A payment of ${amount} was submitted for ${name} (${paymentNumber}) and is awaiting verification.`,
+          ? `A payment of ${amountText} ${currencyCode} was recorded for ${name} (${paymentNumber}).`
+          : `A payment of ${amountText} ${currencyCode} was submitted for ${name} (${paymentNumber}) and is awaiting verification.`,
         actionUrl: '/guardian/finance',
-        data: { payment_id: data.id, amount, payment_number: paymentNumber },
+        data: { payment_id: data.id, amount: amountText, currency_code: currencyCode, payment_number: paymentNumber },
       });
     } catch {
       /* notification failure must not roll back a recorded payment */

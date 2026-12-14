@@ -88,6 +88,12 @@ type InvoiceRow = {
   invoice_number: string;
   amount: number | null;
   total_amount: number | null;
+  currency_code: string | null;
+  exchange_rate: number | null;
+  base_amount: number | null;
+  base_paid_amount: number | null;
+  base_outstanding_amount: number | null;
+  base_currency_code: string | null;
   paid_amount: number | null;
   outstanding_amount: number | null;
   issue_date: string | null;
@@ -99,6 +105,9 @@ type PaymentRow = {
   id: string;
   payment_number: string;
   amount: number | null;
+  currency_code: string | null;
+  base_amount: number | null;
+  base_currency_code: string | null;
   payment_date: string | null;
   payment_method: string | null;
   payment_type: string | null;
@@ -139,14 +148,14 @@ function financeTotals(invoices: PortalInvoice[]) {
   const today = new Date().toISOString().slice(0, 10);
   return invoices.reduce(
     (acc, invoice) => {
-      acc.billed += invoice.totalAmount;
-      acc.paid += invoice.paidAmount;
-      acc.outstanding += Math.max(0, invoice.outstandingAmount);
+      acc.billed += invoice.baseAmount;
+      acc.paid += invoice.basePaidAmount;
+      acc.outstanding += Math.max(0, invoice.baseOutstandingAmount);
       if (
         invoice.status === 'overdue' ||
-        (invoice.dueDate && invoice.dueDate < today && invoice.outstandingAmount > 0)
+        (invoice.dueDate && invoice.dueDate < today && invoice.baseOutstandingAmount > 0)
       ) {
-        acc.overdue += Math.max(0, invoice.outstandingAmount);
+        acc.overdue += Math.max(0, invoice.baseOutstandingAmount);
       }
       return acc;
     },
@@ -191,9 +200,17 @@ export async function GET() {
     );
   }
 
+  const tenantId = guardian?.tenant_id || user.tenantId;
+  const { data: tenantCurrency, error: tenantCurrencyError } = tenantId
+    ? await admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle()
+    : { data: null, error: null };
+  if (tenantCurrencyError) return NextResponse.json({ error: 'Unable to load organization currency.' }, { status: 503 });
+  const baseCurrencyCode = tenantCurrency?.base_currency_code ?? 'AFN';
+
   const empty: PortalGuardianData = {
     portal: 'guardian',
     profile,
+    baseCurrencyCode,
     guardian: null,
     children: [],
     announcements: [],
@@ -236,7 +253,6 @@ export async function GET() {
     });
   }
 
-  const tenantId = guardian.tenant_id || user.tenantId;
   const announcementQuery = admin
     .from('announcements')
     .select(
@@ -306,7 +322,7 @@ export async function GET() {
           safeRows<InvoiceRow>(
             admin
               .from('invoices')
-              .select('id, invoice_number, amount, total_amount, paid_amount, outstanding_amount, issue_date, due_date, status, description')
+              .select('id, invoice_number, amount, total_amount, paid_amount, outstanding_amount, currency_code, exchange_rate, base_amount, base_paid_amount, base_outstanding_amount, base_currency_code, issue_date, due_date, status, description')
               .eq('student_id', student.id)
               .order('issue_date', { ascending: false })
               .limit(100)
@@ -314,7 +330,7 @@ export async function GET() {
           safeRows<PaymentRow>(
             admin
               .from('payments')
-              .select('id, payment_number, amount, payment_date, payment_method, payment_type, status, reference_number, receipt_url')
+              .select('id, payment_number, amount, currency_code, base_amount, base_currency_code, payment_date, payment_method, payment_type, status, reference_number, receipt_url')
               .eq('student_id', student.id)
               .order('payment_date', { ascending: false })
               .limit(100)
@@ -359,12 +375,13 @@ export async function GET() {
         paidAmount: num(row.paid_amount),
         outstandingAmount:
           row.outstanding_amount == null
-            ? Math.max(
-                0,
-                (row.total_amount == null ? num(row.amount) : num(row.total_amount)) -
-                  num(row.paid_amount)
-              )
+            ? Math.max(0, (row.total_amount == null ? num(row.amount) : num(row.total_amount)) - num(row.paid_amount))
             : num(row.outstanding_amount),
+        currencyCode: row.currency_code || 'AFN',
+        baseAmount: num(row.base_amount ?? row.total_amount ?? row.amount),
+        basePaidAmount: num(row.base_paid_amount ?? row.paid_amount),
+        baseOutstandingAmount: num(row.base_outstanding_amount ?? row.outstanding_amount),
+        baseCurrencyCode: row.base_currency_code || baseCurrencyCode,
         issueDate: row.issue_date,
         dueDate: row.due_date,
         status: row.status,
@@ -375,6 +392,9 @@ export async function GET() {
         id: row.id,
         paymentNumber: row.payment_number,
         amount: num(row.amount),
+        currencyCode: row.currency_code || 'AFN',
+        baseAmount: num(row.base_amount ?? row.amount),
+        baseCurrencyCode: row.base_currency_code || baseCurrencyCode,
         paymentDate: row.payment_date,
         paymentMethod: row.payment_method,
         paymentType: row.payment_type,
@@ -456,6 +476,7 @@ export async function GET() {
         attendance,
         results: safeResults,
         finance: {
+          baseCurrencyCode,
           invoices: safeInvoices,
           payments: safePayments,
           totals: financeTotals(safeInvoices),
@@ -495,6 +516,7 @@ export async function GET() {
   const data: PortalGuardianData = {
     portal: 'guardian',
     profile,
+    baseCurrencyCode,
     guardian: {
       id: guardian.id,
       fullName: guardian.full_name,

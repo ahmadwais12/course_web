@@ -153,6 +153,11 @@ export type PortalInvoice = {
   totalAmount: number;
   paidAmount: number;
   outstandingAmount: number;
+  currencyCode: string;
+  baseAmount: number;
+  basePaidAmount: number;
+  baseOutstandingAmount: number;
+  baseCurrencyCode: string;
   issueDate: string | null;
   dueDate: string | null;
   status: string | null;
@@ -163,6 +168,9 @@ export type PortalPayment = {
   id: string;
   paymentNumber: string;
   amount: number;
+  currencyCode: string;
+  baseAmount: number;
+  baseCurrencyCode: string;
   paymentDate: string | null;
   paymentMethod: string | null;
   paymentType: string | null;
@@ -229,6 +237,7 @@ export type PortalStudentData = {
   enrollments: PortalEnrollment[];
   certificates: PortalCertificate[];
   finance: {
+    baseCurrencyCode: string;
     invoices: PortalInvoice[];
     payments: PortalPayment[];
     totals: {
@@ -481,6 +490,7 @@ export type PortalGuardianChild = {
   attendance: PortalAttendance;
   results: PortalGrade[];
   finance: {
+    baseCurrencyCode: string;
     invoices: PortalInvoice[];
     payments: PortalPayment[];
     totals: {
@@ -510,6 +520,7 @@ export type PortalGuardianAnnouncement = {
 export type PortalGuardianData = {
   portal: 'guardian';
   profile: PortalProfile;
+  baseCurrencyCode: string;
   guardian: {
     id: string;
     fullName: string | null;

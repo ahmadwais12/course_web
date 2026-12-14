@@ -14,13 +14,14 @@ type AccountRow = {
   display_order: number | null;
 };
 
-type FlowRow = { amount: number | null; payment_method: string | null };
+type FlowRow = { amount: number | null; base_amount: number | null; payment_method: string | null; status: string | null };
 
 export async function GET() {
   try {
     const auth = await requireDashboardUser();
     if (!auth.ok) return auth.response;
     const { admin, tenantId } = auth.session;
+    const { data: tenant } = tenantId ? await admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle() : { data: null };
 
     const [accountsRes, paymentsRes, expensesRes] = await Promise.all([
       (() => {
@@ -34,11 +35,11 @@ export async function GET() {
         return tenantId ? query.eq('tenant_id', tenantId) : query;
       })(),
       (() => {
-        const query = admin.from('payments').select('amount, payment_method');
+        const query = admin.from('payments').select('amount, base_amount, payment_method, status');
         return tenantId ? query.eq('tenant_id', tenantId) : query;
       })(),
       (() => {
-        const query = admin.from('expenses').select('amount, payment_method');
+        const query = admin.from('expenses').select('amount, base_amount, payment_method, status');
         return tenantId ? query.eq('tenant_id', tenantId) : query;
       })(),
     ]);
@@ -59,13 +60,14 @@ export async function GET() {
     const payments = (paymentsRes.data ?? []) as FlowRow[];
     const expenses = (expensesRes.data ?? []) as FlowRow[];
 
-    const cashIn = payments.filter((row) => isCash(row.payment_method)).reduce((sum, row) => sum + num(row.amount), 0);
-    const bankIn = payments.filter((row) => !isCash(row.payment_method)).reduce((sum, row) => sum + num(row.amount), 0);
-    const cashOut = expenses.filter((row) => isCash(row.payment_method)).reduce((sum, row) => sum + num(row.amount), 0);
-    const bankOut = expenses.filter((row) => !isCash(row.payment_method)).reduce((sum, row) => sum + num(row.amount), 0);
+    const cashIn = payments.filter((row) => row.status === 'completed' && isCash(row.payment_method)).reduce((sum, row) => sum + num(row.base_amount ?? row.amount), 0);
+    const bankIn = payments.filter((row) => row.status === 'completed' && !isCash(row.payment_method)).reduce((sum, row) => sum + num(row.base_amount ?? row.amount), 0);
+    const cashOut = expenses.filter((row) => row.status === 'paid' && isCash(row.payment_method)).reduce((sum, row) => sum + num(row.base_amount ?? row.amount), 0);
+    const bankOut = expenses.filter((row) => row.status === 'paid' && !isCash(row.payment_method)).reduce((sum, row) => sum + num(row.base_amount ?? row.amount), 0);
 
     return NextResponse.json({
       rows: accounts,
+      baseCurrencyCode: tenant?.base_currency_code ?? 'AFN',
       summary: {
         accounts: accounts.length,
         active: accounts.filter((row) => row.isActive).length,

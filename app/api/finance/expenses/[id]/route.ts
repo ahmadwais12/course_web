@@ -1,10 +1,15 @@
 import { NextResponse } from 'next/server';
 import { requireDashboardUser, dashboardError } from '@/lib/dashboard-api';
 import { str } from '@/lib/portal-api';
+import { DECIMAL_8_PATTERN, isPositiveDecimal8, multiplyDecimal8, normalizeDecimal8 } from '@/lib/money';
 
 type Ctx = { params: Promise<{ id: string }> };
 
 const STATUSES = new Set(['pending', 'approved', 'rejected', 'paid']);
+
+
+
+
 
 export async function PATCH(request: Request, { params }: Ctx) {
   try {
@@ -16,6 +21,38 @@ export async function PATCH(request: Request, { params }: Ctx) {
     const body = (await request.json()) as Record<string, unknown>;
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
 
+    if ('amount' in body || 'currencyCode' in body || 'exchangeRate' in body) {
+      let currentQuery = admin.from('expenses').select('amount, currency_code, exchange_rate, base_amount, base_currency_code').eq('id', id);
+      if (tenantId) currentQuery = currentQuery.eq('tenant_id', tenantId);
+      const { data: current, error: currentError } = await currentQuery.maybeSingle();
+      if (currentError) return NextResponse.json({ error: currentError.message }, { status: 500 });
+      if (!current) return NextResponse.json({ error: 'Expense not found' }, { status: 404 });
+
+      const amountText = normalizeDecimal8(body.amount ?? current.amount) ?? '';
+      const currencyCode = String(body.currencyCode ?? current.currency_code ?? 'AFN').trim().toUpperCase();
+      const rateText = normalizeDecimal8(body.exchangeRate ?? current.exchange_rate ?? '1') ?? '';
+      const baseCurrencyCode = String(current.base_currency_code ?? 'AFN').toUpperCase();
+      const amount = Number(amountText);
+      const rate = Number(rateText);
+      if (!DECIMAL_8_PATTERN.test(amountText) || !isPositiveDecimal8(amountText) || !Number.isFinite(amount)) {
+        return NextResponse.json({ error: 'Amount must be positive and have no more than 8 decimal places.' }, { status: 400 });
+      }
+      if (!/^[A-Z]{3}$/.test(currencyCode) || !DECIMAL_8_PATTERN.test(rateText) || !isPositiveDecimal8(rateText) || !Number.isFinite(rate)) {
+        return NextResponse.json({ error: 'Choose a valid currency and a positive exchange rate (up to 8 decimals).' }, { status: 400 });
+      }
+      if (currencyCode === baseCurrencyCode && rateText !== '1') {
+        return NextResponse.json({ error: `Exchange rate must be 1 when transaction currency is ${baseCurrencyCode}.` }, { status: 400 });
+      }
+      if (currencyCode !== baseCurrencyCode && rateText === '1') {
+        return NextResponse.json({ error: `Enter the ${currencyCode} to ${baseCurrencyCode} exchange rate.` }, { status: 400 });
+      }
+      patch.amount = amountText;
+      patch.currency_code = currencyCode;
+      patch.exchange_rate = currencyCode === baseCurrencyCode ? '1' : rateText;
+      patch.base_amount = multiplyDecimal8(amountText, currencyCode === baseCurrencyCode ? '1' : rateText);
+      patch.base_currency_code = baseCurrencyCode;
+    }
+
     if ('category' in body) {
       const category = String(body.category ?? '').trim();
       if (!category || category.length > 80) {
@@ -23,13 +60,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
       }
       patch.category = category;
     }
-    if ('amount' in body) {
-      const amount = Number(body.amount);
-      if (!Number.isFinite(amount) || amount <= 0) {
-        return NextResponse.json({ error: 'Amount must be greater than zero' }, { status: 400 });
-      }
-      patch.amount = amount;
-    }
+
     if ('status' in body) {
       const status = String(body.status ?? '');
       if (!STATUSES.has(status)) {
@@ -38,7 +69,10 @@ export async function PATCH(request: Request, { params }: Ctx) {
       patch.status = status;
     }
     if ('expenseDate' in body) {
-      patch.expense_date = String(body.expenseDate ?? '') || null;
+      const expenseDate = String(body.expenseDate ?? '').trim();
+      const parsed = /^\d{4}-\d{2}-\d{2}$/.test(expenseDate) ? new Date(`${expenseDate}T00:00:00.000Z`) : null;
+      if (!parsed || Number.isNaN(parsed.valueOf()) || parsed.toISOString().slice(0, 10) !== expenseDate) return NextResponse.json({ error: 'A valid expense date is required.' }, { status: 400 });
+      patch.expense_date = expenseDate;
     }
     if ('subcategory' in body) patch.subcategory = str(body.subcategory);
     if ('description' in body) patch.description = str(body.description);

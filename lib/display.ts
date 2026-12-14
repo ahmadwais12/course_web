@@ -1,14 +1,12 @@
+import { formatCurrencyAmount } from '@/lib/money';
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-export function money(value: number | null | undefined, currency = 'AFN') {
-  const amount = Number(value ?? 0);
-  return `${currency} ${amount.toLocaleString('en-US', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  })}`;
+export function money(value: number | string | null | undefined, currency = 'AFN') {
+  return formatCurrencyAmount(value, currency);
 }
 
-export function compactMoney(value: number | null | undefined, currency = 'AFN') {
+export function compactMoney(value: number | string | null | undefined, currency = 'AFN') {
   const amount = Number(value ?? 0);
   if (Math.abs(amount) >= 1_000_000) return `${currency} ${(amount / 1_000_000).toFixed(1)}M`;
   if (Math.abs(amount) >= 1_000) return `${currency} ${(amount / 1_000).toFixed(1)}k`;

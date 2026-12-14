@@ -47,8 +47,6 @@ import type {
   PortalPayment,
 } from '@/lib/portal-types';
 
-const CURRENCY = 'AFN';
-
 export function GuardianGate({
   children,
 }: {
@@ -190,7 +188,7 @@ export function GuardianDashboardScreen() {
                 ['Children', String(data.children.length)],
                 ['Avg attendance', `${data.summary.averageAttendance}%`],
                 ['Avg grade', String(data.summary.averageGrade)],
-                ['Outstanding', formatMoney(data.summary.outstanding, CURRENCY)],
+                ['Outstanding', formatMoney(data.summary.outstanding, data.baseCurrencyCode)],
               ].map(([label, value]) => (
                 <div key={label} className="rounded-xl bg-white/10 px-3 py-2 ring-1 ring-white/15">
                   <p className="text-[10px] font-semibold uppercase tracking-wide text-white/65">
@@ -217,10 +215,10 @@ export function GuardianDashboardScreen() {
             />
             <StatCard
               label="Outstanding fees"
-              value={formatMoney(data.summary.outstanding, CURRENCY)}
+              value={formatMoney(data.summary.outstanding, data.baseCurrencyCode)}
               hint={
                 data.summary.overdue > 0
-                  ? `${formatMoney(data.summary.overdue, CURRENCY)} overdue`
+                  ? `${formatMoney(data.summary.overdue, data.baseCurrencyCode)} overdue`
                   : 'No overdue invoices'
               }
               accent="gold"
@@ -287,7 +285,7 @@ export function GuardianDashboardScreen() {
                         Outstanding
                       </p>
                       <p className="text-sm font-bold text-foreground">
-                        {formatMoney(child.outstandingBalance, CURRENCY)}
+                        {formatMoney(child.outstandingBalance, data.baseCurrencyCode || 'AFN')}
                       </p>
                     </div>
                   </div>
@@ -403,7 +401,7 @@ export function GuardianChildrenScreen() {
                   row.outstandingBalance > 0 ? 'font-semibold text-rose-600 dark:text-rose-300' : 'font-semibold'
                 }
               >
-                {formatMoney(row.outstandingBalance, CURRENCY)}
+                {formatMoney(row.outstandingBalance, data.baseCurrencyCode)}
               </span>
             ),
           },
@@ -439,7 +437,7 @@ export function GuardianChildrenScreen() {
               />
               <StatCard
                 label="Outstanding fees"
-                value={formatMoney(data.summary.outstanding, CURRENCY)}
+                value={formatMoney(data.summary.outstanding, data.baseCurrencyCode)}
                 accent="gold"
               />
               <StatCard
@@ -747,6 +745,7 @@ export function GuardianFinanceScreen() {
   return (
     <GuardianGate>
       {(data) => {
+        const baseCurrencyCode = data.baseCurrencyCode || 'AFN';
         const children = visibleChildren(data, selected);
         const invoiceColumns: DataColumn<PortalInvoice>[] = [
           {
@@ -777,13 +776,13 @@ export function GuardianFinanceScreen() {
             key: 'total',
             header: 'Total',
             align: 'right',
-            render: (row) => formatMoney(row.totalAmount, CURRENCY),
+            render: (row) => formatMoney(row.totalAmount, row.currencyCode),
           },
           {
             key: 'paid',
             header: 'Paid',
             align: 'right',
-            render: (row) => formatMoney(row.paidAmount, CURRENCY),
+            render: (row) => formatMoney(row.paidAmount, row.currencyCode),
           },
           {
             key: 'outstanding',
@@ -797,7 +796,7 @@ export function GuardianFinanceScreen() {
                     : 'font-semibold'
                 }
               >
-                {formatMoney(row.outstandingAmount, CURRENCY)}
+                {formatMoney(row.outstandingAmount, row.currencyCode)}
               </span>
             ),
           },
@@ -837,7 +836,7 @@ export function GuardianFinanceScreen() {
             key: 'amount',
             header: 'Amount',
             align: 'right',
-            render: (row) => formatMoney(row.amount, CURRENCY),
+            render: (row) => formatMoney(row.amount, row.currencyCode),
           },
           {
             key: 'status',
@@ -883,7 +882,7 @@ export function GuardianFinanceScreen() {
                   children
                     .filter(childCanFinancial)
                     .reduce((sum, child) => sum + Math.max(0, child.outstandingBalance), 0),
-                  CURRENCY
+                  baseCurrencyCode
                 )}
                 accent="gold"
               />
@@ -893,7 +892,7 @@ export function GuardianFinanceScreen() {
                   children
                     .filter(childCanFinancial)
                     .reduce((sum, child) => sum + child.finance.totals.overdue, 0),
-                  CURRENCY
+                  baseCurrencyCode
                 )}
                 accent="purple"
               />
@@ -903,7 +902,7 @@ export function GuardianFinanceScreen() {
                   children
                     .filter(childCanFinancial)
                     .reduce((sum, child) => sum + child.finance.totals.paid, 0),
-                  CURRENCY
+                  baseCurrencyCode
                 )}
                 accent="green"
               />
@@ -930,7 +929,7 @@ export function GuardianFinanceScreen() {
                       <Wallet size={14} className="text-muted-foreground" />
                       <span className="text-muted-foreground">Outstanding</span>
                       <span className="font-semibold">
-                        {formatMoney(child.outstandingBalance, CURRENCY)}
+                        {formatMoney(child.outstandingBalance, data.baseCurrencyCode)}
                       </span>
                     </div>
                   ) : null}
@@ -1101,7 +1100,7 @@ export function GuardianProfileScreen() {
               <StatCard label="Children" value={data.children.length} accent="purple" />
               <StatCard
                 label="Outstanding"
-                value={formatMoney(data.summary.outstanding, CURRENCY)}
+                value={formatMoney(data.summary.outstanding, data.baseCurrencyCode)}
                 accent="gold"
               />
               <StatCard

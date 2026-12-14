@@ -35,6 +35,10 @@ type StaffRow = {
   email: string | null;
   phone: string | null;
   salary: number;
+  salaryCurrencyCode: string;
+  salaryExchangeRate: number;
+  salaryBaseAmount: number;
+  salaryBaseCurrencyCode: string;
   status: string;
   joinDate: string | null;
   contractType: string;
@@ -48,6 +52,7 @@ type Summary = {
   teachers: number;
   staff: number;
   monthlySalary: number;
+  baseCurrencyCode: string;
 };
 
 type Department = { id: string; name: string };
@@ -83,6 +88,8 @@ const blankForm = () => ({
   departmentId: '',
   specialization: '',
   salary: '',
+  salaryCurrencyCode: 'AFN',
+  salaryExchangeRate: '1',
   joinDate: '',
   contractType: 'contract',
   status: 'active',
@@ -94,6 +101,7 @@ export default function HrStaffPage() {
   const [items, setItems] = useState<StaffRow[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
+  const [baseCurrencyCode, setBaseCurrencyCode] = useState('AFN');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState('');
@@ -116,6 +124,7 @@ export default function HrStaffPage() {
       setItems(Array.isArray(data.rows) ? data.rows : []);
       setDepartments(Array.isArray(data.departments) ? data.departments : []);
       setSummary(data.summary ?? null);
+      setBaseCurrencyCode(data.baseCurrencyCode || 'AFN');
       setError(null);
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Failed to load staff';
@@ -135,7 +144,7 @@ export default function HrStaffPage() {
 
   const openCreate = () => {
     setEditing(null);
-    setForm(blankForm());
+    setForm({ ...blankForm(), salaryCurrencyCode: baseCurrencyCode, salaryExchangeRate: '1' });
     setFormError(null);
     setDialogOpen(true);
   };
@@ -153,12 +162,27 @@ export default function HrStaffPage() {
       departmentId: row.kind === 'teacher' ? row.departmentId ?? '' : '',
       specialization: row.specialization ?? '',
       salary: String(row.salary || ''),
+      salaryCurrencyCode: row.salaryCurrencyCode || baseCurrencyCode,
+      salaryExchangeRate: String(row.salaryExchangeRate || 1),
       joinDate: row.joinDate ?? '',
       contractType: row.contractType.toLowerCase().replaceAll('_', '-'),
       status: row.status,
     });
     setFormError(null);
     setDialogOpen(true);
+  };
+
+  const changeSalaryCurrency = async (currencyCode: string) => {
+    setForm((current) => ({ ...current, salaryCurrencyCode: currencyCode, salaryExchangeRate: currencyCode === baseCurrencyCode ? '1' : '' }));
+    if (currencyCode === baseCurrencyCode) return;
+    try {
+      const params = new URLSearchParams({ from: currencyCode, to: baseCurrencyCode, date: new Date().toISOString().slice(0, 10) });
+      const response = await fetch(`/api/finance/exchange-rates?${params.toString()}`);
+      const data = await response.json();
+      if (response.ok && data.rate) setForm((current) => ({ ...current, salaryExchangeRate: String(data.rate) }));
+    } catch {
+      // The exchange rate can be entered manually if no saved rate is available.
+    }
   };
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -178,7 +202,9 @@ export default function HrStaffPage() {
       department: form.kind === 'staff' ? form.department || null : undefined,
       specialization: form.kind === 'teacher' ? form.specialization || null : undefined,
       departmentId: form.kind === 'teacher' ? form.departmentId || null : undefined,
-      salary: Number(form.salary) || 0,
+      salary: form.salary || '0',
+      salaryCurrencyCode: form.salaryCurrencyCode,
+      salaryExchangeRate: form.salaryExchangeRate,
       joinDate: form.joinDate || null,
       contractType: form.contractType,
       status: form.status,
@@ -339,7 +365,7 @@ export default function HrStaffPage() {
             key: 'salary',
             header: 'Salary',
             align: 'right',
-            render: (r) => money(r.salary),
+            render: (r) => money(r.salary, r.salaryCurrencyCode),
           },
           { key: 'joinDate', header: 'Joined', render: (r) => dateLabel(r.joinDate) },
           {
@@ -378,7 +404,7 @@ export default function HrStaffPage() {
             value={`${summary?.teachers ?? 0} / ${summary?.staff ?? 0}`}
             accent="purple"
           />
-          <StatCard label="Monthly salary bill" value={money(summary?.monthlySalary ?? 0)} accent="gold" />
+          <StatCard label="Monthly salary bill" value={money(summary?.monthlySalary ?? 0, baseCurrencyCode)} accent="gold" />
         </div>
         {error && <ErrorBanner message={error} />}
       </ListPageShell>
@@ -473,12 +499,31 @@ export default function HrStaffPage() {
               />
             )}
             <InputField
-              label="Monthly salary"
+              label={`Monthly salary (${form.salaryCurrencyCode})`}
               type="number"
               min="0"
-              step="0.01"
+              step="0.00000001"
               value={form.salary}
               onChange={(e) => setForm((prev) => ({ ...prev, salary: e.target.value }))}
+            />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Dropdown
+              label="Salary currency"
+              value={form.salaryCurrencyCode}
+              onChange={(value) => void changeSalaryCurrency(value)}
+              options={[{ value: 'AFN', label: 'AFN — Afghan Afghani' }, { value: 'USD', label: 'USD — US Dollar' }]}
+              required
+            />
+            <InputField
+              label={`Exchange rate (1 ${form.salaryCurrencyCode} = ? ${baseCurrencyCode})`}
+              type="number"
+              min="0"
+              step="0.00000001"
+              value={form.salaryExchangeRate}
+              onChange={(e) => setForm((prev) => ({ ...prev, salaryExchangeRate: e.target.value }))}
+              disabled={form.salaryCurrencyCode === baseCurrencyCode}
+              required
             />
           </div>
 

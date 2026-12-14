@@ -13,6 +13,7 @@ type IncomeRow = {
   studentName: string;
   studentCode: string | null;
   amount: number;
+  currencyCode: string;
   method: string;
   type: string;
   referenceNumber: string | null;
@@ -28,6 +29,7 @@ export default function IncomePage() {
   const [rows, setRows] = useState<IncomeRow[]>([]);
   const [months, setMonths] = useState<MonthRow[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
+  const [baseCurrencyCode, setBaseCurrencyCode] = useState('AFN');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [method, setMethod] = useState('');
@@ -48,6 +50,7 @@ export default function IncomePage() {
           setRows(Array.isArray(data.rows) ? data.rows : []);
           setMonths(Array.isArray(data.months) ? data.months : []);
           setSummary(data.summary ?? null);
+          setBaseCurrencyCode(data.baseCurrencyCode || 'AFN');
           setError(null);
         }
       } catch (e) {
@@ -175,7 +178,7 @@ export default function IncomePage() {
           key: 'amount',
           header: 'Amount',
           align: 'right',
-          render: (row) => <span className="font-semibold">{money(row.amount)}</span>,
+          render: (row) => <span className="font-semibold">{money(row.amount, row.currencyCode)}</span>,
         },
         { key: 'method', header: 'Method', render: (row) => row.method.replaceAll('_', ' ') },
         { key: 'type', header: 'Type' },
@@ -196,9 +199,9 @@ export default function IncomePage() {
       emptyMessage="No income recorded in this period."
     >
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Total income" value={money(summary?.total ?? 0)} accent="green" />
-        <StatCard label="This month" value={money(summary?.thisMonth ?? 0)} accent="blue" />
-        <StatCard label="Average receipt" value={money(summary?.average ?? 0)} accent="purple" />
+        <StatCard label="Total income" value={money(summary?.total ?? 0, baseCurrencyCode)} accent="green" />
+        <StatCard label="This month" value={money(summary?.thisMonth ?? 0, baseCurrencyCode)} accent="blue" />
+        <StatCard label="Average receipt" value={money(summary?.average ?? 0, baseCurrencyCode)} accent="purple" />
         <StatCard label="Receipts" value={summary?.entries ?? 0} accent="gold" />
       </div>
 
@@ -213,7 +216,7 @@ export default function IncomePage() {
                 <div
                   className="w-6 rounded-t bg-emerald-400/80"
                   style={{ height: `${Math.max(4, (month.income / maxMonth) * 100)}%` }}
-                  title={money(month.income)}
+                  title={money(month.income, baseCurrencyCode)}
                 />
               </div>
               <p className="mt-1 text-[11px] font-semibold text-muted-foreground">{month.label}</p>

@@ -1,5 +1,7 @@
 /** Locale-safe number, price, and phone formatting shared across the UI. */
 
+import { formatCurrencyAmount } from '@/lib/money';
+
 const formatters = new Map<number, Intl.NumberFormat>();
 
 function numberFormat(maxDecimals: number) {
@@ -29,21 +31,20 @@ export function formatNumber(value: unknown, maxDecimals = 2): string {
 export function formatPrice(value: unknown, currency = 'AFN'): string {
   const amount = toAmount(value);
   if (amount == null) return '—';
-  const formatted = numberFormat(2).format(amount);
-  return currency ? `${currency} ${formatted}` : formatted;
+  return currency ? formatCurrencyAmount(value, currency) : formatCurrencyAmount(value, 'USD').replace(/^USD /, '');
 }
 
 export function parseAmount(value: string): number | null {
   return toAmount(value);
 }
 
-/** Formats a price input while typing: strips junk, groups thousands, keeps 2 decimals. */
+/** Formats a price input while typing: strips junk, groups thousands, keeps up to 8 decimals. */
 export function formatAmountInput(value: string): string {
   const cleaned = value.replace(/[^\d.]/g, '');
   if (!cleaned) return '';
   const [whole, ...rest] = cleaned.split('.');
   const grouped = whole.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  const decimals = rest.join('').slice(0, 2);
+  const decimals = rest.join('').slice(0, 8);
   return rest.length ? `${grouped || '0'}.${decimals}` : grouped;
 }
 
