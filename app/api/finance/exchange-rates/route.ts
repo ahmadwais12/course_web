@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireDashboardUser, dashboardError } from '@/lib/dashboard-api';
+import { isPositiveDecimal8, normalizeDecimal8 } from '@/lib/money';
 
 const CURRENCY = /^[A-Z]{3}$/;
 const DECIMAL_8 = /^\d{1,16}(?:\.\d{1,8})?$/;
@@ -18,6 +19,10 @@ export async function GET(request: Request) {
     const from = params.get('from')?.trim().toUpperCase();
     const to = params.get('to')?.trim().toUpperCase();
     const date = params.get('date') || new Date().toISOString().slice(0, 10);
+    const parsedRateDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(date) ? new Date(`${date}T00:00:00.000Z`) : null;
+    if (!parsedRateDate || Number.isNaN(parsedRateDate.valueOf()) || parsedRateDate.toISOString().slice(0, 10) !== date) {
+      return NextResponse.json({ error: 'A valid exchange-rate date is required.' }, { status: 400 });
+    }
     if (from && to) {
       if (!CURRENCY.test(from) || !CURRENCY.test(to) || from === to) return NextResponse.json({ error: 'Invalid currency pair.' }, { status: 400 });
       const { data: matchingRate, error: matchingRateError } = await admin
@@ -68,7 +73,7 @@ export async function POST(request: Request) {
     const body = await request.json() as Record<string, unknown>;
     const fromCurrency = String(body.fromCurrency ?? '').trim().toUpperCase();
     const toCurrency = String(body.toCurrency ?? '').trim().toUpperCase();
-    const rateText = String(body.rate ?? '').trim();
+    const rateText = normalizeDecimal8(body.rate) ?? '';
     const effectiveDate = String(body.effectiveDate ?? '').trim();
     const source = String(body.source ?? '').trim().slice(0, 120) || null;
     const notes = String(body.notes ?? '').trim().slice(0, 1000) || null;
@@ -76,7 +81,7 @@ export async function POST(request: Request) {
     if (!CURRENCY.test(fromCurrency) || !CURRENCY.test(toCurrency) || fromCurrency === toCurrency) {
       return NextResponse.json({ error: 'Choose two different valid three-letter currency codes.' }, { status: 400 });
     }
-    if (!DECIMAL_8.test(rateText) || Number(rateText) <= 0 || !Number.isFinite(Number(rateText))) {
+    if (!DECIMAL_8.test(rateText) || !isPositiveDecimal8(rateText)) {
       return NextResponse.json({ error: 'Exchange rate must be positive and have no more than 8 decimal places.' }, { status: 400 });
     }
     const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)
