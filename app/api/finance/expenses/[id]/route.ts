@@ -6,12 +6,12 @@ type Ctx = { params: Promise<{ id: string }> };
 
 const STATUSES = new Set(['pending', 'approved', 'rejected', 'paid']);
 
-const MONEY_8 = /^\\d{1,16}(?:\\.\\d{1,8})?$/;
+const MONEY_8 = /^\d{1,16}(?:\\.\d{1,8})?$/;
 
 function multiplyDecimal8(left: string, right: string): string {
   const parse = (value: string) => {
     const [whole, fraction = ''] = value.split('.');
-    return { digits: `${whole}${fraction}`.replace(/^0+(?=\\d)/, ''), scale: fraction.length };
+    return { digits: `${whole}${fraction}`.replace(/^0+(?=\d)/, ''), scale: fraction.length };
   };
   const a = parse(left);
   const b = parse(right);
@@ -26,7 +26,7 @@ function multiplyDecimal8(left: string, right: string): string {
     result[i] %= 10;
     result[i - 1] += carry;
   }
-  let product = result.join('').replace(/^0+(?=\\d)/, '');
+  let product = result.join('').replace(/^0+(?=\d)/, '');
   const scale = a.scale + b.scale;
   if (scale > 8) {
     const cut = product.length - (scale - 8);
@@ -44,7 +44,7 @@ function multiplyDecimal8(left: string, right: string): string {
   const finalScale = Math.min(scale, 8);
   if (finalScale < 8) product += '0'.repeat(8 - finalScale);
   product = product.padStart(9, '0');
-  const whole = product.slice(0, -8).replace(/^0+(?=\\d)/, '');
+  const whole = product.slice(0, -8).replace(/^0+(?=\d)/, '');
   const fraction = product.slice(-8).replace(/0+$/, '');
   return fraction ? `${whole || '0'}.${fraction}` : (whole || '0');
 }
