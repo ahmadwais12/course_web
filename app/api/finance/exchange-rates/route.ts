@@ -5,13 +5,36 @@ const CURRENCY = /^[A-Z]{3}$/;
 const DECIMAL_8 = /^\d{1,16}(?:\.\d{1,8})?$/;
 const FINANCE_ROLES = new Set(['admin', 'accountant', 'finance_manager']);
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const auth = await requireDashboardUser();
     if (!auth.ok) return auth.response;
     const { admin, tenantId, role } = auth.session;
     if (!tenantId || !FINANCE_ROLES.has(role)) {
       return NextResponse.json({ error: 'Finance administrator access is required.' }, { status: 403 });
+    }
+
+    const params = new URL(request.url).searchParams;
+    const from = params.get('from')?.trim().toUpperCase();
+    const to = params.get('to')?.trim().toUpperCase();
+    const date = params.get('date') || new Date().toISOString().slice(0, 10);
+    if (from && to) {
+      if (!CURRENCY.test(from) || !CURRENCY.test(to) || from === to) return NextResponse.json({ error: 'Invalid currency pair.' }, { status: 400 });
+      if (from === (await admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle()).data?.base_currency_code) {
+        return NextResponse.json({ rate: '1', fromCurrency: from, toCurrency: to, effectiveDate: date });
+      }
+      const { data: matchingRate, error: matchingRateError } = await admin
+        .from('tenant_exchange_rates')
+        .select('rate, effective_date, source')
+        .eq('tenant_id', tenantId)
+        .eq('from_currency', from)
+        .eq('to_currency', to)
+        .lte('effective_date', date)
+        .order('effective_date', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (matchingRateError) return NextResponse.json({ error: matchingRateError.message }, { status: 500 });
+      return NextResponse.json({ rate: matchingRate?.rate ?? null, effectiveDate: matchingRate?.effective_date ?? null, source: matchingRate?.source ?? null, fromCurrency: from, toCurrency: to });
     }
 
     const [ratesResult, tenantResult] = await Promise.all([
