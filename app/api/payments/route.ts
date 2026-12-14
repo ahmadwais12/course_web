@@ -3,7 +3,7 @@ import { requireDashboardUser, dashboardError } from '@/lib/dashboard-api';
 import { notifyGuardiansForStudent } from '@/lib/guardian-notify';
 import { loadUserAbilities } from '@/lib/abilities-server';
 import { randomUUID } from 'crypto';
-import { DECIMAL_8_PATTERN, compareDecimal8, isPositiveDecimal8, multiplyDecimal8, normalizeDecimal8 } from '@/lib/money';
+import { DECIMAL_8_PATTERN, compareDecimal8, isPositiveDecimal8, multiplyDecimal8, normalizeDecimal8, subtractDecimal8 } from '@/lib/money';
 
 
 export async function GET() {
@@ -88,9 +88,12 @@ export async function POST(request: Request) {
     }
     const invoiceId = typeof body.invoice_id === 'string' && body.invoice_id.trim() ? body.invoice_id.trim() : null;
     if (invoiceId) {
-      const { data: invoice, error: invoiceError } = await admin.from('invoices').select('id').eq('id', invoiceId).eq('tenant_id', tenantId).eq('student_id', studentId).maybeSingle();
+      const { data: invoice, error: invoiceError } = await admin.from('invoices').select('id, base_amount, base_paid_amount, base_outstanding_amount').eq('id', invoiceId).eq('tenant_id', tenantId).eq('student_id', studentId).maybeSingle();
       if (invoiceError) return NextResponse.json({ error: 'Unable to verify the selected invoice.' }, { status: 503 });
       if (!invoice) return NextResponse.json({ error: 'The selected invoice does not belong to this student and organization.' }, { status: 400 });
+      const invoiceOutstanding = normalizeDecimal8(invoice.base_outstanding_amount) ?? subtractDecimal8(String(invoice.base_amount ?? '0'), String(invoice.base_paid_amount ?? '0'));
+      if (!isPositiveDecimal8(invoiceOutstanding)) return NextResponse.json({ error: 'The selected invoice has no outstanding balance.' }, { status: 400 });
+      if (compareDecimal8(baseAmount, invoiceOutstanding) > 0) return NextResponse.json({ error: 'Payment amount exceeds the invoice outstanding balance in the organization base currency.' }, { status: 400 });
     }
     const paymentNumber = `PAY-${randomUUID().replace(/-/g, '').slice(0, 12).toUpperCase()}`;
     const method = String(body.payment_method ?? body.paymentMethod ?? 'cash').toLowerCase();
