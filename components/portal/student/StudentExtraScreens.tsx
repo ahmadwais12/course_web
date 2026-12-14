@@ -36,6 +36,12 @@ import type {
   PortalSupportTicket,
 } from '@/lib/portal-types';
 
+function formatCurrencyTotals(rows: PortalFeeStructureRow[], frequency: string) {
+  const totals = new Map<string, number>();
+  for (const row of rows.filter((item) => item.frequency === frequency)) totals.set(row.currency || 'AFN', (totals.get(row.currency || 'AFN') ?? 0) + row.amount);
+  return [...totals.entries()].map(([currency, total]) => formatMoney(total, currency)).join(' · ') || '—';
+}
+
 function ExtrasLoading({ error, refresh }: { error: string | null; refresh: () => void }) {
   if (error) return <PortalError message={error} onRetry={refresh} />;
   return <PortalLoading />;
@@ -501,18 +507,12 @@ export function StudentFeeStructureScreen() {
             <StatCard label="Active" value={data?.feeStructure.filter((row) => row.isActive).length ?? 0} accent="green" />
             <StatCard
               label="Monthly total"
-              value={formatMoney(
-                (data?.feeStructure ?? []).filter((row) => row.frequency === 'monthly').reduce((sum, row) => sum + row.amount, 0),
-                CURRENCY
-              )}
+              value={formatCurrencyTotals(data?.feeStructure ?? [], 'monthly')}
               accent="gold"
             />
             <StatCard
               label="One-time total"
-              value={formatMoney(
-                (data?.feeStructure ?? []).filter((row) => row.frequency === 'one_time').reduce((sum, row) => sum + row.amount, 0),
-                CURRENCY
-              )}
+              value={formatCurrencyTotals(data?.feeStructure ?? [], 'one_time')}
               accent="purple"
             />
           </div>
