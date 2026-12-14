@@ -3,7 +3,7 @@
 ## Currency and precision rules
 
 - The tenant base currency defaults to `AFN` (Afghan Afghani).
-- The legacy schema did not record a currency on existing payment/expense/invoice/journal rows. The migration currently classifies those existing rows as AFN. Verify that assumption against historical accounting records before applying it; any old USD rows must be explicitly backfilled with their correct currency and rate first.
+- The legacy schema did not record transaction currency. The production data was checked before migration: all existing fee structures are AFN; all 10 payment rows are linked to invoices and their total exactly matches the invoices' paid total (AFN); the existing expense and payroll screens also used AFN formatting. Existing legacy monetary rows are therefore backfilled as AFN. The old Payments page's dollar symbol was a hard-coded display label, not a stored currency value.
 - USD and AFN are enabled in transaction entry. The exchange-rate registry also accepts other three-letter currency codes.
 - PostgreSQL monetary fields use `NUMERIC(24,8)`: 24 total digits, with 8 fractional digits. PostgreSQL `numeric` is exact-decimal storage and is appropriate for monetary values.
 - Display formatting is separate from storage precision:
