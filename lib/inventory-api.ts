@@ -1,13 +1,27 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { requireDashboardUser } from '@/lib/dashboard-api';
 import { InventoryError } from '@/lib/inventory-store';
 
+/**
+ * The current inventory/assets/operations stores use shared JSON files without
+ * tenant_id and are not safe for multi-tenant access. Fail closed for tenant
+ * users until the Supabase-backed, tenant-scoped store migration is completed.
+ * Platform operators retain access to the legacy data for controlled migration.
+ */
 export async function requireInventoryUser() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: 'Sign in required' }, { status: 401 });
+  const auth = await requireDashboardUser();
+  if (!auth.ok) return auth.response;
+
+  if (!auth.session.isPlatformUser) {
+    return NextResponse.json(
+      {
+        error: 'Inventory and Assets are temporarily unavailable for tenant accounts while tenant-safe storage is being migrated.',
+        code: 'INVENTORY_TENANT_STORAGE_MIGRATION_REQUIRED',
+      },
+      { status: 503 }
+    );
+  }
+
   return null;
 }
 
