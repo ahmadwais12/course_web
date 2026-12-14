@@ -1,13 +1,21 @@
 import { NextResponse } from 'next/server';
 import { requireDashboardUser, dashboardError } from '@/lib/dashboard-api';
 import { notifyGuardiansForStudent } from '@/lib/guardian-notify';
+import { loadUserAbilities } from '@/lib/abilities-server';
 import { randomUUID } from 'crypto';
 
 export async function GET() {
   try {
     const auth = await requireDashboardUser();
     if (!auth.ok) return auth.response;
-    const { admin, tenantId, isPlatformUser } = auth.session;
+    const { admin, tenantId, isPlatformUser, role, userId } = auth.session;
+    if (!isPlatformUser && role !== 'admin') {
+      const permission = await loadUserAbilities(admin, userId);
+      if (permission.error) return NextResponse.json({ error: 'Unable to verify payment permissions' }, { status: 503 });
+      if (!permission.abilities.some((name) => ['payments.view', 'finance.view'].includes(name))) {
+        return NextResponse.json({ error: 'Payment viewing permission required' }, { status: 403 });
+      }
+    }
     let query = admin
       .from('payments')
       .select('id, payment_number, amount, payment_method, payment_date, payment_type, status, student_id, tenant_id')
@@ -32,10 +40,14 @@ export async function POST(request: Request) {
   try {
     const auth = await requireDashboardUser();
     if (!auth.ok) return auth.response;
-    const { admin, tenantId: profileTenantId, role, isPlatformUser } = auth.session;
+    const { admin, tenantId: profileTenantId, role, isPlatformUser, userId } = auth.session;
     const body = await request.json();
-    if (!isPlatformUser && !['admin', 'accountant', 'cashier'].includes(role)) {
-      return NextResponse.json({ error: 'Finance payment-entry permission required' }, { status: 403 });
+    if (!isPlatformUser && role !== 'admin') {
+      const permission = await loadUserAbilities(admin, userId);
+      if (permission.error) return NextResponse.json({ error: 'Unable to verify payment permissions' }, { status: 503 });
+      if (!permission.abilities.some((name) => ['payments.create', 'payments.collect'].includes(name))) {
+        return NextResponse.json({ error: 'Payment entry permission required' }, { status: 403 });
+      }
     }
     const tenantId = profileTenantId ?? (typeof body.tenant_id === 'string' ? body.tenant_id : null);
     if (!tenantId) return NextResponse.json({ error: 'Select an organization for this payment' }, { status: 400 });
