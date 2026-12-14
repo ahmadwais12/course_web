@@ -103,6 +103,7 @@ with check (
   or (
     tenant_id = private.current_user_tenant_id()
     and private.has_tenant_role(array['admin'])
+    and role not in ('super_admin','ceo')
   )
 );
 
@@ -120,6 +121,7 @@ with check (
   or (
     tenant_id = private.current_user_tenant_id()
     and private.has_tenant_role(array['admin'])
+    and role not in ('super_admin','ceo')
   )
 );
 
@@ -527,6 +529,14 @@ for select to authenticated
 using (
   model_id = (select auth.uid())
   or private.is_platform_admin()
+  or (
+    private.has_tenant_role(array['admin'])
+    and exists (
+      select 1 from public.users target_user
+      where target_user.id = model_has_roles.model_id
+        and target_user.tenant_id = private.current_user_tenant_id()
+    )
+  )
   or exists (
     select 1 from public.roles r
     where r.id = model_has_roles.role_id
@@ -543,8 +553,15 @@ with check (
     and exists (
       select 1 from public.roles r
       where r.id = model_has_roles.role_id
-        and r.tenant_id = private.current_user_tenant_id()
-        and coalesce(r.is_system, false) = false
+        and (
+          (r.tenant_id = private.current_user_tenant_id() and coalesce(r.is_system, false) = false)
+          or (r.tenant_id is null and coalesce(r.slug, '') not in ('super_admin','ceo'))
+        )
+    )
+    and exists (
+      select 1 from public.users target_user
+      where target_user.id = model_has_roles.model_id
+        and target_user.tenant_id = private.current_user_tenant_id()
     )
   )
 );
