@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
 import { requireDashboardUser, dashboardError } from '@/lib/dashboard-api';
 import { notifyGuardiansForStudent } from '@/lib/guardian-notify';
 import { randomUUID } from 'crypto';
