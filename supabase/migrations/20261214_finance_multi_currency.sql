@@ -17,6 +17,11 @@ alter table public.student_fee_assignments drop column outstanding_amount;
 alter table public.students drop column outstanding_balance;
 alter table public.payroll_items drop column gross_pay, drop column net_pay;
 alter table public.budgets drop column remaining_amount;
+alter table public.attendance drop column overtime_pay;
+alter table public.staff_attendance drop column overtime_pay;
+alter table public.book_purchases drop column total_cost;
+alter table public.book_sales drop column total_price, drop column net_total;
+alter table public.stock_reconciliation drop column variance_value;
 
 alter table public.tenants
   add column if not exists base_currency_code text not null default 'AFN';
@@ -621,3 +626,97 @@ group by
 
 revoke all on public.overdue_invoices, public.student_payment_summary from anon;
 grant select on public.overdue_invoices, public.student_payment_summary to authenticated, service_role;
+
+
+-- Extend eight-decimal precision to other monetary fields used by HR,
+-- attendance, recruitment, training, maintenance, library and procurement.
+alter table public.attendance
+  alter column fine_amount type numeric(24,8) using fine_amount::numeric(24,8),
+  alter column overtime_rate type numeric(24,8) using overtime_rate::numeric(24,8);
+alter table public.attendance
+  add column overtime_pay numeric(24,8) generated always as (((overtime_minutes::numeric / 60.0) * coalesce(overtime_rate, 0))) stored;
+
+alter table public.staff_attendance
+  alter column fine_amount type numeric(24,8) using fine_amount::numeric(24,8),
+  alter column overtime_rate type numeric(24,8) using overtime_rate::numeric(24,8);
+alter table public.staff_attendance
+  add column overtime_pay numeric(24,8) generated always as (((overtime_minutes::numeric / 60.0) * coalesce(overtime_rate, 0))) stored;
+
+alter table public.book_copies
+  alter column cost_price type numeric(24,8) using cost_price::numeric(24,8),
+  alter column selling_price type numeric(24,8) using selling_price::numeric(24,8);
+alter table public.book_issues
+  alter column fine_amount type numeric(24,8) using fine_amount::numeric(24,8);
+alter table public.book_purchases
+  alter column unit_cost type numeric(24,8) using unit_cost::numeric(24,8),
+  alter column discount_amount type numeric(24,8) using discount_amount::numeric(24,8);
+alter table public.book_purchases
+  add column total_cost numeric(24,8) generated always as (quantity::numeric * coalesce(unit_cost, 0)) stored;
+alter table public.book_sales
+  alter column unit_price type numeric(24,8) using unit_price::numeric(24,8),
+  alter column discount type numeric(24,8) using discount::numeric(24,8);
+alter table public.book_sales
+  add column total_price numeric(24,8) generated always as (quantity::numeric * coalesce(unit_price, 0)) stored,
+  add column net_total numeric(24,8) generated always as ((quantity::numeric * coalesce(unit_price, 0)) - coalesce(discount, 0)) stored;
+alter table public.books
+  alter column cost_price type numeric(24,8) using cost_price::numeric(24,8),
+  alter column selling_price type numeric(24,8) using selling_price::numeric(24,8);
+alter table public.library_books
+  alter column price type numeric(24,8) using price::numeric(24,8);
+alter table public.placement_tests
+  alter column price type numeric(24,8) using price::numeric(24,8);
+
+alter table public.teachers
+  alter column salary type numeric(24,8) using salary::numeric(24,8),
+  alter column hourly_rate type numeric(24,8) using hourly_rate::numeric(24,8),
+  add column if not exists salary_currency_code text not null default 'AFN',
+  add column if not exists salary_exchange_rate numeric(24,8) not null default 1,
+  add column if not exists salary_base_amount numeric(24,8),
+  add column if not exists salary_base_currency_code text not null default 'AFN';
+update public.teachers set salary_base_amount = coalesce(salary_base_amount, salary * salary_exchange_rate);
+
+alter table public.employee_leaves
+  alter column deduction_amount type numeric(24,8) using deduction_amount::numeric(24,8);
+alter table public.leave_requests
+  alter column deduction_amount type numeric(24,8) using deduction_amount::numeric(24,8);
+alter table public.performance_reviews
+  alter column bonus_amount type numeric(24,8) using bonus_amount::numeric(24,8);
+alter table public.trainings
+  alter column cost type numeric(24,8) using cost::numeric(24,8),
+  alter column discount_amount type numeric(24,8) using discount_amount::numeric(24,8);
+
+alter table public.event_venues
+  alter column hourly_rate type numeric(24,8) using hourly_rate::numeric(24,8),
+  alter column daily_rate type numeric(24,8) using daily_rate::numeric(24,8);
+alter table public.reception_events
+  alter column budget type numeric(24,8) using budget::numeric(24,8);
+alter table public.maintenance_tasks
+  alter column estimated_cost type numeric(24,8) using estimated_cost::numeric(24,8),
+  alter column actual_cost type numeric(24,8) using actual_cost::numeric(24,8);
+alter table public.work_orders
+  alter column estimated_cost type numeric(24,8) using estimated_cost::numeric(24,8),
+  alter column actual_cost type numeric(24,8) using actual_cost::numeric(24,8);
+alter table public.it_devices
+  alter column purchase_cost type numeric(24,8) using purchase_cost::numeric(24,8);
+alter table public.item_condition_history
+  alter column cost type numeric(24,8) using cost::numeric(24,8),
+  alter column repair_cost type numeric(24,8) using repair_cost::numeric(24,8);
+alter table public.stock_reconciliation
+  alter column unit_price_at_count type numeric(24,8) using unit_price_at_count::numeric(24,8);
+alter table public.stock_reconciliation
+  add column variance_value numeric(24,8) generated always as ((abs((physical_quantity - system_quantity))::numeric * coalesce(unit_price_at_count, 0))) stored;
+
+alter table public.job_announcements
+  alter column salary_range_min type numeric(24,8) using salary_range_min::numeric(24,8),
+  alter column salary_range_max type numeric(24,8) using salary_range_max::numeric(24,8);
+alter table public.job_applications
+  alter column current_salary type numeric(24,8) using current_salary::numeric(24,8),
+  alter column expected_salary type numeric(24,8) using expected_salary::numeric(24,8),
+  alter column offered_salary type numeric(24,8) using offered_salary::numeric(24,8),
+  alter column negotiation_discount type numeric(24,8) using negotiation_discount::numeric(24,8);
+alter table public.jobs
+  alter column salary_range_min type numeric(24,8) using salary_range_min::numeric(24,8),
+  alter column salary_range_max type numeric(24,8) using salary_range_max::numeric(24,8);
+alter table public.recruitment
+  alter column salary_range_min type numeric(24,8) using salary_range_min::numeric(24,8),
+  alter column salary_range_max type numeric(24,8) using salary_range_max::numeric(24,8);
