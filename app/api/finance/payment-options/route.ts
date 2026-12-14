@@ -18,7 +18,7 @@ export async function GET() {
     }
 
     const [studentsResult, invoicesResult, tenantResult] = await Promise.all([
-      admin.from('students').select('id, full_name, student_code').eq('tenant_id', tenantId).is('deleted_at', null).order('full_name').limit(500),
+      admin.from('students').select('id, full_name, student_code').eq('tenant_id', tenantId).order('full_name').limit(500),
       admin.from('invoices').select('id, invoice_number, student_id, total_amount, outstanding_amount, currency_code, due_date, status').eq('tenant_id', tenantId).in('status', ['pending', 'partial', 'overdue']).order('due_date').limit(500),
       admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle(),
     ]);
