@@ -9,6 +9,12 @@ type SalaryRow = {
   month: number | null;
   year: number | null;
   basic_salary: number | null;
+  currency_code: string | null;
+  exchange_rate: number | null;
+  base_currency_code: string | null;
+  base_basic_salary: number | null;
+  base_gross_salary: number | null;
+  base_net_salary: number | null;
   allowances: unknown;
   deductions: unknown;
   bonus: number | null;
@@ -31,6 +37,9 @@ type PayrollRunRow = {
   status: string | null;
   employee_count: number | null;
   total_net: number | null;
+  currency_code: string | null;
+  base_currency_code: string | null;
+  base_total_net: number | null;
 };
 
 type StaffRow = { id: string; profile_id: string | null; full_name: string | null; employee_code: string | null };
@@ -44,12 +53,12 @@ export async function GET() {
     if (!auth.ok) return auth.response;
     const { admin, tenantId } = auth.session;
 
-    const [salaryRes, runRes, staffRes, teacherRes] = await Promise.all([
+    const [salaryRes, runRes, staffRes, teacherRes, tenantRes] = await Promise.all([
       (() => {
         const query = admin
           .from('salaries')
           .select(
-            'id, employee_id, employee_type, month, year, basic_salary, allowances, deductions, bonus, overtime_hours, overtime_pay, gross_salary, net_salary, payment_date, payment_method, status'
+            'id, employee_id, employee_type, month, year, basic_salary, currency_code, exchange_rate, base_currency_code, base_basic_salary, base_gross_salary, base_net_salary, allowances, deductions, bonus, overtime_hours, overtime_pay, gross_salary, net_salary, payment_date, payment_method, status'
           )
           .order('year', { ascending: false })
           .order('month', { ascending: false });
@@ -59,7 +68,7 @@ export async function GET() {
         const query = admin
           .from('payroll')
           .select(
-            'id, name, payroll_period, period_start, period_end, pay_date, status, employee_count, total_net'
+            'id, name, payroll_period, period_start, period_end, pay_date, status, employee_count, total_net, currency_code, base_currency_code, base_total_net'
           )
           .order('pay_date', { ascending: false });
         return tenantId ? query.eq('tenant_id', tenantId) : query;
@@ -72,6 +81,7 @@ export async function GET() {
         const query = admin.from('teachers').select('id, profile_id, full_name, employee_code');
         return tenantId ? query.eq('tenant_id', tenantId) : query;
       })(),
+      tenantId ? admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle() : Promise.resolve({ data: null, error: null }),
     ]);
 
     const salaries = (salaryRes.data ?? []) as SalaryRow[];
@@ -85,6 +95,9 @@ export async function GET() {
       status: str(row.status) ?? 'pending',
       employeeCount: num(row.employee_count),
       totalNet: num(row.total_net),
+      baseTotalNet: num(row.base_total_net ?? row.total_net),
+      currencyCode: row.currency_code || 'AFN',
+      baseCurrencyCode: row.base_currency_code || 'AFN',
     }));
 
     const employeeById = new Map<string, { name: string; code: string | null; type: string }>();
@@ -116,6 +129,11 @@ export async function GET() {
         period: month && year ? `${MONTHS[month - 1]} ${year}` : '—',
         periodKey: month && year ? `${year}-${String(month).padStart(2, '0')}` : '',
         basicSalary: num(row.basic_salary),
+        currencyCode: row.currency_code || 'AFN',
+        baseCurrencyCode: row.base_currency_code || tenantRes.data?.base_currency_code || 'AFN',
+        baseBasicSalary: num(row.base_basic_salary ?? row.basic_salary),
+        baseGrossSalary: num(row.base_gross_salary ?? row.gross_salary),
+        baseNetSalary: num(row.base_net_salary ?? row.net_salary),
         allowances: Object.values(allowances).reduce((sum, value) => sum + value, 0),
         deductions: Object.values(deductions).reduce((sum, value) => sum + value, 0),
         bonus: num(row.bonus),
@@ -138,17 +156,18 @@ export async function GET() {
     return NextResponse.json({
       rows,
       runs,
+      baseCurrencyCode: tenantRes.data?.base_currency_code ?? 'AFN',
       periods,
       summary: {
         currentPeriod,
         currentPeriodLabel: currentRows[0]?.period ?? '—',
-        netPayroll: currentRows.reduce((sum, row) => sum + row.netSalary, 0),
+        netPayroll: currentRows.reduce((sum, row) => sum + row.baseNetSalary, 0),
         headcount: new Set(rows.map((row) => row.employeeId).filter(Boolean)).size,
         pending: rows.filter((row) => row.status === 'pending').length,
         paid: rows.filter((row) => row.status === 'paid').length,
         totalPaid: rows
           .filter((row) => row.status === 'paid')
-          .reduce((sum, row) => sum + row.netSalary, 0),
+          .reduce((sum, row) => sum + row.baseNetSalary, 0),
       },
     });
   } catch (error: unknown) {
