@@ -62,7 +62,6 @@ export function formatCurrencyAmount(value: unknown, currency = 'AFN'): string {
   const negative = match[1] === '-';
   const whole = match[2];
   const fraction = match[3] ?? '';
-  const scale = digits === 0 ? 100_000_000n : 1_000_000n;
   const scaled = BigInt(whole) * 100_000_000n + BigInt(fraction.padEnd(8, '0') || '0');
   const rounded = digits === 0
     ? (scaled + 50_000_000n) / 100_000_000n
