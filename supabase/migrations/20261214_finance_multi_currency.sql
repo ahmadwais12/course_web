@@ -486,8 +486,6 @@ language plpgsql
 security invoker
 set search_path = public
 as $$
-declare
-  v_paid numeric(24,8);
 begin
   update public.students
      set paid_amount = greatest(coalesce(paid_amount, 0) + p_base_amount_delta, 0),
@@ -514,8 +512,10 @@ begin
   if tg_op <> 'INSERT' and old.status = 'completed' then
     v_base_delta := -coalesce(old.base_amount, old.amount * coalesce(old.exchange_rate, 1));
     if old.invoice_id is not null then
+      v_invoice_rate := 1;
       select coalesce(exchange_rate, 1) into v_invoice_rate
         from public.invoices where id = old.invoice_id;
+      v_invoice_rate := coalesce(v_invoice_rate, 1);
       v_invoice_delta := -round(abs(v_base_delta) / nullif(v_invoice_rate, 0), 8);
       perform public.apply_invoice_payment_delta(old.invoice_id, v_invoice_delta, v_base_delta);
     end if;
@@ -527,8 +527,10 @@ begin
   if tg_op <> 'DELETE' and new.status = 'completed' then
     v_base_delta := coalesce(new.base_amount, new.amount * coalesce(new.exchange_rate, 1));
     if new.invoice_id is not null then
+      v_invoice_rate := 1;
       select coalesce(exchange_rate, 1) into v_invoice_rate
         from public.invoices where id = new.invoice_id;
+      v_invoice_rate := coalesce(v_invoice_rate, 1);
       v_invoice_delta := round(v_base_delta / nullif(v_invoice_rate, 0), 8);
       perform public.apply_invoice_payment_delta(new.invoice_id, v_invoice_delta, v_base_delta);
     end if;
@@ -550,6 +552,7 @@ for each row execute function public.sync_payment_finance_totals();
 revoke all on function public.apply_invoice_payment_delta(uuid, numeric, numeric) from public, anon, authenticated;
 revoke all on function public.apply_student_payment_delta(uuid, numeric) from public, anon, authenticated;
 revoke all on function public.sync_payment_finance_totals() from public, anon, authenticated;
+grant execute on function public.sync_payment_finance_totals() to service_role;
 grant execute on function public.apply_invoice_payment_delta(uuid, numeric, numeric) to service_role;
 grant execute on function public.apply_student_payment_delta(uuid, numeric) to service_role;
 
@@ -576,7 +579,7 @@ select
 from public.invoices i
 left join public.students s on s.id = i.student_id
 where i.due_date < current_date
-  and i.status = any (array['Pending'::text, 'Overdue'::text])
+  and i.status = any (array['pending'::text, 'overdue'::text])
 order by i.due_date;
 
 create view public.student_payment_summary
