@@ -8,6 +8,14 @@
 drop view if exists public.overdue_invoices;
 drop view if exists public.student_payment_summary;
 
+-- Generated totals must be temporarily removed before their source numeric
+-- columns can be widened. They are recreated below with 8-decimal precision.
+alter table public.invoices drop column total_amount, drop column outstanding_amount;
+alter table public.student_fee_assignments drop column outstanding_amount;
+alter table public.students drop column outstanding_balance;
+alter table public.payroll_items drop column gross_pay, drop column net_pay;
+alter table public.budgets drop column remaining_amount;
+
 alter table public.tenants
   add column if not exists base_currency_code text not null default 'AFN';
 
@@ -44,6 +52,10 @@ alter table public.invoices
   add column if not exists exchange_rate numeric(24,8) not null default 1,
   add column if not exists base_amount numeric(24,8),
   add column if not exists base_currency_code text not null default 'AFN';
+
+alter table public.invoices
+  add column total_amount numeric(24,8) generated always as ((amount - discount_amount) + tax_amount) stored,
+  add column outstanding_amount numeric(24,8) generated always as (((amount - discount_amount) + tax_amount) - paid_amount) stored;
 
 update public.invoices
 set base_amount = coalesce(total_amount, amount)
@@ -121,9 +133,15 @@ alter table public.student_fee_assignments
   alter column late_fee_applied type numeric(24,8) using late_fee_applied::numeric(24,8),
   alter column discount_amount type numeric(24,8) using discount_amount::numeric(24,8);
 
+alter table public.student_fee_assignments
+  add column outstanding_amount numeric(24,8) generated always as (amount - paid_amount) stored;
+
 alter table public.students
   alter column total_fees type numeric(24,8) using total_fees::numeric(24,8),
   alter column paid_amount type numeric(24,8) using paid_amount::numeric(24,8);
+
+alter table public.students
+  add column outstanding_balance numeric(24,8) generated always as (total_fees - paid_amount) stored;
 
 alter table public.payroll
   alter column total_gross type numeric(24,8) using total_gross::numeric(24,8),
@@ -136,6 +154,10 @@ alter table public.payroll_items
   alter column overtime_rate type numeric(24,8) using overtime_rate::numeric(24,8),
   alter column overtime_pay type numeric(24,8) using overtime_pay::numeric(24,8),
   alter column total_deductions type numeric(24,8) using total_deductions::numeric(24,8);
+
+alter table public.payroll_items
+  add column gross_pay numeric(24,8) generated always as ((base_salary + bonus) + overtime_pay) stored,
+  add column net_pay numeric(24,8) generated always as (((base_salary + bonus) + overtime_pay) - total_deductions) stored;
 
 alter table public.salaries
   alter column basic_salary type numeric(24,8) using basic_salary::numeric(24,8),
@@ -160,6 +182,9 @@ alter table public.receipts
 alter table public.budgets
   alter column allocated_amount type numeric(24,8) using allocated_amount::numeric(24,8),
   alter column spent_amount type numeric(24,8) using spent_amount::numeric(24,8);
+
+alter table public.budgets
+  add column remaining_amount numeric(24,8) generated always as (allocated_amount - spent_amount) stored;
 
 alter table public.assets
   alter column purchase_cost type numeric(24,8) using purchase_cost::numeric(24,8),
