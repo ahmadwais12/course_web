@@ -123,7 +123,7 @@ alter table public.student_fee_assignments
 
 alter table public.students
   alter column total_fees type numeric(24,8) using total_fees::numeric(24,8),
-  alter column paid_amount type numeric(24,8) using paid_amount::numeric(24,8),
+  alter column paid_amount type numeric(24,8) using paid_amount::numeric(24,8);
 
 alter table public.payroll
   alter column total_gross type numeric(24,8) using total_gross::numeric(24,8),
@@ -135,8 +135,7 @@ alter table public.payroll_items
   alter column bonus type numeric(24,8) using bonus::numeric(24,8),
   alter column overtime_rate type numeric(24,8) using overtime_rate::numeric(24,8),
   alter column overtime_pay type numeric(24,8) using overtime_pay::numeric(24,8),
-  alter column gross_pay type numeric(24,8) using gross_pay::numeric(24,8),
-  alter column total_deductions type numeric(24,8) using total_deductions::numeric(24,8),
+  alter column total_deductions type numeric(24,8) using total_deductions::numeric(24,8);
 
 alter table public.salaries
   alter column basic_salary type numeric(24,8) using basic_salary::numeric(24,8),
@@ -160,7 +159,7 @@ alter table public.receipts
 
 alter table public.budgets
   alter column allocated_amount type numeric(24,8) using allocated_amount::numeric(24,8),
-  alter column spent_amount type numeric(24,8) using spent_amount::numeric(24,8),
+  alter column spent_amount type numeric(24,8) using spent_amount::numeric(24,8);
 
 alter table public.assets
   alter column purchase_cost type numeric(24,8) using purchase_cost::numeric(24,8),
