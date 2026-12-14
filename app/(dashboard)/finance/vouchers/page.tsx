@@ -53,17 +53,30 @@ export default function VouchersPage() {
     setRows(Array.isArray(data.rows) ? data.rows : []); setSummary(data.summary ?? null); setBaseCurrencyCode(data.baseCurrencyCode || 'AFN');
   }, []);
 
+  const changeCurrency = async (currencyCode: string) => {
+    setForm((current) => ({ ...current, currencyCode, exchangeRate: currencyCode === baseCurrencyCode ? '1' : '' }));
+    if (currencyCode === baseCurrencyCode) return;
+    try {
+      const params = new URLSearchParams({ from: currencyCode, to: baseCurrencyCode, date: form.date });
+      const res = await fetch(`/api/finance/exchange-rates?${params.toString()}`);
+      const data = await res.json();
+      if (res.ok && data.rate) setForm((current) => ({ ...current, exchangeRate: String(data.rate) }));
+    } catch {
+      // Manual rate entry remains available.
+    }
+  };
+
   const openCreate = async () => {
     try { const res = await fetch('/api/finance/chart-of-accounts'); const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Could not load accounts');
       const options = (data.rows ?? []).filter((row: {isActive:boolean}) => row.isActive).map((row: {id:string;code:string|null;name:string})=>({value:row.id,label:`${row.code ? `${row.code} · ` : ''}${row.name}`}));
       setAccounts(options); setForm({type:'journal',date:new Date().toISOString().slice(0,10),description:'',debitAccount:options[0]?.value??'',creditAccount:options[1]?.value??'',amount:'',currencyCode:baseCurrencyCode,exchangeRate:'1'}); setCreateOpen(true);
     } catch(e) { toast.error(e instanceof Error ? e.message : 'Could not load accounts'); }
   };
-  const saveVoucher = async (event: React.FormEvent) => { event.preventDefault(); const amount=Number(form.amount); if(!form.description.trim()||!form.date||!form.debitAccount||!form.creditAccount||form.debitAccount===form.creditAccount||!Number.isFinite(amount)||amount<=0){toast.error('Complete the voucher fields and choose two different accounts.');return;}
+  const saveVoucher = async (event: React.FormEvent) => { event.preventDefault(); const amount=form.amount; if(!form.description.trim()||!form.date||!form.debitAccount||!form.creditAccount||form.debitAccount===form.creditAccount||!/^\\d{1,16}(?:\\.\\d{1,8})?$/.test(amount)||Number(amount)<=0){toast.error('Complete the voucher fields and choose two different accounts.');return;}
     if (!Number.isFinite(Number(form.exchangeRate)) || Number(form.exchangeRate) <= 0) { toast.error('Enter a valid positive exchange rate.'); return; }
     if (form.currencyCode === baseCurrencyCode && Number(form.exchangeRate) !== 1) { toast.error(`Exchange rate must be 1 for ${baseCurrencyCode}.`); return; }
     if (form.currencyCode !== baseCurrencyCode && Number(form.exchangeRate) === 1) { toast.error(`Enter the ${form.currencyCode} to ${baseCurrencyCode} exchange rate.`); return; }
-    setSaving(true); try { const res=await fetch('/api/finance/journals',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({date:form.date,description:form.description,referenceType:`voucher:${form.type}`,currencyCode:form.currencyCode,exchangeRate:form.exchangeRate,lines:[{accountId:form.debitAccount,debit:amount,credit:0},{accountId:form.creditAccount,debit:0,credit:amount}]})});const data=await res.json();if(!res.ok)throw new Error(data.error||'Could not post voucher');toast.success('Voucher posted');setCreateOpen(false);await loadVouchers();}catch(e){toast.error(e instanceof Error?e.message:'Could not post voucher');}finally{setSaving(false);}
+    setSaving(true); try { const res=await fetch('/api/finance/journals',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({date:form.date,description:form.description,referenceType:`voucher:${form.type}`,currencyCode:form.currencyCode,exchangeRate:form.exchangeRate,lines:[{accountId:form.debitAccount,debit:amount,credit:'0'},{accountId:form.creditAccount,debit:'0',credit:amount}]})});const data=await res.json();if(!res.ok)throw new Error(data.error||'Could not post voucher');toast.success('Voucher posted');setCreateOpen(false);await loadVouchers();}catch(e){toast.error(e instanceof Error?e.message:'Could not post voucher');}finally{setSaving(false);}
   };
 
   useEffect(() => {
@@ -229,7 +242,7 @@ export default function VouchersPage() {
       </div>
       {error && <ErrorBanner message={error} />}
       <FormDialog open={createOpen} onClose={() => setCreateOpen(false)} title="New balanced voucher" footer={<FormDialogFooter onCancel={() => setCreateOpen(false)} submitLabel="Post voucher" submitting={saving} formId="voucher-form" />}>
-        <form id="voucher-form" onSubmit={saveVoucher} className="space-y-4"><div className="grid gap-3 sm:grid-cols-2"><Dropdown label="Voucher type" value={form.type} onChange={type=>setForm({...form,type})} options={[{value:'receipt',label:'Receipt'},{value:'payment',label:'Payment'},{value:'journal',label:'Journal'}]}/><InputField label="Posting date" type="date" value={form.date} onChange={e=>setForm({...form,date:e.target.value})}/></div><InputField label="Description" required value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/><div className="grid gap-3 sm:grid-cols-2"><Dropdown label="Debit account" value={form.debitAccount} onChange={debitAccount=>setForm({...form,debitAccount})} options={accounts}/><Dropdown label="Credit account" value={form.creditAccount} onChange={creditAccount=>setForm({...form,creditAccount})} options={accounts}/></div><InputField label="Amount" type="number" step="0.00000001" required value={form.amount} onChange={e=>setForm({...form,amount:e.target.value})} placeholder="0.00000000"/><div className="grid gap-3 sm:grid-cols-2"><Dropdown label="Transaction currency" value={form.currencyCode} onChange={currencyCode=>setForm({...form,currencyCode,exchangeRate:currencyCode===baseCurrencyCode?'1':''})} options={[{value:'AFN',label:'AFN — Afghan Afghani'},{value:'USD',label:'USD — US Dollar'}]}/><InputField label={`Exchange rate (1 ${form.currencyCode} = ? ${baseCurrencyCode})`} type="number" step="0.00000001" min="0" required disabled={form.currencyCode===baseCurrencyCode} value={form.exchangeRate} onChange={e=>setForm({...form,exchangeRate:e.target.value})}/></div><p className="text-xs text-muted-foreground">The rate converts the transaction currency to the organization base currency ({baseCurrencyCode}).</p></form>
+        <form id="voucher-form" onSubmit={saveVoucher} className="space-y-4"><div className="grid gap-3 sm:grid-cols-2"><Dropdown label="Voucher type" value={form.type} onChange={type=>setForm({...form,type})} options={[{value:'receipt',label:'Receipt'},{value:'payment',label:'Payment'},{value:'journal',label:'Journal'}]}/><InputField label="Posting date" type="date" value={form.date} onChange={e=>setForm({...form,date:e.target.value})}/></div><InputField label="Description" required value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/><div className="grid gap-3 sm:grid-cols-2"><Dropdown label="Debit account" value={form.debitAccount} onChange={debitAccount=>setForm({...form,debitAccount})} options={accounts}/><Dropdown label="Credit account" value={form.creditAccount} onChange={creditAccount=>setForm({...form,creditAccount})} options={accounts}/></div><InputField label="Amount" type="number" step="0.00000001" required value={form.amount} onChange={e=>setForm({...form,amount:e.target.value})} placeholder="0.00000000"/><div className="grid gap-3 sm:grid-cols-2"><Dropdown label="Transaction currency" value={form.currencyCode} onChange={currencyCode=>void changeCurrency(currencyCode)} options={[{value:'AFN',label:'AFN — Afghan Afghani'},{value:'USD',label:'USD — US Dollar'}]}/><InputField label={`Exchange rate (1 ${form.currencyCode} = ? ${baseCurrencyCode})`} type="number" step="0.00000001" min="0" required disabled={form.currencyCode===baseCurrencyCode} value={form.exchangeRate} onChange={e=>setForm({...form,exchangeRate:e.target.value})}/></div><p className="text-xs text-muted-foreground">The rate converts the transaction currency to the organization base currency ({baseCurrencyCode}).</p></form>
       </FormDialog>
     </ListPageShell>
   );
