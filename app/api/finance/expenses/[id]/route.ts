@@ -7,7 +7,6 @@ type Ctx = { params: Promise<{ id: string }> };
 
 const STATUSES = new Set(['pending', 'approved', 'rejected', 'paid']);
 
-const MONEY_8 = /^\d{1,16}(?:\.\d{1,8})?$/;
 
 
 
@@ -71,7 +70,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
     }
     if ('expenseDate' in body) {
       const expenseDate = String(body.expenseDate ?? '').trim();
-      const parsed = /^\\d{4}-\\d{2}-\\d{2}$/.test(expenseDate) ? new Date(`${expenseDate}T00:00:00.000Z`) : null;
+      const parsed = /^\d{4}-\d{2}-\d{2}$/.test(expenseDate) ? new Date(`${expenseDate}T00:00:00.000Z`) : null;
       if (!parsed || Number.isNaN(parsed.valueOf()) || parsed.toISOString().slice(0, 10) !== expenseDate) return NextResponse.json({ error: 'A valid expense date is required.' }, { status: 400 });
       patch.expense_date = expenseDate;
     }
