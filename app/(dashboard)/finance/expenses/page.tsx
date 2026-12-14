@@ -167,6 +167,23 @@ export default function ExpensesPage() {
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }));
 
+  const changeCurrency = async (currencyCode: string) => {
+    update('currencyCode', currencyCode);
+    if (currencyCode === baseCurrencyCode) {
+      update('exchangeRate', '1');
+      return;
+    }
+    update('exchangeRate', '');
+    try {
+      const params = new URLSearchParams({ from: currencyCode, to: baseCurrencyCode, date: form.expenseDate });
+      const res = await fetch(`/api/finance/exchange-rates?${params.toString()}`);
+      const data = await res.json();
+      if (res.ok && data.rate) update('exchangeRate', String(data.rate));
+    } catch {
+      // Keep the rate empty so the user must enter it instead of using a guessed rate.
+    }
+  };
+
   const openCreate = () => {
     setEditing(null);
     setForm(blankForm());
@@ -472,8 +489,7 @@ export default function ExpensesPage() {
               required
               value={form.currencyCode}
               onChange={(value) => {
-                update('currencyCode', value);
-                update('exchangeRate', value === baseCurrencyCode ? '1' : '');
+                void changeCurrency(value);
               }}
               options={[
                 { value: 'AFN', label: 'AFN — Afghan Afghani' },
