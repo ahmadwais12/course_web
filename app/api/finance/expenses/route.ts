@@ -82,10 +82,17 @@ export async function GET() {
         'id, category, subcategory, amount, currency_code, exchange_rate, base_amount, base_currency_code, expense_date, description, vendor, invoice_number, status, payment_method, notes, created_at'
       )
       .order('expense_date', { ascending: false });
-    const { data, error } = await (tenantId ? query.eq('tenant_id', tenantId) : query);
+    const [expenseResult, tenantResult] = await Promise.all([
+      tenantId ? query.eq('tenant_id', tenantId) : query,
+      tenantId ? admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle() : Promise.resolve({ data: null }),
+    ]);
+    const { data, error } = expenseResult;
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+    if (tenantResult.error) {
+      return NextResponse.json({ error: 'Unable to load organization base currency.' }, { status: 503 });
     }
 
     const rows = ((data ?? []) as ExpenseRow[]).map((row) => ({
@@ -112,7 +119,7 @@ export async function GET() {
     return NextResponse.json({
       rows,
       categories,
-      baseCurrencyCode: rows[0]?.baseCurrencyCode ?? 'AFN',
+      baseCurrencyCode: tenantResult.data?.base_currency_code ?? rows[0]?.baseCurrencyCode ?? 'AFN',
       summary: {
         total: rows.reduce((sum, row) => sum + row.baseAmount, 0),
         pending: rows.filter((row) => row.status === 'pending').length,
