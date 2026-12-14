@@ -7,6 +7,10 @@ type ExpenseRow = {
   category: string;
   subcategory: string | null;
   amount: number | null;
+  currency_code: string | null;
+  exchange_rate: number | null;
+  base_amount: number | null;
+  base_currency_code: string | null;
   expense_date: string | null;
   description: string | null;
   vendor: string | null;
@@ -19,6 +23,24 @@ type ExpenseRow = {
 
 const STATUSES = new Set(['pending', 'approved', 'rejected', 'paid']);
 
+function toScaled8(value: string): bigint {
+  const [whole, fraction = ''] = value.split('.');
+  return BigInt(whole) * 100000000n + BigInt((fraction + '00000000').slice(0, 8));
+}
+
+function multiplyDecimal8(left: string, right: string): string {
+  const scale = 100000000n;
+  const product = toScaled8(left) * toScaled8(right);
+  let rounded = product / scale;
+  if ((product % scale) * 2n >= scale) rounded += 1n;
+  const whole = rounded / scale;
+  const fraction = String(rounded % scale).padStart(8, '0').replace(/0+$/, '');
+  return fraction ? `${whole}.${fraction}` : String(whole);
+}
+
+const MONEY_8 = /^\\d{1,16}(?:\\.\\d{1,8})?$/;
+
+
 export async function GET() {
   try {
     const auth = await requireDashboardUser();
@@ -28,7 +50,7 @@ export async function GET() {
     const query = admin
       .from('expenses')
       .select(
-        'id, category, subcategory, amount, expense_date, description, vendor, invoice_number, status, payment_method, notes, created_at'
+        'id, category, subcategory, amount, currency_code, exchange_rate, base_amount, base_currency_code, expense_date, description, vendor, invoice_number, status, payment_method, notes, created_at'
       )
       .order('expense_date', { ascending: false });
     const { data, error } = await (tenantId ? query.eq('tenant_id', tenantId) : query);
@@ -42,6 +64,10 @@ export async function GET() {
       category: row.category,
       subcategory: str(row.subcategory),
       amount: num(row.amount),
+      currencyCode: row.currency_code || 'AFN',
+      exchangeRate: num(row.exchange_rate) || 1,
+      baseAmount: row.base_amount == null ? num(row.amount) : num(row.base_amount),
+      baseCurrencyCode: row.base_currency_code || 'AFN',
       expenseDate: row.expense_date,
       description: str(row.description),
       vendor: str(row.vendor),
@@ -57,8 +83,9 @@ export async function GET() {
     return NextResponse.json({
       rows,
       categories,
+      baseCurrencyCode: rows[0]?.baseCurrencyCode ?? 'AFN',
       summary: {
-        total: rows.reduce((sum, row) => sum + row.amount, 0),
+        total: rows.reduce((sum, row) => sum + row.baseAmount, 0),
         pending: rows.filter((row) => row.status === 'pending').length,
         approved: rows.filter((row) => row.status === 'approved').length,
       },
@@ -76,16 +103,34 @@ export async function POST(request: Request) {
 
     const body = (await request.json()) as Record<string, unknown>;
     const category = String(body.category ?? '').trim();
-    const amount = Number(body.amount);
+    const amountText = String(body.amount ?? '').trim();
+    const amount = Number(amountText);
+    const currencyCode = String(body.currencyCode ?? 'AFN').trim().toUpperCase();
+    const rateText = String(body.exchangeRate ?? '1').trim();
+    const exchangeRate = Number(rateText);
     const status = String(body.status ?? 'pending');
     const expenseDate = String(body.expenseDate ?? new Date().toISOString().slice(0, 10));
 
     if (!category || category.length > 80) {
       return NextResponse.json({ error: 'Expense category is required' }, { status: 400 });
     }
-    if (!Number.isFinite(amount) || amount <= 0) {
-      return NextResponse.json({ error: 'Amount must be greater than zero' }, { status: 400 });
+    if (!MONEY_8.test(amountText) || !Number.isFinite(amount) || amount <= 0) {
+      return NextResponse.json({ error: 'Amount must be positive and have no more than 8 decimal places.' }, { status: 400 });
     }
+    if (!/^[A-Z]{3}$/.test(currencyCode) || !MONEY_8.test(rateText) || !Number.isFinite(exchangeRate) || exchangeRate <= 0) {
+      return NextResponse.json({ error: 'Choose a valid currency and a positive exchange rate (up to 8 decimals).' }, { status: 400 });
+    }
+    const { data: tenantCurrency } = tenantId
+      ? await admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle()
+      : { data: null };
+    const baseCurrencyCode = tenantCurrency?.base_currency_code || 'AFN';
+    if (currencyCode === baseCurrencyCode && exchangeRate !== 1) {
+      return NextResponse.json({ error: `Exchange rate must be 1 when transaction currency is the base currency (${baseCurrencyCode}).` }, { status: 400 });
+    }
+    if (currencyCode !== baseCurrencyCode && exchangeRate === 1) {
+      return NextResponse.json({ error: `Enter the ${currencyCode} to ${baseCurrencyCode} exchange rate.` }, { status: 400 });
+    }
+    const baseAmount = multiplyDecimal8(amountText, currencyCode === baseCurrencyCode ? '1' : rateText);
     if (!STATUSES.has(status)) {
       return NextResponse.json({ error: 'Invalid expense status' }, { status: 400 });
     }
@@ -97,7 +142,11 @@ export async function POST(request: Request) {
         tenant_id: tenantId,
         category,
         subcategory: str(body.subcategory),
-        amount,
+        amount: amountText,
+        currency_code: currencyCode,
+        exchange_rate: currencyCode === baseCurrencyCode ? '1' : rateText,
+        base_amount: baseAmount,
+        base_currency_code: baseCurrencyCode,
         expense_date: expenseDate,
         description: str(body.description),
         vendor: str(body.vendor),
