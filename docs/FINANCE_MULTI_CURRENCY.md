@@ -3,6 +3,7 @@
 ## Currency and precision rules
 
 - The tenant base currency defaults to `AFN` (Afghan Afghani).
+- The legacy schema did not record a currency on existing payment/expense/invoice/journal rows. The migration currently classifies those existing rows as AFN. Verify that assumption against historical accounting records before applying it; any old USD rows must be explicitly backfilled with their correct currency and rate first.
 - USD and AFN are enabled in transaction entry. The exchange-rate registry also accepts other three-letter currency codes.
 - PostgreSQL monetary fields use `NUMERIC(24,8)`: 24 total digits, with 8 fractional digits. PostgreSQL `numeric` is exact-decimal storage and is appropriate for monetary values.
 - Display formatting is separate from storage precision:
@@ -25,7 +26,7 @@
 ## Important deployment notes
 
 - Apply `20261214_finance_multi_currency.sql` only after reviewing the production database's dependent views and functions. The repository's previous migration history was empty, so migration ordering and existing production schema must be reconciled before deployment.
-- The migration is not applied to the production Supabase project by this change.
+- The migration is not applied to the production Supabase project by this change. Do not apply it until historical transaction currencies are reconciled; the old payment screen displayed a dollar sign, so existing payment rows may not all be AFN.
 - The base currency defaults to AFN. Changing a tenant's base currency after transactions exist requires a separate controlled conversion/revaluation workflow; do not change it casually.
 - The exchange-rate registry stores rates; transaction forms still require an explicit rate for foreign-currency entries. This prevents a silently guessed rate from being applied.
 - Complete multi-currency rollout still requires updating every remaining fee assignment, invoice creation, payroll, account balance, report, and guardian/student portal workflow to use the transaction currency and base-currency equivalent consistently.
