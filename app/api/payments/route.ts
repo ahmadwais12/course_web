@@ -96,6 +96,7 @@ export async function POST(request: Request) {
     if (!['cash', 'bank', 'hesabpay', 'card', 'transfer'].includes(method)) {
       return NextResponse.json({ error: 'Unsupported payment method' }, { status: 400 });
     }
+    const isSettledImmediately = !['hesabpay', 'card', 'transfer'].includes(method);
     const { data: studentRecord, error: studentLookupError } = await admin
       .from('students')
       .select('id, full_name')
