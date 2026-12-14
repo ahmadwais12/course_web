@@ -46,3 +46,30 @@ export function compareDecimal8(left: string, right: string): number {
 export function isPositiveDecimal8(value: string): boolean {
   return compareDecimal8(value, '0') > 0;
 }
+
+/** Exact user-facing currency formatting without converting large decimals to JS Number. */
+export function formatCurrencyAmount(value: unknown, currency = 'AFN'): string {
+  const code = currency.toUpperCase();
+  const digits = code === 'AFN' ? 0 : code === 'USD' ? 2 : 2;
+  const raw = String(value ?? '0').trim();
+  const match = /^(-?)(\d{1,16})(?:\.(\d{1,8}))?$/.exec(raw);
+  if (!match) {
+    const fallback = Number(value ?? 0);
+    return Number.isFinite(fallback)
+      ? `${code} ${fallback.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`
+      : `${code} —`;
+  }
+  const negative = match[1] === '-';
+  const whole = match[2];
+  const fraction = match[3] ?? '';
+  const scale = digits === 0 ? 100_000_000n : 1_000_000n;
+  const scaled = BigInt(whole) * 100_000_000n + BigInt(fraction.padEnd(8, '0') || '0');
+  const rounded = digits === 0
+    ? (scaled + 50_000_000n) / 100_000_000n
+    : (scaled + 500_000n) / 1_000_000n;
+  const displayWhole = (digits === 0 ? rounded : rounded / 100n).toString();
+  const displayFraction = digits === 0 ? '' : (rounded % 100n).toString().padStart(2, '0');
+  const grouped = displayWhole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const sign = negative && rounded !== 0n ? '-' : '';
+  return `${code} ${sign}${grouped}${digits ? `.${displayFraction}` : ''}`;
+}
