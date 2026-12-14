@@ -12,6 +12,8 @@ describe('multi-currency decimal precision', () => {
   it('normalizes and rejects values beyond eight decimal places', () => {
     assert.equal(normalizeDecimal8('000125.23000000'), '125.23');
     assert.equal(normalizeDecimal8('0.00000001'), '0.00000001');
+    assert.equal(normalizeDecimal8(1e-7), '0.0000001');
+    assert.equal(normalizeDecimal8(1e-9), null);
     assert.equal(normalizeDecimal8('1.123456789'), null);
     assert.equal(normalizeDecimal8('-1.00'), null);
   });
