@@ -533,8 +533,8 @@ declare
   v_invoice_delta numeric(24,8);
   v_base_delta numeric(24,8);
 begin
-  if tg_op <> 'INSERT' and old.status = 'completed' then
-    v_base_delta := -coalesce(old.base_amount, old.amount * coalesce(old.exchange_rate, 1));
+  if tg_op <> 'INSERT' and old.status = 'completed' and old.base_amount is not null then
+    v_base_delta := -old.base_amount;
     if old.invoice_id is not null then
       v_invoice_rate := 1;
       select coalesce(exchange_rate, 1) into v_invoice_rate
@@ -548,8 +548,8 @@ begin
     end if;
   end if;
 
-  if tg_op <> 'DELETE' and new.status = 'completed' then
-    v_base_delta := coalesce(new.base_amount, new.amount * coalesce(new.exchange_rate, 1));
+  if tg_op <> 'DELETE' and new.status = 'completed' and new.base_amount is not null then
+    v_base_delta := new.base_amount;
     if new.invoice_id is not null then
       v_invoice_rate := 1;
       select coalesce(exchange_rate, 1) into v_invoice_rate
