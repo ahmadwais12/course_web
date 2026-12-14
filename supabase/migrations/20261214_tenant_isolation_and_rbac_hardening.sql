@@ -1,0 +1,597 @@
+-- POUYAN security hardening — reviewed draft for staging validation.
+-- This migration is intentionally committed to the audit branch only. Do not
+-- apply to production until the staging regression matrix passes.
+begin;
+
+create schema if not exists private;
+revoke all on schema private from public, anon;
+grant usage on schema private to authenticated;
+
+create or replace function private.current_user_tenant_id()
+returns uuid
+language sql
+stable
+security definer
+set search_path = pg_catalog
+as $$
+  select u.tenant_id
+  from public.users as u
+  where u.id = (select auth.uid())
+    and coalesce(u.is_active, true)
+  limit 1;
+$$;
+
+create or replace function private.is_platform_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = pg_catalog
+as $$
+  select exists (
+    select 1
+    from public.users as u
+    where u.id = (select auth.uid())
+      and u.role = 'super_admin'
+      and coalesce(u.is_active, true)
+  );
+$$;
+
+create or replace function private.has_tenant_role(allowed_roles text[])
+returns boolean
+language sql
+stable
+security definer
+set search_path = pg_catalog
+as $$
+  select exists (
+    select 1
+    from public.users as u
+    where u.id = (select auth.uid())
+      and coalesce(u.is_active, true)
+      and u.tenant_id is not null
+      and u.role = any(allowed_roles)
+  );
+$$;
+
+create or replace function private.can_access_tenant(target_tenant_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = pg_catalog
+as $$
+  select target_tenant_id is not null
+     and (
+       private.is_platform_admin()
+       or target_tenant_id = private.current_user_tenant_id()
+     );
+$$;
+
+revoke all on function private.current_user_tenant_id() from public, anon;
+revoke all on function private.is_platform_admin() from public, anon;
+revoke all on function private.has_tenant_role(text[]) from public, anon;
+revoke all on function private.can_access_tenant(uuid) from public, anon;
+grant execute on function private.current_user_tenant_id() to authenticated;
+grant execute on function private.is_platform_admin() to authenticated;
+grant execute on function private.has_tenant_role(text[]) to authenticated;
+grant execute on function private.can_access_tenant(uuid) to authenticated;
+
+-- User profiles: replace the authenticated-everyone policy with self,
+-- same-tenant administrator, and platform-super-admin access.
+drop policy if exists profiles_all_authenticated on public.users;
+drop policy if exists users_select_scoped on public.users;
+drop policy if exists users_insert_scoped on public.users;
+drop policy if exists users_update_scoped on public.users;
+drop policy if exists users_delete_scoped on public.users;
+
+create policy users_select_scoped on public.users
+for select to authenticated
+using (
+  id = (select auth.uid())
+  or private.is_platform_admin()
+  or (
+    tenant_id = private.current_user_tenant_id()
+    and private.has_tenant_role(array['admin','ceo','hr_manager'])
+  )
+);
+
+create policy users_insert_scoped on public.users
+for insert to authenticated
+with check (
+  private.is_platform_admin()
+  or (
+    tenant_id = private.current_user_tenant_id()
+    and private.has_tenant_role(array['admin'])
+  )
+);
+
+create policy users_update_scoped on public.users
+for update to authenticated
+using (
+  private.is_platform_admin()
+  or (
+    tenant_id = private.current_user_tenant_id()
+    and private.has_tenant_role(array['admin'])
+  )
+)
+with check (
+  private.is_platform_admin()
+  or (
+    tenant_id = private.current_user_tenant_id()
+    and private.has_tenant_role(array['admin'])
+  )
+);
+
+create policy users_delete_scoped on public.users
+for delete to authenticated
+using (
+  private.is_platform_admin()
+  or (
+    tenant_id = private.current_user_tenant_id()
+    and private.has_tenant_role(array['admin'])
+  )
+);
+
+-- Business directory rows contain client contact/location information.
+drop policy if exists businesses_select_authenticated on public.businesses;
+create policy businesses_select_scoped on public.businesses
+for select to authenticated
+using (private.can_access_tenant(tenant_id));
+
+-- Student records: remove global admin predicate and tenant-wide ALL policy.
+drop policy if exists "Admins can manage students" on public.students;
+drop policy if exists students_tenant_isolation on public.students;
+drop policy if exists students_select_tenant on public.students;
+drop policy if exists students_manage_tenant on public.students;
+
+create policy students_select_tenant on public.students
+for select to authenticated
+using (
+  private.can_access_tenant(tenant_id)
+  or profile_id = (select auth.uid())
+  or exists (
+    select 1
+    from public.parent_students ps
+    join public.parents p on p.id = ps.parent_id
+    where ps.student_id = students.id
+      and p.profile_id = (select auth.uid())
+  )
+);
+
+create policy students_manage_tenant on public.students
+for all to authenticated
+using (
+  private.is_platform_admin()
+  or (
+    tenant_id = private.current_user_tenant_id()
+    and private.has_tenant_role(array['admin','academic_support'])
+  )
+)
+with check (
+  private.is_platform_admin()
+  or (
+    tenant_id = private.current_user_tenant_id()
+    and private.has_tenant_role(array['admin','academic_support'])
+  )
+);
+
+-- Payments: remove global accountant/admin policy and the policy that let any
+-- student/parent role read every payment. Portal access is relationship-based.
+drop policy if exists "Accountants can manage payments" on public.payments;
+drop policy if exists "Students can view their payments" on public.payments;
+drop policy if exists payments_tenant_isolation on public.payments;
+drop policy if exists payments_select_tenant on public.payments;
+drop policy if exists payments_manage_tenant on public.payments;
+drop policy if exists payments_select_student_guardian on public.payments;
+
+create policy payments_select_tenant on public.payments
+for select to authenticated
+using (private.can_access_tenant(tenant_id));
+
+create policy payments_manage_tenant on public.payments
+for all to authenticated
+using (
+  private.is_platform_admin()
+  or (
+    tenant_id = private.current_user_tenant_id()
+    and private.has_tenant_role(array['admin','accountant','cashier'])
+  )
+)
+with check (
+  private.is_platform_admin()
+  or (
+    tenant_id = private.current_user_tenant_id()
+    and private.has_tenant_role(array['admin','accountant','cashier'])
+  )
+);
+
+create policy payments_select_student_guardian on public.payments
+for select to authenticated
+using (
+  exists (
+    select 1 from public.students s
+    where s.id = payments.student_id
+      and s.profile_id = (select auth.uid())
+      and s.tenant_id = payments.tenant_id
+  )
+  or exists (
+    select 1
+    from public.parent_students ps
+    join public.parents p on p.id = ps.parent_id
+    where ps.student_id = payments.student_id
+      and p.profile_id = (select auth.uid())
+      and p.tenant_id = payments.tenant_id
+      and coalesce(ps.can_view_financial_records, false)
+  )
+);
+
+-- Parent/guardian rows: remove staff-role policies that were not tenant-bound.
+drop policy if exists guardian_view_own_parent on public.parents;
+drop policy if exists parents_tenant_isolation on public.parents;
+drop policy if exists parents_select_scoped on public.parents;
+drop policy if exists parents_manage_scoped on public.parents;
+
+create policy parents_select_scoped on public.parents
+for select to authenticated
+using (
+  profile_id = (select auth.uid())
+  or private.can_access_tenant(tenant_id)
+);
+
+create policy parents_manage_scoped on public.parents
+for all to authenticated
+using (
+  private.is_platform_admin()
+  or (
+    tenant_id = private.current_user_tenant_id()
+    and private.has_tenant_role(array['admin','academic_support','receptionist'])
+  )
+)
+with check (
+  private.is_platform_admin()
+  or (
+    tenant_id = private.current_user_tenant_id()
+    and private.has_tenant_role(array['admin','academic_support','receptionist'])
+  )
+);
+
+drop policy if exists guardian_view_linked_parent_students on public.parent_students;
+drop policy if exists parent_students_tenant_isolation on public.parent_students;
+drop policy if exists parent_students_select_scoped on public.parent_students;
+drop policy if exists parent_students_manage_scoped on public.parent_students;
+
+create policy parent_students_select_scoped on public.parent_students
+for select to authenticated
+using (
+  private.can_access_tenant(tenant_id)
+  or exists (
+    select 1 from public.parents p
+    where p.id = parent_students.parent_id
+      and p.profile_id = (select auth.uid())
+  )
+);
+
+create policy parent_students_manage_scoped on public.parent_students
+for all to authenticated
+using (
+  private.is_platform_admin()
+  or (
+    tenant_id = private.current_user_tenant_id()
+    and private.has_tenant_role(array['admin','academic_support'])
+  )
+)
+with check (
+  private.is_platform_admin()
+  or (
+    tenant_id = private.current_user_tenant_id()
+    and private.has_tenant_role(array['admin','academic_support'])
+  )
+);
+
+-- Attendance: remove role-only cross-tenant management policy.
+drop policy if exists "Staff can manage attendance" on public.attendance;
+drop policy if exists attendance_tenant_isolation on public.attendance;
+drop policy if exists attendance_select_scoped on public.attendance;
+drop policy if exists attendance_manage_scoped on public.attendance;
+
+create policy attendance_select_scoped on public.attendance
+for select to authenticated
+using (private.can_access_tenant(tenant_id) or person_id = (select auth.uid()));
+
+create policy attendance_manage_scoped on public.attendance
+for all to authenticated
+using (
+  private.is_platform_admin()
+  or (
+    tenant_id = private.current_user_tenant_id()
+    and private.has_tenant_role(array['admin','teacher','academic_support','hr_manager'])
+  )
+)
+with check (
+  private.is_platform_admin()
+  or (
+    tenant_id = private.current_user_tenant_id()
+    and private.has_tenant_role(array['admin','teacher','academic_support','hr_manager'])
+  )
+);
+
+-- Employee leave: HR visibility and employee access must stay in the same tenant.
+drop policy if exists "HR can view all leaves" on public.employee_leaves;
+drop policy if exists "Employees can manage their leaves" on public.employee_leaves;
+drop policy if exists employee_leaves_tenant_isolation on public.employee_leaves;
+drop policy if exists employee_leaves_select_scoped on public.employee_leaves;
+drop policy if exists employee_leaves_manage_scoped on public.employee_leaves;
+
+create policy employee_leaves_select_scoped on public.employee_leaves
+for select to authenticated
+using (
+  employee_id = (select auth.uid())
+  or (
+    private.can_access_tenant(tenant_id)
+    and private.has_tenant_role(array['admin','hr_manager'])
+  )
+);
+
+create policy employee_leaves_manage_scoped on public.employee_leaves
+for all to authenticated
+using (
+  private.is_platform_admin()
+  or (
+    tenant_id = private.current_user_tenant_id()
+    and (
+      private.has_tenant_role(array['admin','hr_manager'])
+      or employee_id = (select auth.uid())
+    )
+  )
+)
+with check (
+  private.is_platform_admin()
+  or (
+    tenant_id = private.current_user_tenant_id()
+    and (
+      private.has_tenant_role(array['admin','hr_manager'])
+      or employee_id = (select auth.uid())
+    )
+  )
+);
+
+-- Payroll: remove global HR/accountant policy and tenant-wide unrestricted CRUD.
+drop policy if exists "HR and Accountants can manage salaries" on public.salaries;
+drop policy if exists "Employees can view their own salaries" on public.salaries;
+drop policy if exists salaries_tenant_isolation on public.salaries;
+drop policy if exists salaries_select_scoped on public.salaries;
+drop policy if exists salaries_manage_scoped on public.salaries;
+
+create policy salaries_select_scoped on public.salaries
+for select to authenticated
+using (
+  employee_id = (select auth.uid())
+  or (
+    private.can_access_tenant(tenant_id)
+    and private.has_tenant_role(array['admin','hr_manager','accountant'])
+  )
+);
+
+create policy salaries_manage_scoped on public.salaries
+for all to authenticated
+using (
+  private.is_platform_admin()
+  or (
+    tenant_id = private.current_user_tenant_id()
+    and private.has_tenant_role(array['admin','hr_manager','accountant'])
+  )
+)
+with check (
+  private.is_platform_admin()
+  or (
+    tenant_id = private.current_user_tenant_id()
+    and private.has_tenant_role(array['admin','hr_manager','accountant'])
+  )
+);
+
+-- Role catalog: no tenant administrator should be able to manage platform roles.
+drop policy if exists roles_tenant_isolation on public.roles;
+drop policy if exists roles_select_authenticated on public.roles;
+drop policy if exists roles_insert_admins on public.roles;
+drop policy if exists roles_update_admins on public.roles;
+drop policy if exists roles_delete_admins on public.roles;
+
+create policy roles_select_scoped on public.roles
+for select to authenticated
+using (
+  tenant_id is null
+  or private.can_access_tenant(tenant_id)
+);
+
+create policy roles_insert_scoped on public.roles
+for insert to authenticated
+with check (
+  private.is_platform_admin()
+  or (
+    tenant_id = private.current_user_tenant_id()
+    and private.has_tenant_role(array['admin'])
+    and coalesce(is_system, false) = false
+  )
+);
+
+create policy roles_update_scoped on public.roles
+for update to authenticated
+using (
+  private.is_platform_admin()
+  or (
+    tenant_id = private.current_user_tenant_id()
+    and private.has_tenant_role(array['admin'])
+    and coalesce(is_system, false) = false
+  )
+)
+with check (
+  private.is_platform_admin()
+  or (
+    tenant_id = private.current_user_tenant_id()
+    and private.has_tenant_role(array['admin'])
+    and coalesce(is_system, false) = false
+  )
+);
+
+create policy roles_delete_scoped on public.roles
+for delete to authenticated
+using (
+  private.is_platform_admin()
+  or (
+    tenant_id = private.current_user_tenant_id()
+    and private.has_tenant_role(array['admin'])
+    and coalesce(is_system, false) = false
+  )
+);
+
+-- Role assignments: users can inspect their own assignments; tenant admins can
+-- administer only roles owned by their tenant. Platform roles are platform-only.
+drop policy if exists model_has_roles_select_authenticated on public.model_has_roles;
+drop policy if exists model_has_roles_insert_admins on public.model_has_roles;
+drop policy if exists model_has_roles_update_admins on public.model_has_roles;
+drop policy if exists model_has_roles_delete_admins on public.model_has_roles;
+
+create policy model_has_roles_select_scoped on public.model_has_roles
+for select to authenticated
+using (
+  model_id = (select auth.uid())
+  or private.is_platform_admin()
+  or exists (
+    select 1 from public.roles r
+    where r.id = model_has_roles.role_id
+      and r.tenant_id = private.current_user_tenant_id()
+  )
+);
+
+create policy model_has_roles_insert_scoped on public.model_has_roles
+for insert to authenticated
+with check (
+  private.is_platform_admin()
+  or (
+    private.has_tenant_role(array['admin'])
+    and exists (
+      select 1 from public.roles r
+      where r.id = model_has_roles.role_id
+        and r.tenant_id = private.current_user_tenant_id()
+        and coalesce(r.is_system, false) = false
+    )
+  )
+);
+
+create policy model_has_roles_update_scoped on public.model_has_roles
+for update to authenticated
+using (
+  private.is_platform_admin()
+  or (
+    private.has_tenant_role(array['admin'])
+    and exists (
+      select 1 from public.roles r
+      where r.id = model_has_roles.role_id
+        and r.tenant_id = private.current_user_tenant_id()
+        and coalesce(r.is_system, false) = false
+    )
+  )
+)
+with check (
+  private.is_platform_admin()
+  or (
+    private.has_tenant_role(array['admin'])
+    and exists (
+      select 1 from public.roles r
+      where r.id = model_has_roles.role_id
+        and r.tenant_id = private.current_user_tenant_id()
+        and coalesce(r.is_system, false) = false
+    )
+  )
+);
+
+create policy model_has_roles_delete_scoped on public.model_has_roles
+for delete to authenticated
+using (
+  private.is_platform_admin()
+  or (
+    private.has_tenant_role(array['admin'])
+    and exists (
+      select 1 from public.roles r
+      where r.id = model_has_roles.role_id
+        and r.tenant_id = private.current_user_tenant_id()
+        and coalesce(r.is_system, false) = false
+    )
+  )
+);
+
+drop policy if exists role_has_permissions_select_authenticated on public.role_has_permissions;
+drop policy if exists role_has_permissions_insert_admins on public.role_has_permissions;
+drop policy if exists role_has_permissions_update_admins on public.role_has_permissions;
+drop policy if exists role_has_permissions_delete_admins on public.role_has_permissions;
+
+create policy role_has_permissions_select_scoped on public.role_has_permissions
+for select to authenticated
+using (
+  private.is_platform_admin()
+  or exists (
+    select 1 from public.roles r
+    where r.id = role_has_permissions.role_id
+      and (r.tenant_id is null or r.tenant_id = private.current_user_tenant_id())
+  )
+);
+
+create policy role_has_permissions_insert_scoped on public.role_has_permissions
+for insert to authenticated
+with check (
+  private.is_platform_admin()
+  or (
+    private.has_tenant_role(array['admin'])
+    and exists (
+      select 1 from public.roles r
+      where r.id = role_has_permissions.role_id
+        and r.tenant_id = private.current_user_tenant_id()
+        and coalesce(r.is_system, false) = false
+    )
+  )
+);
+
+create policy role_has_permissions_update_scoped on public.role_has_permissions
+for update to authenticated
+using (
+  private.is_platform_admin()
+  or (
+    private.has_tenant_role(array['admin'])
+    and exists (
+      select 1 from public.roles r
+      where r.id = role_has_permissions.role_id
+        and r.tenant_id = private.current_user_tenant_id()
+        and coalesce(r.is_system, false) = false
+    )
+  )
+)
+with check (
+  private.is_platform_admin()
+  or (
+    private.has_tenant_role(array['admin'])
+    and exists (
+      select 1 from public.roles r
+      where r.id = role_has_permissions.role_id
+        and r.tenant_id = private.current_user_tenant_id()
+        and coalesce(r.is_system, false) = false
+    )
+  )
+);
+
+create policy role_has_permissions_delete_scoped on public.role_has_permissions
+for delete to authenticated
+using (
+  private.is_platform_admin()
+  or (
+    private.has_tenant_role(array['admin'])
+    and exists (
+      select 1 from public.roles r
+      where r.id = role_has_permissions.role_id
+        and r.tenant_id = private.current_user_tenant_id()
+        and coalesce(r.is_system, false) = false
+    )
+  )
+);
+
+commit;
