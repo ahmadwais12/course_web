@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireDashboardUser, dashboardError } from '@/lib/dashboard-api';
 import { str } from '@/lib/portal-api';
+import { DECIMAL_8_PATTERN, isPositiveDecimal8, multiplyDecimal8, normalizeDecimal8 } from '@/lib/money';
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -40,10 +41,10 @@ export async function PATCH(request: Request, { params }: Ctx) {
       if (!/^[A-Z]{3}$/.test(currencyCode) || !DECIMAL_8_PATTERN.test(rateText) || !isPositiveDecimal8(rateText) || !Number.isFinite(rate)) {
         return NextResponse.json({ error: 'Choose a valid currency and a positive exchange rate (up to 8 decimals).' }, { status: 400 });
       }
-      if (currencyCode === baseCurrencyCode && rate !== 1) {
+      if (currencyCode === baseCurrencyCode && rateText !== '1') {
         return NextResponse.json({ error: `Exchange rate must be 1 when transaction currency is ${baseCurrencyCode}.` }, { status: 400 });
       }
-      if (currencyCode !== baseCurrencyCode && rate === 1) {
+      if (currencyCode !== baseCurrencyCode && rateText === '1') {
         return NextResponse.json({ error: `Enter the ${currencyCode} to ${baseCurrencyCode} exchange rate.` }, { status: 400 });
       }
       patch.amount = amountText;
@@ -63,14 +64,16 @@ export async function PATCH(request: Request, { params }: Ctx) {
 
     if ('status' in body) {
       const status = String(body.status ?? '');
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(expenseDate) || Number.isNaN(Date.parse(expenseDate))) return NextResponse.json({ error: 'A valid expense date is required.' }, { status: 400 });
-    if (!STATUSES.has(status)) {
+      if (!STATUSES.has(status)) {
         return NextResponse.json({ error: 'Invalid expense status' }, { status: 400 });
       }
       patch.status = status;
     }
     if ('expenseDate' in body) {
-      patch.expense_date = String(body.expenseDate ?? '') || null;
+      const expenseDate = String(body.expenseDate ?? '').trim();
+      const parsed = /^\\d{4}-\\d{2}-\\d{2}$/.test(expenseDate) ? new Date(`${expenseDate}T00:00:00.000Z`) : null;
+      if (!parsed || Number.isNaN(parsed.valueOf()) || parsed.toISOString().slice(0, 10) !== expenseDate) return NextResponse.json({ error: 'A valid expense date is required.' }, { status: 400 });
+      patch.expense_date = expenseDate;
     }
     if ('subcategory' in body) patch.subcategory = str(body.subcategory);
     if ('description' in body) patch.description = str(body.description);
