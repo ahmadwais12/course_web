@@ -84,7 +84,7 @@ export async function GET() {
       .order('expense_date', { ascending: false });
     const [expenseResult, tenantResult] = await Promise.all([
       tenantId ? query.eq('tenant_id', tenantId) : query,
-      tenantId ? admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle() : Promise.resolve({ data: null }),
+      tenantId ? admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle() : Promise.resolve({ data: null, error: null }),
     ]);
     const { data, error } = expenseResult;
 
