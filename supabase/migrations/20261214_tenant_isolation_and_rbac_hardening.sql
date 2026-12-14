@@ -32,7 +32,7 @@ as $$
     select 1
     from public.users as u
     where u.id = (select auth.uid())
-      and u.role = 'super_admin'
+      and u.role in ('super_admin', 'ceo')
       and coalesce(u.is_active, true)
   );
 $$;
@@ -453,6 +453,12 @@ with check (
     and private.has_tenant_role(array['admin','hr_manager','accountant'])
   )
 );
+
+-- The legacy avatars bucket had an ALL policy for the public role, allowing
+-- anonymous uploads/replacements/deletions. Application avatar uploads use the
+-- branding bucket through authenticated server routes; deny direct object writes
+-- to the legacy avatars bucket until a user-owned path contract is migrated.
+drop policy if exists avatars_all on storage.objects;
 
 -- Role catalog: no tenant administrator should be able to manage platform roles.
 drop policy if exists roles_tenant_isolation on public.roles;
