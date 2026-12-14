@@ -37,9 +37,9 @@ Observed scale:
 
 ### P0 — User and role administration APIs
 
-The user, role, and permission endpoints had inconsistent or missing route-level authorization. The reviewed code included role/permission create handlers without explicit authentication guards and user handlers that depended on database policies while accepting client-selected target IDs, roles, and tenant IDs.
+The user, role, and permission endpoints had inconsistent or missing route-level authorization. The reviewed code included role/permission create handlers without explicit authentication guards and user handlers that depended on database policies while accepting client-selected target IDs, roles, and tenant IDs. The student collection/create routes also had a service-role path that checked sign-in but did not enforce tenant-admin/permission scope; the request body could nominate a tenant. Inventory API protection only checked sign-in while the underlying stores were shared JSON files.
 
-**Changes committed to this branch:** role/permission catalog reads require a validated staff session; global role/permission writes require platform-admin status; user list/create/update/delete require tenant-admin or platform-admin status; tenant users are scoped to their own tenant; user role assignment checks that the selected role belongs to the same tenant and rejects platform roles for tenant admins.
+**Changes committed to this branch:** role/permission catalog reads require a validated staff session; global permission catalog writes require platform-admin status; tenant admins can create and manage only their own custom roles; platform/system roles remain platform-managed; user list/create/update/delete require tenant-admin or platform-admin status; tenant users are scoped to their own tenant; safe built-in non-platform roles may be assigned, but platform roles cannot be assigned by tenant admins.
 
 **Remaining:** review every role/permission ID route and all Auth user lifecycle operations for last-admin protection, self-deletion protection, transactionality, role immutability, and prevention of moving an account between tenants. Confirm that all role definitions and permissions in the live schema match the UI's assumptions.
 
@@ -85,7 +85,9 @@ The live `storage.objects` policy list showed a single policy named `avatars_all
 - Avoid using `businesses`, `tenants`, and `branches` as competing sources of organization identity; document which table is authoritative.
 
 ### Inventory, assets, handovers and operations persistence
-The reviewed stores `lib/inventory-store.ts`, `lib/asset-store.ts`, `lib/ops-store.ts`, `lib/handover-store.ts`, and `lib/verification-store.ts` persist business records in JSON files under the application working directory. Process-local queues do not coordinate multiple serverless instances. Netlify/serverless local filesystem persistence is not durable or safe for concurrent writes, and these stores do not provide tenant isolation.
+The reviewed stores `lib/inventory-store.ts`, `lib/asset-store.ts`, `lib/ops-store.ts`, `lib/handover-store.ts`, and `lib/verification-store.ts` persist business records in JSON files under the application working directory. Process-local queues do not coordinate multiple serverless instances. Netlify/serverless local filesystem persistence is not durable or safe for concurrent writes, and these stores do not provide tenant isolation. The API helper previously allowed any signed-in user to reach these stores.
+
+**Temporary protective change committed to this branch:** `requireInventoryUser()` now fails closed for tenant users with a 503 until tenant-safe storage is available; only platform operators retain access to the legacy shared data for controlled migration. This intentionally disables tenant inventory/asset endpoints temporarily and must be communicated before rollout.
 
 **Required replacement:** Supabase relational tables with tenant_id, branch_id, warehouse_id, stock movement ledger, immutable posted movements, transactional GRN/receipt/issue/transfer/adjustment operations, asset custody and handover event history, verification campaigns/sessions/evidence, idempotency keys, and audit trails. Migrate existing JSON records through a controlled import, reconcile counts and balances, then remove the JSON fallback. Do not simply switch to Supabase without preserving legacy records and transaction invariants.
 
@@ -139,3 +141,13 @@ The live Supabase migration history returned empty, while the repository contain
 ## Status
 
 This branch contains targeted code fixes and a migration draft. It is **not a complete production remediation**. No Supabase production migration was applied, no production deployment was made, and no build/test suite was run in this session. Do not merge or deploy until the required validation is complete.
+
+
+## Additional critical API and operational safeguards
+
+- `app/api/students/route.ts` used a service-role client after a sign-in-only check. The tenant ID could be supplied by the request body. This is now gated by an active dashboard profile, tenant scope, and student-create permission; list queries are tenant-filtered.
+- `app/api/students/[id]/route.ts` now checks `students.view` for non-admin staff, filters by tenant, and removes financial and guardian contact fields unless the corresponding permissions are present.
+- `app/api/businesses/upload/route.ts` previously allowed any authenticated user to upload to a public branding bucket. It now requires tenant-admin/platform-admin and stores under a tenant-specific prefix.
+- `lib/inventory-api.ts` previously accepted any authenticated user; it now blocks tenant access to the shared JSON stores until the relational migration is complete. This is a temporary availability trade-off for confidentiality and tenant isolation.
+- Student and guardian account creation now requires at least eight characters in this endpoint; production Supabase Auth password policy must still be aligned globally.
+- The live `avatars_all` Storage policy was public-role ALL on the legacy `avatars` bucket. The migration draft drops it. The actual avatar API uses the public `branding` bucket through server-side upload; that bucket still needs tenant-aware path and read policy review.
