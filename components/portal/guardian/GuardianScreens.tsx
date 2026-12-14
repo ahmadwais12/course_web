@@ -285,7 +285,7 @@ export function GuardianDashboardScreen() {
                         Outstanding
                       </p>
                       <p className="text-sm font-bold text-foreground">
-                        {formatMoney(child.outstandingBalance, baseCurrencyCode)}
+                        {formatMoney(child.outstandingBalance, data.baseCurrencyCode || 'AFN')}
                       </p>
                     </div>
                   </div>
@@ -467,7 +467,6 @@ export function GuardianAttendanceScreen() {
   return (
     <GuardianGate>
       {(data) => {
-        const baseCurrencyCode = data.baseCurrencyCode || 'AFN';
         const children = visibleChildren(data, selected);
         return (
           <div className="space-y-4 p-1">
@@ -746,6 +745,7 @@ export function GuardianFinanceScreen() {
   return (
     <GuardianGate>
       {(data) => {
+        const baseCurrencyCode = data.baseCurrencyCode || 'AFN';
         const children = visibleChildren(data, selected);
         const invoiceColumns: DataColumn<PortalInvoice>[] = [
           {
