@@ -156,6 +156,8 @@ using (
     join public.parents p on p.id = ps.parent_id
     where ps.student_id = students.id
       and p.profile_id = (select auth.uid())
+      and ps.tenant_id = students.tenant_id
+      and p.tenant_id = students.tenant_id
   )
 );
 
