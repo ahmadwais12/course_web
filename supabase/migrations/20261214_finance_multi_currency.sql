@@ -481,9 +481,13 @@ begin
          i.due_date
     into v_total, v_base_total, v_paid, v_base_paid, v_due_date
     from public.invoices i
-   where i.id = p_invoice_id;
+   where i.id = p_invoice_id
+   for update;
 
   if not found then return; end if;
+  if p_invoice_amount_delta > 0 and v_paid > v_total then
+    raise exception 'Payment exceeds the remaining invoice balance';
+  end if;
 
   update public.invoices
      set paid_amount = v_paid,
