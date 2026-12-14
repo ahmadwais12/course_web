@@ -27,7 +27,7 @@ export async function requireBusinessAdmin() {
   if (profileError) {
     return { error: 'Unable to verify platform permissions', status: 503 as const };
   }
-  if (!profile || profile.is_active === false || !isPlatformRole(profile.role)) {
+  if (!profile || profile.is_active !== true || !isPlatformRole(profile.role)) {
     return { error: 'Platform administrator access required', status: 403 as const };
   }
 
