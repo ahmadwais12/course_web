@@ -4,6 +4,7 @@ import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { GUARD_NAME } from '@/lib/rbac';
 import { isModulePermissionName } from '@/lib/permission-modules';
 import { grantPermissionsToFullAccessRoles } from '@/lib/permission-seed';
+import { requireDashboardUser, requirePlatformAdmin } from '@/lib/dashboard-api';
 
 function normalizeAction(value: unknown) {
   return String(value ?? '')
@@ -21,6 +22,8 @@ function normalizeModule(value: unknown) {
 
 export async function GET(request: Request) {
   try {
+    const auth = await requireDashboardUser();
+    if (!auth.ok) return auth.response;
     const { searchParams } = new URL(request.url);
     const moduleFilter = normalizeModule(searchParams.get('module'));
 
@@ -61,6 +64,8 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const auth = await requirePlatformAdmin();
+    if (!auth.ok) return auth.response;
     const body = await request.json();
     const supabase = await createClient();
 
