@@ -1,5 +1,7 @@
 /** Locale-safe number, price, and phone formatting shared across the UI. */
 
+import { formatCurrencyAmount } from '@/lib/money';
+
 const formatters = new Map<number, Intl.NumberFormat>();
 
 function numberFormat(maxDecimals: number) {
@@ -29,13 +31,7 @@ export function formatNumber(value: unknown, maxDecimals = 2): string {
 export function formatPrice(value: unknown, currency = 'AFN'): string {
   const amount = toAmount(value);
   if (amount == null) return '—';
-  const code = currency.toUpperCase();
-  const digits = code === 'AFN' ? 0 : code === 'USD' ? 2 : 2;
-  const formatted = new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  }).format(amount);
-  return currency ? `${code} ${formatted}` : formatted;
+  return currency ? formatCurrencyAmount(value, currency) : formatCurrencyAmount(value, 'AFN').replace(/^AFN /, '');
 }
 
 export function parseAmount(value: string): number | null {
