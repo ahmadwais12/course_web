@@ -31,7 +31,7 @@ export function formatNumber(value: unknown, maxDecimals = 2): string {
 export function formatPrice(value: unknown, currency = 'AFN'): string {
   const amount = toAmount(value);
   if (amount == null) return '—';
-  return currency ? formatCurrencyAmount(value, currency) : formatCurrencyAmount(value, 'AFN').replace(/^AFN /, '');
+  return currency ? formatCurrencyAmount(value, currency) : formatCurrencyAmount(value, 'USD').replace(/^USD /, '');
 }
 
 export function parseAmount(value: string): number | null {
