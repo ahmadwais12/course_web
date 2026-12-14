@@ -148,7 +148,10 @@ drop policy if exists students_manage_tenant on public.students;
 create policy students_select_tenant on public.students
 for select to authenticated
 using (
-  private.can_access_tenant(tenant_id)
+  (
+    private.can_access_tenant(tenant_id)
+    and private.has_tenant_role(array['admin','academic_support','teacher','receptionist'])
+  )
   or profile_id = (select auth.uid())
   or exists (
     select 1
@@ -241,7 +244,10 @@ create policy parents_select_scoped on public.parents
 for select to authenticated
 using (
   profile_id = (select auth.uid())
-  or private.can_access_tenant(tenant_id)
+  or (
+    private.can_access_tenant(tenant_id)
+    and private.has_tenant_role(array['admin','academic_support','receptionist','hr_manager'])
+  )
 );
 
 create policy parents_manage_scoped on public.parents
