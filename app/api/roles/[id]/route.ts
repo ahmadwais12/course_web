@@ -127,11 +127,6 @@ export async function DELETE(
     const user = { id: access.session.userId };
     const admin = createSupabaseAdminClient();
     const meta = requestMeta(request);
-    const { data: actorProfile } = await admin
-      .from('users')
-      .select('tenant_id')
-      .eq('id', user.id)
-      .maybeSingle();
 
     const result = await softDeleteEntity({
       admin,
