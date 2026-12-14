@@ -1,41 +1,57 @@
 # POUYAN Multi-Currency Finance
 
-## Currency and precision rules
+## Currency rules
 
-- The tenant base currency defaults to `AFN` (Afghan Afghani).
-- The legacy schema did not record transaction currency. The production data was checked before migration: all existing fee structures are AFN; all 10 payment rows are linked to invoices and their total exactly matches the invoices' paid total (AFN); the existing expense and payroll screens also used AFN formatting. Existing legacy monetary rows are therefore backfilled as AFN. The old Payments page's dollar symbol was a hard-coded display label, not a stored currency value.
-- USD and AFN are enabled in transaction entry. The exchange-rate registry also accepts other three-letter currency codes.
-- PostgreSQL monetary fields use `NUMERIC(24,8)`: 24 total digits, with 8 fractional digits. PostgreSQL `numeric` is exact-decimal storage and is appropriate for monetary values.
-- Display formatting is separate from storage precision:
-  - AFN: no fractional digits.
-  - USD: exactly 2 fractional digits.
-  - Other currencies: 2 fractional digits by default.
-- Exchange rates are directional: `1 FROM_CURRENCY = rate TO_CURRENCY`.
-- Every foreign-currency transaction must retain its transaction currency, the applied exchange rate, its base-currency equivalent, and the base currency. Historical rates are tenant-scoped and effective-dated.
+- Organization base currency defaults to `AFN` (Afghan Afghani).
+- AFN and USD are available in transaction entry. The exchange-rate registry accepts other ISO-style three-letter codes.
+- Storage precision is `NUMERIC(24,8)` for monetary columns: 24 total digits, 8 fractional digits.
+- Display precision is independent of storage precision:
+  - AFN: no digits after the decimal point.
+  - USD: exactly 2 decimal digits.
+  - Other currencies: 2 decimal digits by default.
+- Rates are directional: `1 FROM_CURRENCY = rate TO_CURRENCY`.
+- Every supported foreign-currency transaction stores the source amount, source currency, applied rate, base amount, and base currency. Reports aggregate base amounts; transaction rows display their original currency.
 
-## Implemented in this change
+## Production historical-data review
 
-- Currency/exchange-rate history table and tenant-scoped server API.
-- Finance navigation entry and exchange-rate management page.
-- Eight-decimal precision for core financial amounts, fees, payroll, petty cash, and asset/inventory values.
-- Currency and base-value fields for payments, expenses, invoices, and journals.
-- Currency-aware expense, payment, income, and voucher display.
-- Currency and exchange-rate entry for expenses, payments API, and journal vouchers.
-- Journal lines and journal headers retain base-currency equivalents.
+The legacy schema did not store transaction currency. Before writing the migration, the live project was checked:
 
-## Important deployment notes
+- Every existing fee structure is AFN.
+- All 10 existing payment rows are linked to invoices.
+- The sum of existing payments exactly matches the invoices' recorded paid total.
+- Existing expense and payroll screens displayed amounts using the AFN default.
+- The old Payments page's dollar symbol was a hard-coded display label, not a currency value stored in the database.
 
-- Apply `20261214_finance_multi_currency.sql` only after reviewing the production database's dependent views and functions. The repository's previous migration history was empty, so migration ordering and existing production schema must be reconciled before deployment.
-- The migration is not applied to the production Supabase project by this change. Do not apply it until historical transaction currencies are reconciled; the old payment screen displayed a dollar sign, so existing payment rows may not all be AFN.
-- The base currency defaults to AFN. Changing a tenant's base currency after transactions exist requires a separate controlled conversion/revaluation workflow; do not change it casually.
-- The exchange-rate registry stores rates; transaction forms still require an explicit rate for foreign-currency entries. This prevents a silently guessed rate from being applied.
-- Complete multi-currency rollout still requires updating every remaining fee assignment, invoice creation, payroll, account balance, report, and guardian/student portal workflow to use the transaction currency and base-currency equivalent consistently.
+The migration therefore backfills existing legacy monetary rows as AFN. If new historical imports are added before deployment, reconcile those imports before applying the migration.
 
-## Verification checklist
+## Implemented in this branch
 
-- Verify AFN displays as a whole amount (for example, `AFN 1,250`).
-- Verify USD displays two decimals (for example, `USD 1,250.50`).
-- Verify database columns retain 8 fractional digits.
-- Verify `1 USD = X AFN` converts a USD transaction into the AFN base amount using the rate captured on that transaction.
-- Verify reports aggregate base-currency amounts rather than summing unlike currencies.
-- Test tenant isolation for exchange-rate read/write routes before release.
+- Tenant base currency field, defaulting to AFN.
+- Tenant-scoped, effective-dated exchange-rate table and management API/page.
+- Exchange-rate lookup for payment, expense, voucher, and employee-salary forms; if no saved rate exists, the user must enter one.
+- Exact decimal arithmetic using integer-scaled `BigInt` helpers for conversion and addition; no binary floating-point multiplication for transaction conversion.
+- Eight-decimal precision across Finance, course fees, payroll, staff/teacher salary, petty cash, budgets, assets, procurement, attendance, library/book amounts, recruitment, and related operational monetary fields.
+- Currency, exchange-rate, base-amount and base-currency snapshots for payments, expenses, invoices, journals, receipts, petty cash, payroll, staff/teacher salaries, and key asset/procurement tables.
+- Payment collection form with student/invoice selection, AFN/USD, rate, date, method, reference and notes.
+- Payment triggers that increment invoice and student base-currency balances; invoice updates are serialized and overpayments are rejected.
+- Currency-aware expense, payment, income, voucher, payroll, student-fee, Guardian Portal and Student Portal displays.
+- Journal voucher lines and headers store base-currency equivalents; general ledger and accounting reports use base amounts.
+- AFN display has no decimals; USD display has two decimals while both retain 8 decimal places in the database.
+- Tests for exact decimal normalization, arithmetic, and currency formatting.
+
+## Remaining integration limits
+
+- Invoice and student-fee issuance currently have no complete dedicated create workflow in this repository. The database now has currency/rate/base snapshots and payment allocation support, but invoice creation must populate those snapshots when that workflow is introduced or expanded.
+- Inventory and asset operational screens still use their existing JSON-backed stores in important paths. Database precision columns do not convert those JSON workflows into tenant-safe database transactions; a separate persistence migration is still required.
+- Payroll history and staff/teacher salary entry now carry currency snapshots. A full payroll-run creation and disbursement workflow still needs to apply the saved salary currency/rate consistently to every payroll item.
+- Some auxiliary library, recruitment, attendance and operations amounts now have 8-decimal storage precision but remain AFN-default fields; their individual screens do not yet expose AFN/USD selection.
+- Do not change an organization's base currency after transactions exist without a controlled conversion/revaluation workflow.
+
+## Deployment and verification
+
+- Migration: `supabase/migrations/20261214_finance_multi_currency.sql`.
+- The migration was executed inside a transaction and rolled back as a production-schema dry run; it completed successfully. This verified SQL compatibility without persisting schema changes.
+- The migration has **not** yet been applied to the production Supabase project.
+- The repository previously had no recorded migration history. Applying this migration will establish its version in Supabase migration history; reconcile any external/manual schema changes before deployment.
+- CI is being used for lint, type-check, tests, and production build. Do not merge until all checks pass.
+- After deployment, verify tenant isolation, AFN/USD entry, saved-rate lookup, partial payments, overpayment rejection, historical invoices, Guardian/Student portal summaries, and reports.
