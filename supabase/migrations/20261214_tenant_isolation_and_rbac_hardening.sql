@@ -187,7 +187,10 @@ drop policy if exists payments_select_student_guardian on public.payments;
 
 create policy payments_select_tenant on public.payments
 for select to authenticated
-using (private.can_access_tenant(tenant_id));
+using (
+  private.can_access_tenant(tenant_id)
+  and private.has_tenant_role(array['admin','accountant','cashier'])
+);
 
 create policy payments_manage_tenant on public.payments
 for all to authenticated
@@ -264,7 +267,10 @@ drop policy if exists parent_students_manage_scoped on public.parent_students;
 create policy parent_students_select_scoped on public.parent_students
 for select to authenticated
 using (
-  private.can_access_tenant(tenant_id)
+  (
+    private.can_access_tenant(tenant_id)
+    and private.has_tenant_role(array['admin','academic_support','receptionist','hr_manager'])
+  )
   or exists (
     select 1 from public.parents p
     where p.id = parent_students.parent_id
@@ -297,7 +303,13 @@ drop policy if exists attendance_manage_scoped on public.attendance;
 
 create policy attendance_select_scoped on public.attendance
 for select to authenticated
-using (private.can_access_tenant(tenant_id) or person_id = (select auth.uid()));
+using (
+  (
+    private.can_access_tenant(tenant_id)
+    and private.has_tenant_role(array['admin','teacher','academic_support','hr_manager'])
+  )
+  or person_id = (select auth.uid())
+);
 
 create policy attendance_manage_scoped on public.attendance
 for all to authenticated
@@ -322,11 +334,18 @@ drop policy if exists "Employees can manage their leaves" on public.employee_lea
 drop policy if exists employee_leaves_tenant_isolation on public.employee_leaves;
 drop policy if exists employee_leaves_select_scoped on public.employee_leaves;
 drop policy if exists employee_leaves_manage_scoped on public.employee_leaves;
+drop policy if exists employee_leaves_employee_insert on public.employee_leaves;
+drop policy if exists employee_leaves_employee_update on public.employee_leaves;
 
 create policy employee_leaves_select_scoped on public.employee_leaves
 for select to authenticated
 using (
-  employee_id = (select auth.uid())
+  exists (
+    select 1 from public.staff e
+    where e.id = employee_leaves.employee_id
+      and e.profile_id = (select auth.uid())
+      and e.tenant_id = employee_leaves.tenant_id
+  )
   or (
     private.can_access_tenant(tenant_id)
     and private.has_tenant_role(array['admin','hr_manager'])
@@ -339,20 +358,52 @@ using (
   private.is_platform_admin()
   or (
     tenant_id = private.current_user_tenant_id()
-    and (
-      private.has_tenant_role(array['admin','hr_manager'])
-      or employee_id = (select auth.uid())
-    )
+    and private.has_tenant_role(array['admin','hr_manager'])
   )
 )
 with check (
   private.is_platform_admin()
   or (
     tenant_id = private.current_user_tenant_id()
-    and (
-      private.has_tenant_role(array['admin','hr_manager'])
-      or employee_id = (select auth.uid())
-    )
+    and private.has_tenant_role(array['admin','hr_manager'])
+  )
+);
+
+create policy employee_leaves_employee_insert on public.employee_leaves
+for insert to authenticated
+with check (
+  tenant_id = private.current_user_tenant_id()
+  and status = 'pending'
+  and approved_by is null
+  and exists (
+    select 1 from public.staff e
+    where e.id = employee_leaves.employee_id
+      and e.profile_id = (select auth.uid())
+      and e.tenant_id = employee_leaves.tenant_id
+  )
+);
+
+create policy employee_leaves_employee_update on public.employee_leaves
+for update to authenticated
+using (
+  tenant_id = private.current_user_tenant_id()
+  and status = 'pending'
+  and exists (
+    select 1 from public.staff e
+    where e.id = employee_leaves.employee_id
+      and e.profile_id = (select auth.uid())
+      and e.tenant_id = employee_leaves.tenant_id
+  )
+)
+with check (
+  tenant_id = private.current_user_tenant_id()
+  and status = 'pending'
+  and approved_by is null
+  and exists (
+    select 1 from public.staff e
+    where e.id = employee_leaves.employee_id
+      and e.profile_id = (select auth.uid())
+      and e.tenant_id = employee_leaves.tenant_id
   )
 );
 
@@ -366,7 +417,12 @@ drop policy if exists salaries_manage_scoped on public.salaries;
 create policy salaries_select_scoped on public.salaries
 for select to authenticated
 using (
-  employee_id = (select auth.uid())
+  exists (
+    select 1 from public.staff e
+    where e.id = salaries.employee_id
+      and e.profile_id = (select auth.uid())
+      and e.tenant_id = salaries.tenant_id
+  )
   or (
     private.can_access_tenant(tenant_id)
     and private.has_tenant_role(array['admin','hr_manager','accountant'])
