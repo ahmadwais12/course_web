@@ -67,7 +67,7 @@ function multiplyDecimal8(left: string, right: string): string {
   return fraction ? `${whole || '0'}.${fraction}` : (whole || '0');
 }
 
-const MONEY_8 = /^\d{1,16}(?:\\.\d{1,8})?$/;
+const MONEY_8 = /^\d{1,16}(?:\.\d{1,8})?$/;
 
 
 export async function GET() {
