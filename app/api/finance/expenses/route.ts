@@ -124,7 +124,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: `Enter the ${currencyCode} to ${baseCurrencyCode} exchange rate.` }, { status: 400 });
     }
     const baseAmount = multiplyDecimal8(amountText, currencyCode === baseCurrencyCode ? '1' : rateText);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(expenseDate) || Number.isNaN(Date.parse(expenseDate))) return NextResponse.json({ error: 'A valid expense date is required.' }, { status: 400 });
+    const parsedExpenseDate = /^\d{4}-\d{2}-\d{2}$/.test(expenseDate) ? new Date(`${expenseDate}T00:00:00.000Z`) : null;
+    if (!parsedExpenseDate || Number.isNaN(parsedExpenseDate.valueOf()) || parsedExpenseDate.toISOString().slice(0, 10) !== expenseDate) return NextResponse.json({ error: 'A valid expense date is required.' }, { status: 400 });
     if (!STATUSES.has(status)) {
       return NextResponse.json({ error: 'Invalid expense status' }, { status: 400 });
     }
