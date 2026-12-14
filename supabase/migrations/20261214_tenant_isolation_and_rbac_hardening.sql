@@ -17,7 +17,7 @@ as $$
   select u.tenant_id
   from public.users as u
   where u.id = (select auth.uid())
-    and coalesce(u.is_active, true)
+    and u.is_active is true
   limit 1;
 $$;
 
@@ -33,7 +33,7 @@ as $$
     from public.users as u
     where u.id = (select auth.uid())
       and u.role in ('super_admin', 'ceo')
-      and coalesce(u.is_active, true)
+      and u.is_active is true
   );
 $$;
 
@@ -48,7 +48,7 @@ as $$
     select 1
     from public.users as u
     where u.id = (select auth.uid())
-      and coalesce(u.is_active, true)
+      and u.is_active is true
       and u.tenant_id is not null
       and u.role = any(allowed_roles)
   );
@@ -907,7 +907,12 @@ with check (
 );
 
 -- Journal lines inherit their tenant from the parent journal; only finance
--- roles can create, alter or remove them.
+-- roles can create, alter or remove them. Drop first so a reviewed staging
+-- migration can be safely retried after a partial/manual test.
+drop policy if exists journal_entries_insert_guard on public.journal_entries;
+drop policy if exists journal_entries_update_guard on public.journal_entries;
+drop policy if exists journal_entries_delete_guard on public.journal_entries;
+
 create policy journal_entries_insert_guard on public.journal_entries
 as restrictive for insert to public
 with check (
