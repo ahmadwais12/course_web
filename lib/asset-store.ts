@@ -119,10 +119,16 @@ function readDb(): Db {
       assets: parsed.assets ?? [],
       transfers: parsed.transfers ?? [],
     };
-  } catch {
-    const db = emptyDb();
-    writeDb(db);
-    return db;
+  } catch (error) {
+    // Only initialize a new store when the file genuinely does not exist.
+    // Parse errors, permission failures, and I/O errors must surface; silently
+    // replacing those files with an empty database would destroy business data.
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      const db = emptyDb();
+      writeDb(db);
+      return db;
+    }
+    throw error;
   }
 }
 
