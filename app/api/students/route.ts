@@ -48,7 +48,7 @@ export async function GET() {
   try {
     const access = await requireDashboardUser();
     if (!access.ok) return access.response;
-    const allowedRoles = new Set(['admin','academic_support','teacher','receptionist','accountant','cashier']);
+    const allowedRoles = new Set(['admin','branch_manager','academic_support','teacher','receptionist','accountant','cashier']);
     if (!access.session.isPlatformUser && !allowedRoles.has(access.session.role)) {
       return NextResponse.json({ error: 'Student directory access required' }, { status: 403 });
     }
@@ -177,9 +177,9 @@ export async function POST(request: Request) {
     if (!studentPhone) {
       return NextResponse.json({ error: 'Student phone is required' }, { status: 400 });
     }
-    if (studentPassword.length < 6) {
+    if (studentPassword.length < 8) {
       return NextResponse.json(
-        { error: 'Student password must be at least 6 characters' },
+        { error: 'Student password must be at least 8 characters' },
         { status: 400 }
       );
     }
@@ -194,9 +194,9 @@ export async function POST(request: Request) {
       if (!parentPhone) {
         return NextResponse.json({ error: 'Guardian phone is required' }, { status: 400 });
       }
-      if (parentPassword.length < 6) {
+      if (parentPassword.length < 8) {
         return NextResponse.json(
-          { error: 'Guardian password must be at least 6 characters' },
+          { error: 'Guardian password must be at least 8 characters' },
           { status: 400 }
         );
       }
