@@ -84,6 +84,11 @@ export async function GET() {
       tenantId ? admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle() : Promise.resolve({ data: null, error: null }),
     ]);
 
+    for (const result of [salaryRes, runRes, staffRes, teacherRes]) {
+      if (result.error) return NextResponse.json({ error: result.error.message }, { status: 500 });
+    }
+    if (tenantRes.error) return NextResponse.json({ error: 'Unable to load organization base currency.' }, { status: 503 });
+
     const salaries = (salaryRes.data ?? []) as SalaryRow[];
     const runs = ((runRes.data ?? []) as PayrollRunRow[]).map((row) => ({
       id: row.id,
