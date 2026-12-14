@@ -4,6 +4,49 @@ import { notifyGuardiansForStudent } from '@/lib/guardian-notify';
 import { loadUserAbilities } from '@/lib/abilities-server';
 import { randomUUID } from 'crypto';
 
+const MONEY_8 = /^\d{1,16}(?:\.\d{1,8})?$/;
+
+function multiplyDecimal8(left: string, right: string): string {
+  const parse = (value: string) => {
+    const [whole, fraction = ''] = value.split('.');
+    return { digits: `${whole}${fraction}`.replace(/^0+(?=\d)/, ''), scale: fraction.length };
+  };
+  const a = parse(left);
+  const b = parse(right);
+  const result = Array(a.digits.length + b.digits.length).fill(0) as number[];
+  for (let i = a.digits.length - 1; i >= 0; i -= 1) {
+    for (let j = b.digits.length - 1; j >= 0; j -= 1) result[i + j + 1] += Number(a.digits[i]) * Number(b.digits[j]);
+  }
+  for (let i = result.length - 1; i > 0; i -= 1) {
+    const carry = Math.floor(result[i] / 10);
+    result[i] %= 10;
+    result[i - 1] += carry;
+  }
+  let product = result.join('').replace(/^0+(?=\d)/, '');
+  const scale = a.scale + b.scale;
+  if (scale > 8) {
+    const cut = product.length - (scale - 8);
+    const roundDigit = cut >= 0 ? Number(product[cut] ?? '0') : 0;
+    product = cut > 0 ? product.slice(0, cut) : '0';
+    if (roundDigit >= 5) {
+      const digits = product.split('');
+      let index = digits.length - 1;
+      while (index >= 0 && digits[index] === '9') { digits[index] = '0'; index -= 1; }
+      if (index >= 0) digits[index] = String(Number(digits[index]) + 1);
+      else digits.unshift('1');
+      product = digits.join('');
+    }
+  }
+  const finalScale = Math.min(scale, 8);
+  if (finalScale < 8) product += '0'.repeat(8 - finalScale);
+  product = product.padStart(9, '0');
+  const whole = product.slice(0, -8).replace(/^0+(?=\d)/, '');
+  const fraction = product.slice(-8).replace(/0+$/, '');
+  return fraction ? `${whole || '0'}.${fraction}` : (whole || '0');
+}
+
+
+
 export async function GET() {
   try {
     const auth = await requireDashboardUser();
@@ -18,7 +61,7 @@ export async function GET() {
     }
     let query = admin
       .from('payments')
-      .select('id, payment_number, amount, payment_method, payment_date, payment_type, status, student_id, tenant_id')
+      .select('id, payment_number, amount, currency_code, exchange_rate, base_amount, base_currency_code, payment_method, payment_date, payment_type, status, student_id, tenant_id')
       .order('payment_date', { ascending: false })
       .limit(100);
     if (!isPlatformUser && tenantId) query = query.eq('tenant_id', tenantId);
@@ -53,13 +96,31 @@ export async function POST(request: Request) {
     if (!tenantId) return NextResponse.json({ error: 'Select an organization for this payment' }, { status: 400 });
 
     const studentId = String(body.student_id ?? body.studentId ?? '').trim();
-    const amount = Number(body.amount);
+    const amountText = String(body.amount ?? '').trim();
+    const amount = Number(amountText);
+    const currencyCode = String(body.currency_code ?? body.currencyCode ?? 'AFN').trim().toUpperCase();
+    const exchangeRateText = String(body.exchange_rate ?? body.exchangeRate ?? '1').trim();
+    const exchangeRate = Number(exchangeRateText);
     if (!studentId) {
       return NextResponse.json({ error: 'student_id is required' }, { status: 400 });
     }
-    if (!Number.isFinite(amount) || amount <= 0) {
-      return NextResponse.json({ error: 'A positive amount is required' }, { status: 400 });
+    if (!MONEY_8.test(amountText) || !Number.isFinite(amount) || amount <= 0) {
+      return NextResponse.json({ error: 'Amount must be positive and have no more than 8 decimal places.' }, { status: 400 });
     }
+    if (!/^[A-Z]{3}$/.test(currencyCode) || !MONEY_8.test(exchangeRateText) || !Number.isFinite(exchangeRate) || exchangeRate <= 0) {
+      return NextResponse.json({ error: 'Choose a valid currency and a positive exchange rate (up to 8 decimals).' }, { status: 400 });
+    }
+    const { data: tenantCurrency, error: tenantCurrencyError } = await admin
+      .from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle();
+    if (tenantCurrencyError) return NextResponse.json({ error: 'Unable to load organization base currency.' }, { status: 503 });
+    const baseCurrencyCode = tenantCurrency?.base_currency_code || 'AFN';
+    if (currencyCode === baseCurrencyCode && exchangeRate !== 1) {
+      return NextResponse.json({ error: `Exchange rate must be 1 for base currency ${baseCurrencyCode}.` }, { status: 400 });
+    }
+    if (currencyCode !== baseCurrencyCode && exchangeRate === 1) {
+      return NextResponse.json({ error: `Enter the ${currencyCode} to ${baseCurrencyCode} exchange rate.` }, { status: 400 });
+    }
+    const baseAmount = multiplyDecimal8(amountText, currencyCode === baseCurrencyCode ? '1' : exchangeRateText);
 
     const paymentDate = String(body.payment_date ?? body.paymentDate ?? new Date().toISOString().slice(0, 10)).slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(paymentDate) || Number.isNaN(Date.parse(paymentDate))) {
@@ -83,7 +144,11 @@ export async function POST(request: Request) {
       tenant_id: tenantId,
       student_id: studentId,
       payment_number: paymentNumber,
-      amount,
+      amount: amountText,
+      currency_code: currencyCode,
+      exchange_rate: currencyCode === baseCurrencyCode ? '1' : exchangeRateText,
+      base_amount: baseAmount,
+      base_currency_code: baseCurrencyCode,
       payment_method: method,
       payment_type: body.payment_type || body.paymentType || 'fee',
       payment_date: paymentDate,
@@ -93,7 +158,7 @@ export async function POST(request: Request) {
       notes: body.notes || null,
     };
 
-    const { data, error } = await admin.from('payments').insert(payload).select('id, amount').single();
+    const { data, error } = await admin.from('payments').insert(payload).select('id, amount, currency_code, exchange_rate, base_amount, base_currency_code').single();
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
@@ -107,7 +172,7 @@ export async function POST(request: Request) {
       .maybeSingle();
     const isSettledImmediately = ['cash', 'bank'].includes(method);
     if (student && isSettledImmediately) {
-      const paid = Number((student as { paid_amount?: number | null }).paid_amount ?? 0) + amount;
+      const paid = Number((student as { paid_amount?: number | null }).paid_amount ?? 0) + Number(baseAmount);
       const { error: totalError } = await admin
         .from('students')
         .update({ paid_amount: paid })
@@ -131,10 +196,10 @@ export async function POST(request: Request) {
         channel: 'payment',
         title: isSettledImmediately ? 'Payment received' : 'Payment submitted for verification',
         message: isSettledImmediately
-          ? `A payment of ${amount} was recorded for ${name} (${paymentNumber}).`
-          : `A payment of ${amount} was submitted for ${name} (${paymentNumber}) and is awaiting verification.`,
+          ? `A payment of ${amountText} ${currencyCode} was recorded for ${name} (${paymentNumber}).`
+          : `A payment of ${amountText} ${currencyCode} was submitted for ${name} (${paymentNumber}) and is awaiting verification.`,
         actionUrl: '/guardian/finance',
-        data: { payment_id: data.id, amount, payment_number: paymentNumber },
+        data: { payment_id: data.id, amount: amountText, currency_code: currencyCode, payment_number: paymentNumber },
       });
     } catch {
       /* notification failure must not roll back a recorded payment */
