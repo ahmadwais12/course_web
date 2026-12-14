@@ -110,7 +110,10 @@ export async function POST(request: Request) {
     }
 
     const roleSlug = role.slug || role.name;
-    if (!access.session.isPlatformUser && (role.tenant_id !== tenantId || ['super_admin', 'ceo'].includes(String(roleSlug).toLowerCase()))) {
+    if (!access.session.isPlatformUser && (
+      ['super_admin', 'ceo'].includes(String(roleSlug).toLowerCase()) ||
+      (role.tenant_id !== tenantId && role.tenant_id !== null)
+    )) {
       return NextResponse.json({ error: 'You cannot assign this role in your organization' }, { status: 403 });
     }
 
