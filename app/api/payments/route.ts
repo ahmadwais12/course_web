@@ -3,48 +3,7 @@ import { requireDashboardUser, dashboardError } from '@/lib/dashboard-api';
 import { notifyGuardiansForStudent } from '@/lib/guardian-notify';
 import { loadUserAbilities } from '@/lib/abilities-server';
 import { randomUUID } from 'crypto';
-
-const MONEY_8 = /^\d{1,16}(?:\.\d{1,8})?$/;
-
-function multiplyDecimal8(left: string, right: string): string {
-  const parse = (value: string) => {
-    const [whole, fraction = ''] = value.split('.');
-    return { digits: `${whole}${fraction}`.replace(/^0+(?=\d)/, ''), scale: fraction.length };
-  };
-  const a = parse(left);
-  const b = parse(right);
-  const result = Array(a.digits.length + b.digits.length).fill(0) as number[];
-  for (let i = a.digits.length - 1; i >= 0; i -= 1) {
-    for (let j = b.digits.length - 1; j >= 0; j -= 1) result[i + j + 1] += Number(a.digits[i]) * Number(b.digits[j]);
-  }
-  for (let i = result.length - 1; i > 0; i -= 1) {
-    const carry = Math.floor(result[i] / 10);
-    result[i] %= 10;
-    result[i - 1] += carry;
-  }
-  let product = result.join('').replace(/^0+(?=\d)/, '');
-  const scale = a.scale + b.scale;
-  if (scale > 8) {
-    const cut = product.length - (scale - 8);
-    const roundDigit = cut >= 0 ? Number(product[cut] ?? '0') : 0;
-    product = cut > 0 ? product.slice(0, cut) : '0';
-    if (roundDigit >= 5) {
-      const digits = product.split('');
-      let index = digits.length - 1;
-      while (index >= 0 && digits[index] === '9') { digits[index] = '0'; index -= 1; }
-      if (index >= 0) digits[index] = String(Number(digits[index]) + 1);
-      else digits.unshift('1');
-      product = digits.join('');
-    }
-  }
-  const finalScale = Math.min(scale, 8);
-  if (finalScale < 8) product += '0'.repeat(8 - finalScale);
-  product = product.padStart(9, '0');
-  const whole = product.slice(0, -8).replace(/^0+(?=\d)/, '');
-  const fraction = product.slice(-8).replace(/0+$/, '');
-  return fraction ? `${whole || '0'}.${fraction}` : (whole || '0');
-}
-
+import { DECIMAL_8_PATTERN, compareDecimal8, isPositiveDecimal8, multiplyDecimal8, normalizeDecimal8 } from '@/lib/money';
 
 
 export async function GET() {
@@ -96,28 +55,28 @@ export async function POST(request: Request) {
     if (!tenantId) return NextResponse.json({ error: 'Select an organization for this payment' }, { status: 400 });
 
     const studentId = String(body.student_id ?? body.studentId ?? '').trim();
-    const amountText = String(body.amount ?? '').trim();
+    const amountText = normalizeDecimal8(body.amount) ?? '';
     const amount = Number(amountText);
     const currencyCode = String(body.currency_code ?? body.currencyCode ?? 'AFN').trim().toUpperCase();
-    const exchangeRateText = String(body.exchange_rate ?? body.exchangeRate ?? '1').trim();
+    const exchangeRateText = normalizeDecimal8(body.exchange_rate ?? body.exchangeRate ?? '1') ?? '';
     const exchangeRate = Number(exchangeRateText);
     if (!studentId) {
       return NextResponse.json({ error: 'student_id is required' }, { status: 400 });
     }
-    if (!MONEY_8.test(amountText) || !Number.isFinite(amount) || amount <= 0) {
+    if (!DECIMAL_8_PATTERN.test(amountText) || !isPositiveDecimal8(amountText) || !Number.isFinite(amount)) {
       return NextResponse.json({ error: 'Amount must be positive and have no more than 8 decimal places.' }, { status: 400 });
     }
-    if (!/^[A-Z]{3}$/.test(currencyCode) || !MONEY_8.test(exchangeRateText) || !Number.isFinite(exchangeRate) || exchangeRate <= 0) {
+    if (!/^[A-Z]{3}$/.test(currencyCode) || !DECIMAL_8_PATTERN.test(exchangeRateText) || !isPositiveDecimal8(exchangeRateText) || !Number.isFinite(exchangeRate)) {
       return NextResponse.json({ error: 'Choose a valid currency and a positive exchange rate (up to 8 decimals).' }, { status: 400 });
     }
     const { data: tenantCurrency, error: tenantCurrencyError } = await admin
       .from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle();
     if (tenantCurrencyError) return NextResponse.json({ error: 'Unable to load organization base currency.' }, { status: 503 });
     const baseCurrencyCode = tenantCurrency?.base_currency_code || 'AFN';
-    if (currencyCode === baseCurrencyCode && exchangeRate !== 1) {
+    if (currencyCode === baseCurrencyCode && compareDecimal8(exchangeRateText, '1') !== 0) {
       return NextResponse.json({ error: `Exchange rate must be 1 for base currency ${baseCurrencyCode}.` }, { status: 400 });
     }
-    if (currencyCode !== baseCurrencyCode && exchangeRate === 1) {
+    if (currencyCode !== baseCurrencyCode && compareDecimal8(exchangeRateText, '1') === 0) {
       return NextResponse.json({ error: `Enter the ${currencyCode} to ${baseCurrencyCode} exchange rate.` }, { status: 400 });
     }
     const baseAmount = multiplyDecimal8(amountText, currencyCode === baseCurrencyCode ? '1' : exchangeRateText);
@@ -125,6 +84,12 @@ export async function POST(request: Request) {
     const paymentDate = String(body.payment_date ?? body.paymentDate ?? new Date().toISOString().slice(0, 10)).slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(paymentDate) || Number.isNaN(Date.parse(paymentDate))) {
       return NextResponse.json({ error: 'A valid payment date is required' }, { status: 400 });
+    }
+    const invoiceId = typeof body.invoice_id === 'string' && body.invoice_id.trim() ? body.invoice_id.trim() : null;
+    if (invoiceId) {
+      const { data: invoice, error: invoiceError } = await admin.from('invoices').select('id').eq('id', invoiceId).eq('tenant_id', tenantId).eq('student_id', studentId).maybeSingle();
+      if (invoiceError) return NextResponse.json({ error: 'Unable to verify the selected invoice.' }, { status: 503 });
+      if (!invoice) return NextResponse.json({ error: 'The selected invoice does not belong to this student and organization.' }, { status: 400 });
     }
     const paymentNumber = `PAY-${randomUUID().replace(/-/g, '').slice(0, 12).toUpperCase()}`;
     const method = String(body.payment_method ?? body.paymentMethod ?? 'cash').toLowerCase();
@@ -143,6 +108,7 @@ export async function POST(request: Request) {
     const payload: Record<string, unknown> = {
       tenant_id: tenantId,
       student_id: studentId,
+      invoice_id: invoiceId,
       payment_number: paymentNumber,
       amount: amountText,
       currency_code: currencyCode,
@@ -163,33 +129,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    // Legacy denormalized total; reconciliation with ledger is still required.
-    const { data: student } = await admin
-      .from('students')
-      .select('id, full_name, paid_amount')
-      .eq('id', studentId)
-      .eq('tenant_id', tenantId)
-      .maybeSingle();
-    const isSettledImmediately = ['cash', 'bank'].includes(method);
-    if (student && isSettledImmediately) {
-      const paid = Number((student as { paid_amount?: number | null }).paid_amount ?? 0) + Number(baseAmount);
-      const { error: totalError } = await admin
-        .from('students')
-        .update({ paid_amount: paid })
-        .eq('id', studentId)
-        .eq('tenant_id', tenantId);
-      if (totalError) {
-        // The payment row remains the source of truth; report a reconciliation
-        // warning instead of silently pretending the denormalized total changed.
-        return NextResponse.json(
-          { ok: true, id: data.id, warning: 'Payment recorded; student balance summary requires reconciliation' },
-          { status: 201 }
-        );
-      }
-    }
-
+    // Database triggers maintain invoice and student base-currency balances from posted payments.
     try {
-      const name = (student as { full_name?: string | null } | null)?.full_name || 'Student';
+      const name = studentRecord.full_name || 'Student';
       await notifyGuardiansForStudent({
         admin,
         studentId,
