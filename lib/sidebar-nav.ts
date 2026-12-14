@@ -740,6 +740,12 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
     label: { en: 'Admissions', dr: 'پذیرش', ps: 'داخلې' },
     items: [
       {
+        href: '/admissions/leads',
+        icon: UserSearch,
+        label: { en: 'Admission Leads', dr: 'سرنخ‌های پذیرش', ps: 'د داخلې احتمالي غوښتونکي' },
+        description: 'Capture enquiries and manage prospective-student follow-up before applications.',
+      },
+      {
         href: '/admissions/applications',
         icon: FileInput,
         label: { en: 'Applications', dr: 'درخواست‌ها', ps: 'غوښتنلیکونه' },

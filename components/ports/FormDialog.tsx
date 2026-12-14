@@ -27,10 +27,10 @@ const widths = {
 
 /** Full-page light dim used behind every Ports dialog. */
 export const dialogOverlayClass =
-  'fixed inset-0 z-[100] flex items-center justify-center bg-[#142033]/25 p-4 dark:bg-[#142033]/45';
+  'fixed inset-0 z-[100] flex items-center justify-center bg-[#142033]/25 p-2 sm:p-4 dark:bg-[#142033]/45';
 
 /** Layer + separate backdrop so the dim can fade without fading the dialog. */
-export const dialogLayerClass = 'fixed inset-0 z-[100] flex items-center justify-center p-4';
+export const dialogLayerClass = 'fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4';
 export const dialogBackdropClass = 'absolute inset-0 bg-[#142033]/25 dark:bg-[#142033]/45';
 
 /** Shared modal used for add/edit forms on every list page. */
@@ -81,15 +81,15 @@ export default function FormDialog({
             aria-modal="true"
             aria-label={view.title}
             className={cn(
-              'emis-dialog relative flex max-h-[90vh] w-full flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl',
+              'emis-dialog relative flex max-h-[calc(100dvh-1rem)] w-full flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl sm:max-h-[90vh]',
               widths[maxWidth],
               className
             )}
             onClick={(e) => e.stopPropagation()}
             {...motionProps.pop}
           >
-            <div className="flex items-center justify-between border-b border-border px-6 py-4">
-              <h3 className="text-xl font-semibold">{view.title}</h3>
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-6 sm:py-4">
+              <h3 className="min-w-0 break-words text-lg font-semibold sm:text-xl">{view.title}</h3>
               <button
                 type="button"
                 onClick={onClose}
@@ -99,9 +99,9 @@ export default function FormDialog({
                 <X size={18} />
               </button>
             </div>
-            <div className="overflow-y-auto px-6 py-4">{view.children}</div>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">{view.children}</div>
             {view.footer ? (
-              <div className="flex justify-end gap-2 border-t border-border bg-muted/40 px-6 py-4">
+              <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-border bg-muted/40 px-4 py-3 sm:px-6 sm:py-4">
                 {view.footer}
               </div>
             ) : null}

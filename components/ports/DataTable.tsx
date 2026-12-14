@@ -29,7 +29,11 @@ type DataTableProps<T> = {
   onPerPageChange?: (perPage: number) => void;
 };
 
-/** Shared table design + optional pagination footer */
+/**
+ * Shared responsive data list.
+ * Desktop uses a semantic table; small screens use readable record cards rather
+ * than forcing users to pan a wide table horizontally.
+ */
 export default function DataTable<T>({
   columns,
   rows,
@@ -50,6 +54,21 @@ export default function DataTable<T>({
     onPageChange &&
     onPerPageChange;
 
+  const isActionColumn = (column: DataColumn<T>) => /action|open|operation/i.test(column.key);
+  const isImageColumn = (column: DataColumn<T>) => /image|photo|avatar|picture/i.test(column.key);
+  const primaryColumn =
+    columns.find((column) => !isActionColumn(column) && !isImageColumn(column)) ?? columns[0];
+  const imageColumns = columns.filter(isImageColumn);
+  const actionColumns = columns.filter(isActionColumn);
+  const detailColumns = columns.filter(
+    (column) => column !== primaryColumn && !isImageColumn(column) && !isActionColumn(column)
+  );
+
+  const renderCell = (column: DataColumn<T>, row: T, index: number) =>
+    column.render
+      ? column.render(row, index)
+      : String((row as Record<string, unknown>)[column.key] ?? '—');
+
   return (
     <div className={cn('w-full min-w-0 max-w-full', className)}>
       {loading ? (
@@ -58,7 +77,66 @@ export default function DataTable<T>({
         </div>
       ) : (
         <>
-          <div className="min-w-0 max-w-full overflow-x-auto overscroll-x-contain">
+          <div className="space-y-3 md:hidden">
+            {rows.map((row, index) => (
+              <article
+                key={rowKey(row, index)}
+                className="min-w-0 overflow-hidden rounded-xl border border-border bg-card p-3 shadow-sm"
+              >
+                <div className="flex min-w-0 items-start gap-3">
+                  {imageColumns.length > 0 ? (
+                    <div className="shrink-0">
+                      {imageColumns.map((column) => (
+                        <React.Fragment key={column.key}>
+                          {renderCell(column, row, index)}
+                        </React.Fragment>
+                      ))}
+                    </div>
+                  ) : null}
+                  <div className="min-w-0 flex-1">
+                    {primaryColumn ? (
+                      <>
+                        <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                          {primaryColumn.header}
+                        </p>
+                        <div className="break-words text-sm font-semibold text-foreground">
+                          {renderCell(primaryColumn, row, index)}
+                        </div>
+                      </>
+                    ) : null}
+                  </div>
+                </div>
+
+                {detailColumns.length > 0 ? (
+                  <dl className="mt-3 grid min-w-0 grid-cols-1 gap-x-4 gap-y-2 border-t border-border pt-3 sm:grid-cols-2">
+                    {detailColumns.map((column) => (
+                      <div key={column.key} className="min-w-0">
+                        <dt className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                          {column.header}
+                        </dt>
+                        <dd className="mt-0.5 break-words text-sm text-foreground">
+                          {renderCell(column, row, index)}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : null}
+
+                {actionColumns.length > 0 ? (
+                  <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
+                    {actionColumns.map((column) => (
+                      <React.Fragment key={column.key}>
+                        {renderCell(column, row, index)}
+                      </React.Fragment>
+                    ))}
+                  </div>
+                ) : null}
+              </article>
+            ))}
+            {rows.length === 0 && <EmptyState message={emptyMessage} />}
+          </div>
+
+          <div className="hidden min-w-0 max-w-full overflow-x-auto overscroll-x-contain md:block">
             <table className="w-max min-w-full border-collapse whitespace-nowrap text-start">
               <thead>
                 <tr className="bg-muted">
@@ -93,9 +171,7 @@ export default function DataTable<T>({
                           col.className
                         )}
                       >
-                        {col.render
-                          ? col.render(row, index)
-                          : String((row as Record<string, unknown>)[col.key] ?? '—')}
+                        {renderCell(col, row, index)}
                       </td>
                     ))}
                   </tr>
@@ -104,6 +180,7 @@ export default function DataTable<T>({
             </table>
             {rows.length === 0 && <EmptyState message={emptyMessage} />}
           </div>
+
           {showPager && (
             <Pagination
               page={page!}
