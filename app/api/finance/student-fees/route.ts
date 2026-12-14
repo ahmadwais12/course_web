@@ -32,6 +32,8 @@ export async function GET() {
     const auth = await requireDashboardUser();
     if (!auth.ok) return auth.response;
     const { admin, tenantId } = auth.session;
+    const { data: tenant, error: tenantError } = tenantId ? await admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle() : { data: null, error: null };
+    if (tenantError) return NextResponse.json({ error: 'Unable to load organization base currency.' }, { status: 503 });
 
     const [studentsRes, invoicesRes, classesRes, programsRes] = await Promise.all([
       (() => {
@@ -104,6 +106,7 @@ export async function GET() {
     });
 
     return NextResponse.json({
+      baseCurrencyCode: tenant?.base_currency_code ?? 'AFN',
       rows,
       summary: {
         students: rows.length,
