@@ -490,6 +490,7 @@ export type PortalGuardianChild = {
   attendance: PortalAttendance;
   results: PortalGrade[];
   finance: {
+    baseCurrencyCode: string;
     invoices: PortalInvoice[];
     payments: PortalPayment[];
     totals: {
