@@ -83,7 +83,8 @@ export async function POST(request: Request) {
     const baseAmount = multiplyDecimal8(amountText, currencyCode === baseCurrencyCode ? '1' : exchangeRateText);
 
     const paymentDate = String(body.payment_date ?? body.paymentDate ?? new Date().toISOString().slice(0, 10)).slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(paymentDate) || Number.isNaN(Date.parse(paymentDate))) {
+    const parsedPaymentDate = /^\d{4}-\d{2}-\d{2}$/.test(paymentDate) ? new Date(`${paymentDate}T00:00:00.000Z`) : null;
+    if (!parsedPaymentDate || Number.isNaN(parsedPaymentDate.valueOf()) || parsedPaymentDate.toISOString().slice(0, 10) !== paymentDate) {
       return NextResponse.json({ error: 'A valid payment date is required' }, { status: 400 });
     }
     const invoiceId = typeof body.invoice_id === 'string' && body.invoice_id.trim() ? body.invoice_id.trim() : null;
