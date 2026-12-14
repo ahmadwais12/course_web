@@ -5,7 +5,7 @@ type Line = { accountId: string; description?: string; debit: number; credit: nu
 function multiplyDecimal8(left: string, right: string): string {
   const parse = (value: string) => {
     const [whole, fraction = ''] = value.split('.');
-    return { digits: `${whole}${fraction}`.replace(/^0+(?=\\d)/, ''), scale: fraction.length };
+    return { digits: `${whole}${fraction}`.replace(/^0+(?=\d)/, ''), scale: fraction.length };
   };
   const a = parse(left);
   const b = parse(right);
@@ -18,7 +18,7 @@ function multiplyDecimal8(left: string, right: string): string {
     result[i] %= 10;
     result[i - 1] += carry;
   }
-  let product = result.join('').replace(/^0+(?=\\d)/, '');
+  let product = result.join('').replace(/^0+(?=\d)/, '');
   const scale = a.scale + b.scale;
   if (scale > 8) {
     const cut = product.length - (scale - 8);
@@ -36,7 +36,7 @@ function multiplyDecimal8(left: string, right: string): string {
   const finalScale = Math.min(scale, 8);
   if (finalScale < 8) product += '0'.repeat(8 - finalScale);
   product = product.padStart(9, '0');
-  const whole = product.slice(0, -8).replace(/^0+(?=\\d)/, '');
+  const whole = product.slice(0, -8).replace(/^0+(?=\d)/, '');
   const fraction = product.slice(-8).replace(/0+$/, '');
   return fraction ? `${whole || '0'}.${fraction}` : (whole || '0');
 }
@@ -61,7 +61,7 @@ export async function POST(request: Request) {
     const exchangeRate = Number(exchangeRateText);
     if (!['journal', 'voucher:receipt', 'voucher:payment', 'voucher:journal', 'opening_balance'].includes(referenceType)) return NextResponse.json({ error: 'Invalid voucher type.' }, { status: 400 });
     if (!validDate(date) || !description || lines.length < 2) return NextResponse.json({ error: 'A date, description, and at least two journal lines are required.' }, { status: 400 });
-    if (!/^[A-Z]{3}$/.test(currencyCode) || !/^\\d{1,16}(?:\\.\\d{1,8})?$/.test(exchangeRateText) || !Number.isFinite(exchangeRate) || exchangeRate <= 0) return NextResponse.json({ error: 'Choose a valid currency and positive exchange rate with up to 8 decimals.' }, { status: 400 });
+    if (!/^[A-Z]{3}$/.test(currencyCode) || !/^\d{1,16}(?:\\.\d{1,8})?$/.test(exchangeRateText) || !Number.isFinite(exchangeRate) || exchangeRate <= 0) return NextResponse.json({ error: 'Choose a valid currency and positive exchange rate with up to 8 decimals.' }, { status: 400 });
     if (lines.some(l => !l.accountId || !Number.isFinite(Number(l.debit)) || !Number.isFinite(Number(l.credit)) || Number(l.debit) < 0 || Number(l.credit) < 0 || (Number(l.debit) > 0 && Number(l.credit) > 0) || (Number(l.debit) === 0 && Number(l.credit) === 0))) return NextResponse.json({ error: 'Each journal line must have one account and either a positive debit or credit.' }, { status: 400 });
     const debit = lines.reduce((s,l)=>s+Number(l.debit),0), credit=lines.reduce((s,l)=>s+Number(l.credit),0);
     if (Math.abs(debit-credit) > 0.01) return NextResponse.json({ error: 'Debits and credits must balance before posting.' }, { status: 400 });
