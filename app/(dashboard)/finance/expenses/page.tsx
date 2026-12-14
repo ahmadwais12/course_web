@@ -25,6 +25,10 @@ type ExpenseRow = {
   category: string;
   subcategory: string | null;
   amount: number;
+  currencyCode: string;
+  exchangeRate: number;
+  baseAmount: number;
+  baseCurrencyCode: string;
   expenseDate: string | null;
   description: string | null;
   vendor: string | null;
@@ -37,6 +41,8 @@ type ExpenseRow = {
 type FormState = {
   category: string;
   amount: string;
+  currencyCode: string;
+  exchangeRate: string;
   expenseDate: string;
   vendor: string;
   description: string;
@@ -67,6 +73,7 @@ const METHOD_OPTIONS = [
 export default function ExpensesPage() {
   const [rows, setRows] = useState<ExpenseRow[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
+  const [baseCurrencyCode, setBaseCurrencyCode] = useState('AFN');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [category, setCategory] = useState('');
@@ -82,6 +89,8 @@ export default function ExpensesPage() {
   const blankForm = (): FormState => ({
     category: 'Supplies',
     amount: '',
+    currencyCode: 'AFN',
+    exchangeRate: '1',
     expenseDate: new Date().toISOString().slice(0, 10),
     vendor: '',
     description: '',
@@ -99,6 +108,7 @@ export default function ExpensesPage() {
       if (!res.ok) throw new Error(data.error || 'Failed to load expenses');
       setRows(Array.isArray(data.rows) ? data.rows : []);
       setCategories(Array.isArray(data.categories) ? data.categories : []);
+      setBaseCurrencyCode(data.baseCurrencyCode || 'AFN');
       setError(null);
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Failed to load expenses';
@@ -131,12 +141,12 @@ export default function ExpensesPage() {
 
   const stats = useMemo(
     () => ({
-      total: rows.reduce((sum, row) => sum + row.amount, 0),
+      total: rows.reduce((sum, row) => sum + row.baseAmount, 0),
       pending: rows.filter((row) => row.status === 'pending').length,
       approved: rows.filter((row) => row.status === 'approved').length,
       thisMonth: rows
         .filter((row) => String(row.expenseDate ?? '').slice(0, 7) === new Date().toISOString().slice(0, 7))
-        .reduce((sum, row) => sum + row.amount, 0),
+        .reduce((sum, row) => sum + row.baseAmount, 0),
     }),
     [rows]
   );
@@ -169,6 +179,8 @@ export default function ExpensesPage() {
     setForm({
       category: row.category,
       amount: String(row.amount),
+      currencyCode: row.currencyCode || 'AFN',
+      exchangeRate: String(row.exchangeRate || 1),
       expenseDate: row.expenseDate ?? '',
       vendor: row.vendor ?? '',
       description: row.description ?? '',
@@ -238,7 +250,9 @@ export default function ExpensesPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             category: form.category.trim(),
-            amount,
+            amount: form.amount,
+            currencyCode: form.currencyCode,
+            exchangeRate: form.exchangeRate,
             expenseDate: form.expenseDate,
             vendor: form.vendor,
             description: form.description,
@@ -335,7 +349,7 @@ export default function ExpensesPage() {
             key: 'amount',
             header: 'Amount',
             align: 'right',
-            render: (row) => <span className="font-semibold">{money(row.amount)}</span>,
+            render: (row) => <span className="font-semibold">{money(row.amount, row.currencyCode)}</span>,
           },
           {
             key: 'expenseDate',
@@ -405,8 +419,8 @@ export default function ExpensesPage() {
         emptyMessage="No expenses recorded yet."
       >
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard label="Total expenses" value={money(stats.total)} accent="blue" />
-          <StatCard label="This month" value={money(stats.thisMonth)} accent="gold" />
+          <StatCard label={`Total expenses (${baseCurrencyCode})`} value={money(stats.total, baseCurrencyCode)} accent="blue" />
+          <StatCard label={`This month (${baseCurrencyCode})`} value={money(stats.thisMonth, baseCurrencyCode)} accent="gold" />
           <StatCard label="Pending approval" value={stats.pending} accent="purple" />
           <StatCard label="Approved" value={stats.approved} accent="green" />
         </div>
@@ -447,11 +461,40 @@ export default function ExpensesPage() {
               required
               type="number"
               min="0"
-              step="0.01"
+              step="0.00000001"
               value={form.amount}
               onChange={(e) => update('amount', e.target.value)}
             />
           </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Dropdown
+              label="Transaction currency"
+              required
+              value={form.currencyCode}
+              onChange={(value) => {
+                update('currencyCode', value);
+                update('exchangeRate', value === baseCurrencyCode ? '1' : '');
+              }}
+              options={[
+                { value: 'AFN', label: 'AFN — Afghan Afghani' },
+                { value: 'USD', label: 'USD — US Dollar' },
+              ]}
+            />
+            <InputField
+              label={`Exchange rate (1 ${form.currencyCode} = ? ${baseCurrencyCode})`}
+              type="number"
+              required
+              min="0"
+              step="0.00000001"
+              value={form.exchangeRate}
+              onChange={(e) => update('exchangeRate', e.target.value)}
+              disabled={form.currencyCode === baseCurrencyCode}
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Amounts are stored with 8 decimal places. The exchange rate converts the transaction
+            currency into the organization base currency ({baseCurrencyCode}).
+          </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <InputField
               label="Expense date"
@@ -513,7 +556,7 @@ export default function ExpensesPage() {
       <ConfirmDialog
         open={Boolean(deleting)}
         title="Delete expense"
-        message={`Delete the ${deleting ? money(deleting.amount) : ''} ${deleting?.category ?? ''} expense? This cannot be undone.`}
+        message={`Delete the ${deleting ? money(deleting.amount, deleting.currencyCode) : ''} ${deleting?.category ?? ''} expense? This cannot be undone.`}
         submitting={saving}
         onConfirm={() => void confirmDelete()}
         onClose={() => setDeleting(null)}
