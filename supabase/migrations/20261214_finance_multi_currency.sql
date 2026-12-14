@@ -1,6 +1,8 @@
 -- Multi-currency foundation for tenant finance.
 -- Amount columns retain exact decimal arithmetic with 8 fractional digits.
--- Historical rows are treated as AFN because the legacy UI recorded AFN only.
+-- Legacy tables did not retain a currency code. Existing monetary rows are
+-- classified as AFN by this migration; verify historical records first and
+-- revise/backfill the affected rows if any legacy transactions were USD.
 -- These views depend on columns whose numeric scale is widened below; recreate them
 -- as security-invoker views and aggregate payment values in the tenant base currency.
 drop view if exists public.overdue_invoices;
