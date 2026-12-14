@@ -3,16 +3,21 @@ import { createClient } from '@/lib/supabase/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { logAccountWork } from '@/lib/audit';
 import { requestMeta } from '@/lib/system-access';
+import { requireTenantAdmin } from '@/lib/dashboard-api';
 
 export async function GET() {
   try {
+    const access = await requireTenantAdmin();
+    if (!access.ok) return access.response;
     const supabase = await createClient();
-    let { data: profiles, error } = await supabase
+    let usersQuery = supabase
       .from('users')
       .select('id, email, full_name, phone, role, is_active, tenant_id, created_at, avatar_url')
       .is('deleted_at', null)
       .order('created_at', { ascending: false })
       .limit(200);
+    if (!access.session.isPlatformUser) usersQuery = usersQuery.eq('tenant_id', access.session.tenantId);
+    let { data: profiles, error } = await usersQuery;
 
     if (error && /deleted_at/i.test(error.message)) {
       const retry = await supabase
@@ -69,13 +74,19 @@ export async function GET() {
  */
 export async function POST(request: Request) {
   try {
+    const access = await requireTenantAdmin();
+    if (!access.ok) return access.response;
     const body = await request.json();
     const uuid = String(body.uuid ?? '').trim();
     const email = String(body.email ?? '').trim();
     const fullName = String(body.full_name ?? body.name ?? '').trim();
     const phone = String(body.phone ?? '').trim();
     const roleId = String(body.role ?? '').trim();
-    const tenantId = body.tenant_id ? String(body.tenant_id) : null;
+    const requestedTenantId = body.tenant_id ? String(body.tenant_id) : null;
+    if (!access.session.isPlatformUser && requestedTenantId !== access.session.tenantId) {
+      return NextResponse.json({ error: 'You can only create users inside your organization' }, { status: 403 });
+    }
+    const tenantId = access.session.isPlatformUser ? requestedTenantId : access.session.tenantId;
     const status = String(body.status ?? 'active');
 
     if (!uuid || !email || !fullName || !roleId) {
@@ -88,7 +99,7 @@ export async function POST(request: Request) {
     const supabase = await createClient();
     const { data: role, error: roleError } = await supabase
       .from('roles')
-      .select('id, name, slug')
+      .select('id, name, slug, tenant_id')
       .eq('id', roleId)
       .maybeSingle();
 
@@ -97,6 +108,9 @@ export async function POST(request: Request) {
     }
 
     const roleSlug = role.slug || role.name;
+    if (!access.session.isPlatformUser && (role.tenant_id !== tenantId || ['super_admin', 'ceo'].includes(String(roleSlug).toLowerCase()))) {
+      return NextResponse.json({ error: 'You cannot assign this role in your organization' }, { status: 403 });
+    }
 
     if (tenantId) {
       const staffRole = !['student', 'guardian', 'parent'].includes(
