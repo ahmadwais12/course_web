@@ -36,8 +36,6 @@ import type {
   PortalSupportTicket,
 } from '@/lib/portal-types';
 
-const CURRENCY = 'AFN';
-
 function ExtrasLoading({ error, refresh }: { error: string | null; refresh: () => void }) {
   if (error) return <PortalError message={error} onRetry={refresh} />;
   return <PortalLoading />;
@@ -416,9 +414,9 @@ export function StudentInvoicesScreen() {
           { key: 'number', header: 'Invoice', render: (row) => <span className="font-semibold">{row.invoiceNumber}</span> },
           { key: 'issue', header: 'Issued', render: (row) => formatDate(row.issueDate) },
           { key: 'due', header: 'Due', render: (row) => formatDate(row.dueDate) },
-          { key: 'total', header: 'Total', align: 'right', render: (row) => formatMoney(row.totalAmount, CURRENCY) },
-          { key: 'paid', header: 'Paid', align: 'right', render: (row) => formatMoney(row.paidAmount, CURRENCY) },
-          { key: 'outstanding', header: 'Balance', align: 'right', render: (row) => formatMoney(row.outstandingAmount, CURRENCY) },
+          { key: 'total', header: 'Total', align: 'right', render: (row) => formatMoney(row.totalAmount, row.currencyCode) },
+          { key: 'paid', header: 'Paid', align: 'right', render: (row) => formatMoney(row.paidAmount, row.currencyCode) },
+          { key: 'outstanding', header: 'Balance', align: 'right', render: (row) => formatMoney(row.outstandingAmount, row.currencyCode) },
           { key: 'status', header: 'Status', render: (row) => <StatusChip label={row.status || 'pending'} tone={statusToneFromValue(row.status || 'pending')} /> },
         ];
         const paymentColumns: DataColumn<PortalPayment>[] = [
@@ -426,7 +424,7 @@ export function StudentInvoicesScreen() {
           { key: 'date', header: 'Date', render: (row) => formatDate(row.paymentDate) },
           { key: 'method', header: 'Method', render: (row) => row.paymentMethod?.replaceAll('_', ' ') || '—' },
           { key: 'type', header: 'Type', render: (row) => row.paymentType?.replaceAll('_', ' ') || '—' },
-          { key: 'amount', header: 'Amount', align: 'right', render: (row) => formatMoney(row.amount, CURRENCY) },
+          { key: 'amount', header: 'Amount', align: 'right', render: (row) => formatMoney(row.amount, row.currencyCode) },
           { key: 'status', header: 'Status', render: (row) => <StatusChip label={row.status || 'completed'} tone={statusToneFromValue(row.status || 'completed')} /> },
           {
             key: 'receipt',
@@ -449,10 +447,10 @@ export function StudentInvoicesScreen() {
               description="Your invoices, payment history, outstanding balance, and receipts."
             />
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <StatCard label="Billed" value={formatMoney(totals.billed, CURRENCY)} accent="blue" />
-              <StatCard label="Paid" value={formatMoney(totals.paid, CURRENCY)} accent="green" />
-              <StatCard label="Outstanding" value={formatMoney(totals.outstanding, CURRENCY)} accent="gold" />
-              <StatCard label="Overdue" value={formatMoney(totals.overdue, CURRENCY)} accent="purple" />
+              <StatCard label="Billed" value={formatMoney(totals.billed, data.finance.baseCurrencyCode)} accent="blue" />
+              <StatCard label="Paid" value={formatMoney(totals.paid, data.finance.baseCurrencyCode)} accent="green" />
+              <StatCard label="Outstanding" value={formatMoney(totals.outstanding, data.finance.baseCurrencyCode)} accent="gold" />
+              <StatCard label="Overdue" value={formatMoney(totals.overdue, data.finance.baseCurrencyCode)} accent="purple" />
             </div>
             <SectionPanel title="Invoices">
               <DataTable columns={invoiceColumns} rows={invoices} rowKey={(row) => row.id} emptyMessage="No invoices have been issued." />
