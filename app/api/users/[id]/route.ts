@@ -52,7 +52,10 @@ export async function PUT(request: Request, { params }: Params) {
         return NextResponse.json({ error: 'Role not found' }, { status: 404 });
       }
       roleName = role.slug || role.name;
-      if (!access.session.isPlatformUser && (role.tenant_id !== access.session.tenantId || ['super_admin', 'ceo'].includes(String(roleName).toLowerCase()))) {
+      if (!access.session.isPlatformUser && (
+        ['super_admin', 'ceo'].includes(String(roleName).toLowerCase()) ||
+        (role.tenant_id !== access.session.tenantId && role.tenant_id !== null)
+      )) {
         return NextResponse.json({ error: 'You cannot assign this role in your organization' }, { status: 403 });
       }
 
