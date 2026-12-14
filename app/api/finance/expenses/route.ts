@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireDashboardUser, dashboardError } from '@/lib/dashboard-api';
 import { num, str } from '@/lib/portal-api';
-import { DECIMAL_8_PATTERN, isPositiveDecimal8, multiplyDecimal8, normalizeDecimal8 } from '@/lib/money';
+import { addDecimal8, DECIMAL_8_PATTERN, isPositiveDecimal8, multiplyDecimal8, normalizeDecimal8 } from '@/lib/money';
 
 type ExpenseRow = {
   id: string;
@@ -78,7 +78,7 @@ export async function GET() {
       categories,
       baseCurrencyCode: tenantResult.data?.base_currency_code ?? rows[0]?.baseCurrencyCode ?? 'AFN',
       summary: {
-        total: rows.reduce((sum, row) => sum + row.baseAmount, 0),
+        total: addDecimal8(rows.map((row) => String(row.baseAmount))),
         pending: rows.filter((row) => row.status === 'pending').length,
         approved: rows.filter((row) => row.status === 'approved').length,
       },
