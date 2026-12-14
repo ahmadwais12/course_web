@@ -1,0 +1,86 @@
+import { NextResponse } from 'next/server';
+import { requireDashboardUser, dashboardError } from '@/lib/dashboard-api';
+
+const CURRENCY = /^[A-Z]{3}$/;
+const DECIMAL_8 = /^\d{1,16}(?:\.\d{1,8})?$/;
+const FINANCE_ROLES = new Set(['admin', 'accountant', 'finance_manager']);
+
+export async function GET() {
+  try {
+    const auth = await requireDashboardUser();
+    if (!auth.ok) return auth.response;
+    const { admin, tenantId, role } = auth.session;
+    if (!tenantId || !FINANCE_ROLES.has(role)) {
+      return NextResponse.json({ error: 'Finance administrator access is required.' }, { status: 403 });
+    }
+
+    const [ratesResult, tenantResult] = await Promise.all([
+      admin
+        .from('tenant_exchange_rates')
+        .select('id, from_currency, to_currency, rate, effective_date, source, notes, created_at')
+        .eq('tenant_id', tenantId)
+        .order('effective_date', { ascending: false })
+        .limit(200),
+      admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle(),
+    ]);
+
+    if (ratesResult.error) return NextResponse.json({ error: ratesResult.error.message }, { status: 500 });
+    if (tenantResult.error) return NextResponse.json({ error: tenantResult.error.message }, { status: 500 });
+
+    return NextResponse.json({
+      baseCurrencyCode: tenantResult.data?.base_currency_code ?? 'AFN',
+      rows: ratesResult.data ?? [],
+    });
+  } catch (error) {
+    return dashboardError(error, 'Failed to load exchange rates');
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const auth = await requireDashboardUser();
+    if (!auth.ok) return auth.response;
+    const { admin, tenantId, userId, role } = auth.session;
+    if (!tenantId || !FINANCE_ROLES.has(role)) {
+      return NextResponse.json({ error: 'Finance administrator access is required.' }, { status: 403 });
+    }
+
+    const body = await request.json() as Record<string, unknown>;
+    const fromCurrency = String(body.fromCurrency ?? '').trim().toUpperCase();
+    const toCurrency = String(body.toCurrency ?? '').trim().toUpperCase();
+    const rateText = String(body.rate ?? '').trim();
+    const effectiveDate = String(body.effectiveDate ?? '').trim();
+    const source = String(body.source ?? '').trim().slice(0, 120) || null;
+    const notes = String(body.notes ?? '').trim().slice(0, 1000) || null;
+
+    if (!CURRENCY.test(fromCurrency) || !CURRENCY.test(toCurrency) || fromCurrency === toCurrency) {
+      return NextResponse.json({ error: 'Choose two different valid three-letter currency codes.' }, { status: 400 });
+    }
+    if (!DECIMAL_8.test(rateText) || Number(rateText) <= 0 || !Number.isFinite(Number(rateText))) {
+      return NextResponse.json({ error: 'Exchange rate must be positive and have no more than 8 decimal places.' }, { status: 400 });
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate) || Number.isNaN(Date.parse(effectiveDate))) {
+      return NextResponse.json({ error: 'A valid effective date is required.' }, { status: 400 });
+    }
+
+    const { data, error } = await admin
+      .from('tenant_exchange_rates')
+      .upsert({
+        tenant_id: tenantId,
+        from_currency: fromCurrency,
+        to_currency: toCurrency,
+        rate: rateText,
+        effective_date: effectiveDate,
+        source,
+        notes,
+        created_by: userId,
+      }, { onConflict: 'tenant_id,from_currency,to_currency,effective_date' })
+      .select('id, from_currency, to_currency, rate, effective_date, source, notes, created_at')
+      .single();
+
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true, row: data }, { status: 201 });
+  } catch (error) {
+    return dashboardError(error, 'Failed to save exchange rate');
+  }
+}
