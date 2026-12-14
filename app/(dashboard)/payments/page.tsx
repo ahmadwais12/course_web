@@ -5,11 +5,13 @@ import { toast } from '@/components/ui/Toast';
 import { ListPageShell, StatusChip, statusToneFromValue } from '@/components/ports';
 import { useListQuery } from '@/hooks/useListQuery';
 import { daysAgo } from '@/components/dashboards/DateFilterBar';
+import { money } from '@/lib/display';
 
 type Payment = {
   id: string;
   payment_number?: string;
   amount?: number;
+  currency_code?: string;
   payment_method?: string;
   payment_date?: string;
   payment_type?: string;
@@ -120,7 +122,7 @@ export default function PaymentsPage() {
             key: 'amount',
             header: 'Amount',
             align: 'right',
-            render: (r) => `$${Number(r.amount ?? 0).toLocaleString()}`,
+            render: (r) => money(r.amount ?? 0, r.currency_code ?? 'AFN'),
           },
           { key: 'payment_method', header: 'Method' },
           { key: 'payment_type', header: 'Type' },
