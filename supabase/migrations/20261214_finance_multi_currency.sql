@@ -39,9 +39,7 @@ alter table public.invoices
   alter column amount type numeric(24,8) using amount::numeric(24,8),
   alter column discount_amount type numeric(24,8) using discount_amount::numeric(24,8),
   alter column tax_amount type numeric(24,8) using tax_amount::numeric(24,8),
-  alter column total_amount type numeric(24,8) using total_amount::numeric(24,8),
   alter column paid_amount type numeric(24,8) using paid_amount::numeric(24,8),
-  alter column outstanding_amount type numeric(24,8) using outstanding_amount::numeric(24,8),
   add column if not exists currency_code text not null default 'AFN',
   add column if not exists exchange_rate numeric(24,8) not null default 1,
   add column if not exists base_amount numeric(24,8),
@@ -120,14 +118,12 @@ alter table public.student_fee_assignments
   alter column total_amount type numeric(24,8) using total_amount::numeric(24,8),
   alter column balance_amount type numeric(24,8) using balance_amount::numeric(24,8),
   alter column paid_amount type numeric(24,8) using paid_amount::numeric(24,8),
-  alter column outstanding_amount type numeric(24,8) using outstanding_amount::numeric(24,8),
   alter column late_fee_applied type numeric(24,8) using late_fee_applied::numeric(24,8),
   alter column discount_amount type numeric(24,8) using discount_amount::numeric(24,8);
 
 alter table public.students
   alter column total_fees type numeric(24,8) using total_fees::numeric(24,8),
   alter column paid_amount type numeric(24,8) using paid_amount::numeric(24,8),
-  alter column outstanding_balance type numeric(24,8) using outstanding_balance::numeric(24,8);
 
 alter table public.payroll
   alter column total_gross type numeric(24,8) using total_gross::numeric(24,8),
@@ -141,7 +137,6 @@ alter table public.payroll_items
   alter column overtime_pay type numeric(24,8) using overtime_pay::numeric(24,8),
   alter column gross_pay type numeric(24,8) using gross_pay::numeric(24,8),
   alter column total_deductions type numeric(24,8) using total_deductions::numeric(24,8),
-  alter column net_pay type numeric(24,8) using net_pay::numeric(24,8);
 
 alter table public.salaries
   alter column basic_salary type numeric(24,8) using basic_salary::numeric(24,8),
@@ -166,7 +161,6 @@ alter table public.receipts
 alter table public.budgets
   alter column allocated_amount type numeric(24,8) using allocated_amount::numeric(24,8),
   alter column spent_amount type numeric(24,8) using spent_amount::numeric(24,8),
-  alter column remaining_amount type numeric(24,8) using remaining_amount::numeric(24,8);
 
 alter table public.assets
   alter column purchase_cost type numeric(24,8) using purchase_cost::numeric(24,8),
@@ -463,7 +457,6 @@ begin
   update public.invoices
      set paid_amount = v_paid,
          base_paid_amount = v_base_paid,
-         outstanding_amount = greatest(v_total - v_paid, 0),
          base_outstanding_amount = greatest(v_base_total - v_base_paid, 0),
          status = case
            when v_paid >= v_total and v_total > 0 then 'paid'
@@ -489,10 +482,6 @@ as $$
 begin
   update public.students
      set paid_amount = greatest(coalesce(paid_amount, 0) + p_base_amount_delta, 0),
-         outstanding_balance = greatest(
-           coalesce(total_fees, 0) - greatest(coalesce(paid_amount, 0) + p_base_amount_delta, 0),
-           0
-         ),
          updated_at = now()
    where id = p_student_id;
 end;
