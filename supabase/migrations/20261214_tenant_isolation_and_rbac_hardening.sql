@@ -702,4 +702,48 @@ using (
   )
 );
 
+
+-- Harden SECURITY DEFINER routines. Public/anon/authenticated execution is
+-- revoked by default; only the three identity helpers remain callable by
+-- authenticated sessions. Trigger functions continue to run through triggers,
+-- and server-side service_role retains its explicit execute grant.
+do $
+declare
+  fn record;
+begin
+  for fn in
+    select p.oid::regprocedure as signature
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.prosecdef
+  loop
+    execute format(
+      'alter function %s set search_path = pg_catalog, public, auth, extensions, net, storage',
+      fn.signature
+    );
+    execute format(
+      'revoke execute on function %s from public, anon, authenticated',
+      fn.signature
+    );
+  end loop;
+end
+$;
+
+grant execute on function public.get_my_role() to authenticated;
+grant execute on function public.get_my_tenant_id() to authenticated;
+grant execute on function public.rbac_is_admin() to authenticated;
+
+-- These reporting views expose student, finance, HR or tenant hierarchy data.
+-- Make them honor the invoking user's underlying-table RLS. public_branches is
+-- intentionally left as the separately reviewed public directory projection.
+alter view public.central_organizations set (security_invoker = true);
+alter view public.overdue_invoices set (security_invoker = true);
+alter view public.student_attendance_overview set (security_invoker = true);
+alter view public.student_payment_summary set (security_invoker = true);
+alter view public.teacher_workload set (security_invoker = true);
+alter view public.tenant_branches_with_parent set (security_invoker = true);
+alter view public.tenant_hierarchy set (security_invoker = true);
+alter view public.upcoming_events set (security_invoker = true);
+
 commit;
