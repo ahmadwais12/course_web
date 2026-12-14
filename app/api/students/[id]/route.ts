@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireDashboardUser, dashboardError } from '@/lib/dashboard-api';
+import { loadUserAbilities } from '@/lib/abilities-server';
 import { listStudentGuardians } from '@/lib/guardian-server';
 import { permissionsFromRow, relationshipLabel } from '@/lib/guardian';
 
@@ -15,6 +16,15 @@ export async function GET(_request: Request, { params }: Params) {
     }
 
     const { session } = auth;
+    let abilities: string[] = [];
+    if (!session.isPlatformUser && session.role !== 'admin') {
+      const permission = await loadUserAbilities(session.admin, session.userId);
+      if (permission.error) return NextResponse.json({ error: 'Unable to verify student permissions' }, { status: 503 });
+      abilities = permission.abilities;
+      if (!abilities.includes('students.view')) {
+        return NextResponse.json({ error: 'Student detail permission required' }, { status: 403 });
+      }
+    }
     let query = session.admin
       .from('students')
       .select(
@@ -66,8 +76,25 @@ export async function GET(_request: Request, { params }: Params) {
       .order('enrollment_date', { ascending: false })
       .limit(50);
 
+    const safeStudent = { ...student } as Record<string, unknown>;
+    const canViewFinance = session.isPlatformUser || session.role === 'admin' ||
+      abilities.some((name) => ['student_fees.view', 'payments.view', 'finance.view'].includes(name));
+    const canViewGuardians = session.isPlatformUser || session.role === 'admin' ||
+      abilities.some((name) => ['guardians.view', 'parents.view', 'students.guardians'].includes(name));
+    if (!canViewFinance) {
+      delete safeStudent.total_fees;
+      delete safeStudent.paid_amount;
+      delete safeStudent.outstanding_balance;
+    }
+    if (!canViewGuardians) {
+      delete safeStudent.guardian_name;
+      delete safeStudent.guardian_email;
+      delete safeStudent.guardian_phone;
+      guardians.splice(0, guardians.length);
+    }
+
     return NextResponse.json({
-      student,
+      student: safeStudent,
       guardians,
       enrollments: enrollments ?? [],
     });
