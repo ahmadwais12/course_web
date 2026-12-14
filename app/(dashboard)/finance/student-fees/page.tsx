@@ -41,6 +41,7 @@ const STATUS_TONE: Record<string, 'green' | 'gold' | 'blue' | 'purple' | 'gray'>
 
 export default function StudentFeesPage() {
   const [rows, setRows] = useState<StudentFeeRow[]>([]);
+  const [baseCurrencyCode, setBaseCurrencyCode] = useState('AFN');
   const [summary, setSummary] = useState<Summary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +58,7 @@ export default function StudentFeesPage() {
         if (!res.ok) throw new Error(data.error || 'Failed to load student fees');
         if (!cancelled) {
           setRows(Array.isArray(data.rows) ? data.rows : []);
+          setBaseCurrencyCode(data.baseCurrencyCode || 'AFN');
           setSummary(data.summary ?? null);
           setError(null);
         }
@@ -147,20 +149,20 @@ export default function StudentFeesPage() {
           key: 'totalFees',
           header: 'Total fees',
           align: 'right',
-          render: (row) => money(row.totalFees),
+          render: (row) => money(row.totalFees, baseCurrencyCode),
         },
         {
           key: 'paidAmount',
           header: 'Paid',
           align: 'right',
-          render: (row) => money(row.paidAmount),
+          render: (row) => money(row.paidAmount, baseCurrencyCode),
         },
         {
           key: 'outstanding',
           header: 'Outstanding',
           align: 'right',
           render: (row) => (
-            <span className={row.outstanding > 0 ? 'font-semibold' : undefined}>{money(row.outstanding)}</span>
+            <span className={row.outstanding > 0 ? 'font-semibold' : undefined}>{money(row.outstanding, baseCurrencyCode)}</span>
           ),
         },
         {
@@ -198,11 +200,11 @@ export default function StudentFeesPage() {
     >
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Students billed" value={summary?.students ?? 0} accent="blue" />
-        <StatCard label="Total billed" value={money(summary?.totalFees ?? 0)} accent="purple" />
-        <StatCard label="Collected" value={money(summary?.totalPaid ?? 0)} accent="green" />
+        <StatCard label="Total billed" value={money(summary?.totalFees ?? 0, baseCurrencyCode)} accent="purple" />
+        <StatCard label="Collected" value={money(summary?.totalPaid ?? 0, baseCurrencyCode)} accent="green" />
         <StatCard
           label="Outstanding"
-          value={money(summary?.outstanding ?? 0)}
+          value={money(summary?.outstanding ?? 0, baseCurrencyCode)}
           hint={summary ? `${summary.overdueStudents} students overdue` : undefined}
           accent="gold"
         />

@@ -4,6 +4,7 @@ import React from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { CardSkeleton, PortButton, Skeleton } from '@/components/ports';
 import { cn } from '@/lib/utils';
+import { formatCurrencyAmount } from '@/lib/money';
 
 export function PortalLoading({ cards = 4 }: { cards?: number }) {
   return (
@@ -115,13 +116,8 @@ export function formatTime(value: string | null | undefined) {
   return value.slice(0, 5);
 }
 
-export function formatMoney(value: number | null | undefined, currency = 'AFN') {
-  const amount = Number(value ?? 0);
-  const formatted = amount.toLocaleString('en-US', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  });
-  return `${currency} ${formatted}`;
+export function formatMoney(value: number | string | null | undefined, currency = 'AFN') {
+  return formatCurrencyAmount(value, currency);
 }
 
 export function initials(name: string | null | undefined) {

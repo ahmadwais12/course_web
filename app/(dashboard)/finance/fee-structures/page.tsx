@@ -84,6 +84,17 @@ const FREQUENCY_OPTIONS: Option[] = [
   { value: 'one_time', label: 'One time' },
 ];
 
+function groupedCurrencyTotals(rows: FeeStructureRow[], amountFor: (row: FeeStructureRow) => number, average = false) {
+  const totals = new Map<string, { amount: number; count: number }>();
+  for (const row of rows) {
+    const current = totals.get(row.currency) ?? { amount: 0, count: 0 };
+    current.amount += amountFor(row);
+    current.count += 1;
+    totals.set(row.currency, current);
+  }
+  return [...totals.entries()].map(([currency, value]) => money(average ? value.amount / value.count : value.amount, currency)).join(' · ') || '—';
+}
+
 function monthlyValue(row: FeeStructureRow) {
   if (!row.isActive) return 0;
   if (row.frequency === 'monthly') return row.amount;
@@ -158,8 +169,8 @@ export default function FeeStructuresPage() {
     return {
       total: rows.length,
       active: active.length,
-      runRate: active.reduce((sum, row) => sum + monthlyValue(row), 0),
-      average: active.length ? active.reduce((sum, row) => sum + row.amount, 0) / active.length : 0,
+      runRate: groupedCurrencyTotals(active, monthlyValue),
+      average: groupedCurrencyTotals(active, (row) => row.amount, true),
     };
   }, [rows]);
 
@@ -478,14 +489,16 @@ export default function FeeStructuresPage() {
               required
               type="number"
               min="0"
-              step="0.01"
+              step="0.00000001"
               value={form.amount}
               onChange={(e) => update('amount', e.target.value)}
             />
-            <InputField
+            <Dropdown
               label="Currency"
               value={form.currency}
-              onChange={(e) => update('currency', e.target.value.toUpperCase())}
+              onChange={(value) => update('currency', value)}
+              options={[{ value: 'AFN', label: 'AFN — Afghan Afghani' }, { value: 'USD', label: 'USD — US Dollar' }]}
+              required
             />
             <InputField
               label="Due day"

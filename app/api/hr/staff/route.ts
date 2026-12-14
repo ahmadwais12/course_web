@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireDashboardUser, dashboardError } from '@/lib/dashboard-api';
 import { num, str } from '@/lib/portal-api';
+import { compareDecimal8, DECIMAL_8_PATTERN, isPositiveDecimal8, multiplyDecimal8, normalizeDecimal8 } from '@/lib/money';
 import {
   buildEmployeeValues,
   employeeKind,
@@ -18,6 +19,10 @@ type StaffRow = {
   designation: string | null;
   department: string | null;
   salary: number | null;
+  salary_currency_code: string | null;
+  salary_exchange_rate: number | null;
+  salary_base_amount: number | null;
+  salary_base_currency_code: string | null;
   status: string | null;
   join_date: string | null;
   contract_type: string | null;
@@ -34,6 +39,10 @@ type TeacherRow = {
   specialization: string | null;
   department_id: string | null;
   salary: number | null;
+  salary_currency_code: string | null;
+  salary_exchange_rate: number | null;
+  salary_base_amount: number | null;
+  salary_base_currency_code: string | null;
   status: string | null;
   join_date: string | null;
   contract_type: string | null;
@@ -48,12 +57,12 @@ export async function GET() {
     if (!auth.ok) return auth.response;
     const { admin, tenantId } = auth.session;
 
-    const [staffRes, teacherRes, departmentRes] = await Promise.all([
+    const [staffRes, teacherRes, departmentRes, tenantRes] = await Promise.all([
       (() => {
         const query = admin
           .from('staff')
           .select(
-            'id, profile_id, full_name, employee_code, email, phone, designation, department, salary, status, join_date, contract_type, photo_url'
+            'id, profile_id, full_name, employee_code, email, phone, designation, department, salary, status, join_date, contract_type, photo_url, salary_currency_code, salary_exchange_rate, salary_base_amount, salary_base_currency_code'
           )
           .order('join_date', { ascending: false });
         return tenantId ? query.eq('tenant_id', tenantId) : query;
@@ -62,7 +71,7 @@ export async function GET() {
         const query = admin
           .from('teachers')
           .select(
-            'id, profile_id, full_name, employee_code, email, phone, specialization, department_id, salary, status, join_date, contract_type, photo_url'
+            'id, profile_id, full_name, employee_code, email, phone, specialization, department_id, salary, salary_currency_code, salary_exchange_rate, salary_base_amount, salary_base_currency_code, status, join_date, contract_type, photo_url'
           )
           .order('join_date', { ascending: false });
         return tenantId ? query.eq('tenant_id', tenantId) : query;
@@ -71,13 +80,16 @@ export async function GET() {
         const query = admin.from('departments').select('id, name').order('name');
         return tenantId ? query.eq('tenant_id', tenantId) : query;
       })(),
+      tenantId ? admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle() : Promise.resolve({ data: null, error: null }),
     ]);
 
     if (staffRes.error) return NextResponse.json({ error: staffRes.error.message }, { status: 500 });
+    if (tenantRes.error) return NextResponse.json({ error: 'Unable to load organization base currency.' }, { status: 503 });
     if (teacherRes.error) {
       return NextResponse.json({ error: teacherRes.error.message }, { status: 500 });
     }
 
+    const baseCurrencyCode = tenantRes.data?.base_currency_code ?? 'AFN';
     const staffRows = (staffRes.data ?? []) as StaffRow[];
     const teacherRows = (teacherRes.data ?? []) as TeacherRow[];
     const profileIds = [
@@ -119,6 +131,10 @@ export async function GET() {
         email: str(row.email),
         phone: str(row.phone),
         salary: num(row.salary),
+        salaryCurrencyCode: row.salary_currency_code || 'AFN',
+        salaryExchangeRate: num(row.salary_exchange_rate) || 1,
+        salaryBaseAmount: num(row.salary_base_amount ?? row.salary),
+        salaryBaseCurrencyCode: row.salary_base_currency_code || baseCurrencyCode,
         status: str(row.status) ?? 'active',
         joinDate: row.join_date,
         contractType: str(row.contract_type) ?? 'contract',
@@ -140,6 +156,10 @@ export async function GET() {
           email: str(row.email),
           phone: str(row.phone),
           salary: num(row.salary),
+          salaryCurrencyCode: row.salary_currency_code || 'AFN',
+          salaryExchangeRate: num(row.salary_exchange_rate) || 1,
+          salaryBaseAmount: num(row.salary_base_amount ?? row.salary),
+          salaryBaseCurrencyCode: row.salary_base_currency_code || baseCurrencyCode,
           status: str(row.status) ?? 'active',
           joinDate: row.join_date,
           contractType: str(row.contract_type) ?? 'contract',
@@ -151,6 +171,7 @@ export async function GET() {
 
     return NextResponse.json({
       rows,
+      baseCurrencyCode,
       summary: {
         total: rows.length,
         active: rows.filter((row) => row.status === 'active').length,
@@ -158,7 +179,8 @@ export async function GET() {
         staff: rows.filter((row) => row.kind === 'staff').length,
         monthlySalary: rows
           .filter((row) => row.status === 'active')
-          .reduce((sum, row) => sum + row.salary, 0),
+          .reduce((sum, row) => sum + row.salaryBaseAmount, 0),
+        baseCurrencyCode,
       },
       departments: ((departmentRes.data ?? []) as DepartmentRow[]).map((row) => ({
         id: row.id,
@@ -189,6 +211,24 @@ export async function POST(request: Request) {
 
     const values = { ...result.values };
     if (!values.employee_code) values.employee_code = generatedEmployeeCode(kind);
+    if ('salary' in body || 'salaryCurrencyCode' in body || 'salaryExchangeRate' in body) {
+      if (!tenantId) return NextResponse.json({ error: 'Select an organization before setting employee salary.' }, { status: 400 });
+      const { data: tenant, error: tenantError } = await admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle();
+      if (tenantError || !tenant) return NextResponse.json({ error: 'Unable to load organization base currency.' }, { status: 503 });
+      const baseCurrencyCode = tenant.base_currency_code || 'AFN';
+      const salary = normalizeDecimal8(body.salary ?? '0') ?? '';
+      const currencyCode = String(body.salaryCurrencyCode ?? baseCurrencyCode).trim().toUpperCase();
+      const rateText = normalizeDecimal8(body.salaryExchangeRate ?? '1') ?? '';
+      if (!DECIMAL_8_PATTERN.test(salary) || !DECIMAL_8_PATTERN.test(rateText) || !/^[A-Z]{3}$/.test(currencyCode) || !isPositiveDecimal8(rateText)) {
+        return NextResponse.json({ error: 'Enter a valid salary, currency, and positive exchange rate with up to 8 decimals.' }, { status: 400 });
+      }
+      if (currencyCode === baseCurrencyCode && compareDecimal8(rateText, '1') !== 0) return NextResponse.json({ error: 'Exchange rate must be 1 for the organization base currency.' }, { status: 400 });
+      if (currencyCode !== baseCurrencyCode && compareDecimal8(rateText, '1') === 0) return NextResponse.json({ error: `Enter the ${currencyCode} to ${baseCurrencyCode} exchange rate.` }, { status: 400 });
+      values.salary_currency_code = currencyCode;
+      values.salary_exchange_rate = currencyCode === baseCurrencyCode ? '1' : rateText;
+      values.salary_base_amount = multiplyDecimal8(salary, currencyCode === baseCurrencyCode ? '1' : rateText);
+      values.salary_base_currency_code = baseCurrencyCode;
+    }
     if (tenantId) values.tenant_id = tenantId;
 
     const { data, error } = await admin.from(kind).insert(values).select('id').single();

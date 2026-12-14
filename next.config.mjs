@@ -27,9 +27,6 @@ const nextConfig = {
 			},
 		],
 	},
-	typescript: {
-		ignoreBuildErrors: true,
-	},
 	allowedDevOrigins: ["*.theopenbuilder.com"],
 };
 

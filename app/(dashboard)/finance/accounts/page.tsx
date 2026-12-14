@@ -41,6 +41,7 @@ export default function AccountsPage() {
   const router = useRouter();
   const [rows, setRows] = useState<AccountRow[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
+  const [baseCurrencyCode, setBaseCurrencyCode] = useState('AFN');
   const [valuation, setValuation] = useState<{ assetCurrency: string; assetBookValue: number; stockCurrency: string; stockValue: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -62,6 +63,7 @@ export default function AccountsPage() {
         if (!cancelled) {
           setRows(Array.isArray(data.rows) ? data.rows : []);
           setSummary(data.summary ?? null);
+          setBaseCurrencyCode(data.baseCurrencyCode || 'AFN');
           setValuation(
             linked
               ? {
@@ -213,12 +215,12 @@ export default function AccountsPage() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <StatCard
           label="Net cash position"
-          value={money(summary?.netPosition ?? 0)}
+          value={money(summary?.netPosition ?? 0, baseCurrencyCode)}
           accent="blue"
         />
-        <StatCard label="Cash on hand" value={money(summary?.cashBalance ?? 0)} accent="green" />
-        <StatCard label="Bank balance" value={money(summary?.bankBalance ?? 0)} accent="purple" />
-        <StatCard label="Total expenses" value={money(summary?.totalExpenses ?? 0)} accent="gold" />
+        <StatCard label="Cash on hand" value={money(summary?.cashBalance ?? 0, baseCurrencyCode)} accent="green" />
+        <StatCard label="Bank balance" value={money(summary?.bankBalance ?? 0, baseCurrencyCode)} accent="purple" />
+        <StatCard label="Total expenses" value={money(summary?.totalExpenses ?? 0, baseCurrencyCode)} accent="gold" />
         <StatCard
           label="Fixed asset book value"
           value={money(valuation?.assetBookValue ?? 0, valuation?.assetCurrency)}

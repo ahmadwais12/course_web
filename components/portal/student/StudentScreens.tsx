@@ -53,8 +53,6 @@ import {
   initials,
 } from '@/components/portal/PortalUi';
 
-const CURRENCY = 'AFN';
-
 export function StudentGate({ children }: { children: (data: PortalStudentData) => React.ReactNode }) {
   const { data, loading, error, refresh } = usePortalData('student');
 
@@ -179,7 +177,7 @@ export function StudentDashboardScreen() {
               <StatCard label="Assignments" value={pendingAssignments.length} hint="Not submitted" accent="gold" />
               <StatCard
                 label="Outstanding"
-                value={formatMoney(student.outstandingBalance, CURRENCY)}
+                value={formatMoney(student.outstandingBalance, data.finance.baseCurrencyCode)}
                 hint="Fee balance"
                 accent="blue"
               />
@@ -238,7 +236,7 @@ export function StudentDashboardScreen() {
 
               <SectionPanel
                 title="Fee summary"
-                description={`Billed ${formatMoney(data.finance.totals.billed, CURRENCY)}`}
+                description={`Billed ${formatMoney(data.finance.totals.billed, data.finance.baseCurrencyCode)}`}
                 headerRight={
                   <Link href="/student/finance" className="text-xs font-semibold text-sky-600 hover:underline dark:text-sky-300">
                     Invoices
@@ -248,7 +246,7 @@ export function StudentDashboardScreen() {
                 <div className="space-y-3">
                   <div className="flex items-baseline justify-between">
                     <span className="text-xs text-muted-foreground">Paid</span>
-                    <span className="text-sm font-semibold">{formatMoney(data.finance.totals.paid, CURRENCY)}</span>
+                    <span className="text-sm font-semibold">{formatMoney(data.finance.totals.paid, data.finance.baseCurrencyCode)}</span>
                   </div>
                   <ProgressBar
                     value={
@@ -262,13 +260,13 @@ export function StudentDashboardScreen() {
                     <div className="rounded-xl bg-muted/60 p-2.5">
                       <p className="text-[10px] font-semibold uppercase text-muted-foreground">Outstanding</p>
                       <p className="text-sm font-bold text-foreground">
-                        {formatMoney(data.finance.totals.outstanding, CURRENCY)}
+                        {formatMoney(data.finance.totals.outstanding, data.finance.baseCurrencyCode)}
                       </p>
                     </div>
                     <div className="rounded-xl bg-muted/60 p-2.5">
                       <p className="text-[10px] font-semibold uppercase text-muted-foreground">Overdue</p>
                       <p className="text-sm font-bold text-foreground">
-                        {formatMoney(data.finance.totals.overdue, CURRENCY)}
+                        {formatMoney(data.finance.totals.overdue, data.finance.baseCurrencyCode)}
                       </p>
                     </div>
                   </div>
@@ -484,15 +482,15 @@ export function StudentProfileScreen() {
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="rounded-xl bg-muted/60 p-3">
                   <p className="text-[11px] font-semibold uppercase text-muted-foreground">Total fees</p>
-                  <p className="text-lg font-bold">{formatMoney(student.totalFees, CURRENCY)}</p>
+                  <p className="text-lg font-bold">{formatMoney(student.totalFees, data.finance.baseCurrencyCode)}</p>
                 </div>
                 <div className="rounded-xl bg-muted/60 p-3">
                   <p className="text-[11px] font-semibold uppercase text-muted-foreground">Paid</p>
-                  <p className="text-lg font-bold">{formatMoney(student.paidAmount, CURRENCY)}</p>
+                  <p className="text-lg font-bold">{formatMoney(student.paidAmount, data.finance.baseCurrencyCode)}</p>
                 </div>
                 <div className="rounded-xl bg-muted/60 p-3">
                   <p className="text-[11px] font-semibold uppercase text-muted-foreground">Outstanding</p>
-                  <p className="text-lg font-bold">{formatMoney(student.outstandingBalance, CURRENCY)}</p>
+                  <p className="text-lg font-bold">{formatMoney(student.outstandingBalance, data.finance.baseCurrencyCode)}</p>
                 </div>
               </div>
             </SectionPanel>
@@ -938,15 +936,15 @@ export function StudentFinanceScreen() {
           { key: 'number', header: 'Invoice', render: (row) => <span className="font-semibold">{row.invoiceNumber}</span> },
           { key: 'issue', header: 'Issued', render: (row) => formatDate(row.issueDate) },
           { key: 'due', header: 'Due', render: (row) => formatDate(row.dueDate) },
-          { key: 'total', header: 'Total', align: 'right', render: (row) => formatMoney(row.totalAmount, CURRENCY) },
-          { key: 'paid', header: 'Paid', align: 'right', render: (row) => formatMoney(row.paidAmount, CURRENCY) },
+          { key: 'total', header: 'Total', align: 'right', render: (row) => formatMoney(row.totalAmount, row.currencyCode) },
+          { key: 'paid', header: 'Paid', align: 'right', render: (row) => formatMoney(row.paidAmount, row.currencyCode) },
           {
             key: 'outstanding',
             header: 'Outstanding',
             align: 'right',
             render: (row) => (
               <span className={row.outstandingAmount > 0 ? 'font-semibold text-amber-700 dark:text-amber-300' : ''}>
-                {formatMoney(row.outstandingAmount, CURRENCY)}
+                {formatMoney(row.outstandingAmount, row.currencyCode)}
               </span>
             ),
           },
@@ -961,7 +959,7 @@ export function StudentFinanceScreen() {
           { key: 'date', header: 'Date', render: (row) => formatDate(row.paymentDate) },
           { key: 'method', header: 'Method', render: (row) => row.paymentMethod?.replaceAll('_', ' ') || '—' },
           { key: 'type', header: 'Type', render: (row) => row.paymentType || '—' },
-          { key: 'amount', header: 'Amount', align: 'right', render: (row) => formatMoney(row.amount, CURRENCY) },
+          { key: 'amount', header: 'Amount', align: 'right', render: (row) => formatMoney(row.amount, row.currencyCode) },
           {
             key: 'status',
             header: 'Status',
@@ -987,10 +985,10 @@ export function StudentFinanceScreen() {
               description="Your fee balance, invoices, and payment history. Finance records are read-only in the portal."
             />
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <StatCard label="Billed" value={formatMoney(data.finance.totals.billed, CURRENCY)} accent="blue" />
-              <StatCard label="Paid" value={formatMoney(data.finance.totals.paid, CURRENCY)} accent="green" />
-              <StatCard label="Outstanding" value={formatMoney(data.finance.totals.outstanding, CURRENCY)} accent="gold" />
-              <StatCard label="Overdue" value={formatMoney(data.finance.totals.overdue, CURRENCY)} accent="purple" />
+              <StatCard label="Billed" value={formatMoney(data.finance.totals.billed, data.finance.baseCurrencyCode)} accent="blue" />
+              <StatCard label="Paid" value={formatMoney(data.finance.totals.paid, data.finance.baseCurrencyCode)} accent="green" />
+              <StatCard label="Outstanding" value={formatMoney(data.finance.totals.outstanding, data.finance.baseCurrencyCode)} accent="gold" />
+              <StatCard label="Overdue" value={formatMoney(data.finance.totals.overdue, data.finance.baseCurrencyCode)} accent="purple" />
             </div>
             <SectionPanel title="Invoices">
               <DataTable columns={invoiceColumns} rows={data.finance.invoices} rowKey={(row) => row.id} emptyMessage="No invoices have been issued." />

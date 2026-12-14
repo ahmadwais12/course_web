@@ -1,4 +1,5 @@
 import { str } from '@/lib/portal-api';
+import { DECIMAL_8_PATTERN, normalizeDecimal8 } from '@/lib/money';
 
 export type EmployeeKind = 'staff' | 'teacher';
 
@@ -85,9 +86,9 @@ export function buildEmployeeValues(
   }
 
   if ('salary' in body) {
-    const salary = Number(body.salary);
-    if (!Number.isFinite(salary) || salary < 0) {
-      return { ok: false, error: 'Salary must be zero or greater' };
+    const salary = normalizeDecimal8(body.salary);
+    if (salary === null || !DECIMAL_8_PATTERN.test(salary)) {
+      return { ok: false, error: 'Salary must be zero or greater with up to 8 decimal places' };
     }
     values.salary = salary;
   }

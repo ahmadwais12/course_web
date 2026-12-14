@@ -1,3 +1,78 @@
-import { NextResponse } from 'next/server'; import { requireDashboardUser,dashboardError } from '@/lib/dashboard-api';
-export async function GET(request:Request){try{const auth=await requireDashboardUser();if(!auth.ok)return auth.response;const{admin,tenantId}=auth.session;const p=new URL(request.url).searchParams;const from=p.get('from')??'0001-01-01',to=p.get('to')??'9999-12-31';
-const aq=admin.from('accounts').select('id,account_code,name,account_type,normal_balance,is_active').order('account_code');const jq=admin.from('journals').select('id,journal_date').eq('is_posted',true).lte('journal_date',to);const [ar,jr]=await Promise.all([tenantId?aq.eq('tenant_id',tenantId):aq,tenantId?jq.eq('tenant_id',tenantId):jq]);if(ar.error)return NextResponse.json({error:ar.error.message},{status:500});if(jr.error)return NextResponse.json({error:jr.error.message},{status:500});const accounts=(ar.data??[]) as {id:string;account_code:string|null;name:string;account_type:string;normal_balance:string;is_active:boolean|null}[];const dates=new Map(((jr.data??[]) as {id:string;journal_date:string}[]).map(j=>[j.id,j.journal_date]));const ids=[...dates.keys()];const entries=ids.length?await admin.from('journal_entries').select('account_id,journal_id,debit,credit').in('journal_id',ids):{data:[],error:null};if(entries.error)return NextResponse.json({error:entries.error.message},{status:500});const totals=new Map<string,{openingDebit:number;openingCredit:number;debit:number;credit:number}>();for(const e of (entries.data??[]) as {account_id:string|null;journal_id:string|null;debit:number|null;credit:number|null}[]){if(!e.account_id||!e.journal_id)continue;const date=dates.get(e.journal_id)??'';const x=totals.get(e.account_id)??{openingDebit:0,openingCredit:0,debit:0,credit:0};const slot=date<from?'opening':'period';if(slot==='opening'){x.openingDebit+=Number(e.debit)||0;x.openingCredit+=Number(e.credit)||0;}else{x.debit+=Number(e.debit)||0;x.credit+=Number(e.credit)||0;}totals.set(e.account_id,x);}const rows=accounts.map(a=>{const x=totals.get(a.id)??{openingDebit:0,openingCredit:0,debit:0,credit:0};const ob=x.openingDebit-x.openingCredit,cb=ob+x.debit-x.credit;return{id:a.id,code:a.account_code??'',name:a.name,type:a.account_type,opening:ob,movementDebit:x.debit,movementCredit:x.credit,closing:cb,closingDebit:Math.max(cb,0),closingCredit:Math.max(-cb,0)};}).filter(r=>Math.abs(r.opening)+Math.abs(r.movementDebit)+Math.abs(r.movementCredit)>0.0001);const totalsOut=rows.reduce((s,r)=>({openingDebit:s.openingDebit+Math.max(r.opening,0),openingCredit:s.openingCredit+Math.max(-r.opening,0),debit:s.debit+r.movementDebit,credit:s.credit+r.movementCredit,closingDebit:s.closingDebit+r.closingDebit,closingCredit:s.closingCredit+r.closingCredit}),{openingDebit:0,openingCredit:0,debit:0,credit:0,closingDebit:0,closingCredit:0});return NextResponse.json({rows,totals:totalsOut,from,to});}catch(error:unknown){return dashboardError(error,'Could not prepare accounting reports');}}
+import { NextResponse } from 'next/server';
+import { requireDashboardUser, dashboardError } from '@/lib/dashboard-api';
+
+export async function GET(request: Request) {
+  try {
+    const auth = await requireDashboardUser();
+    if (!auth.ok) return auth.response;
+    const { admin, tenantId } = auth.session;
+    if (!tenantId) return NextResponse.json({ error: 'Select an organization before generating accounting reports.' }, { status: 400 });
+    const params = new URL(request.url).searchParams;
+    const from = params.get('from') ?? '0001-01-01';
+    const to = params.get('to') ?? '9999-12-31';
+
+    const [accountsResult, journalsResult, tenantResult] = await Promise.all([
+      admin.from('accounts').select('id,account_code,name,account_type,normal_balance,is_active').eq('tenant_id', tenantId).order('account_code'),
+      admin.from('journals').select('id,journal_date').eq('tenant_id', tenantId).eq('is_posted', true).lte('journal_date', to),
+      admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle(),
+    ]);
+    if (accountsResult.error) return NextResponse.json({ error: accountsResult.error.message }, { status: 500 });
+    if (journalsResult.error) return NextResponse.json({ error: journalsResult.error.message }, { status: 500 });
+    if (tenantResult.error) return NextResponse.json({ error: tenantResult.error.message }, { status: 503 });
+
+    const accounts = (accountsResult.data ?? []) as { id: string; account_code: string | null; name: string; account_type: string; normal_balance: string; is_active: boolean | null }[];
+    const journals = (journalsResult.data ?? []) as { id: string; journal_date: string }[];
+    const journalDates = new Map(journals.map((journal) => [journal.id, journal.journal_date]));
+    const journalIds = [...journalDates.keys()];
+    const entriesResult = journalIds.length
+      ? await admin.from('journal_entries').select('account_id,journal_id,base_debit,base_credit').in('journal_id', journalIds)
+      : { data: [], error: null };
+    if (entriesResult.error) return NextResponse.json({ error: entriesResult.error.message }, { status: 500 });
+
+    const totals = new Map<string, { openingDebit: number; openingCredit: number; debit: number; credit: number }>();
+    for (const entry of (entriesResult.data ?? []) as { account_id: string | null; journal_id: string | null; base_debit: number | null; base_credit: number | null }[]) {
+      if (!entry.account_id || !entry.journal_id) continue;
+      const date = journalDates.get(entry.journal_id) ?? '';
+      const current = totals.get(entry.account_id) ?? { openingDebit: 0, openingCredit: 0, debit: 0, credit: 0 };
+      if (date < from) {
+        current.openingDebit += Number(entry.base_debit ?? 0);
+        current.openingCredit += Number(entry.base_credit ?? 0);
+      } else {
+        current.debit += Number(entry.base_debit ?? 0);
+        current.credit += Number(entry.base_credit ?? 0);
+      }
+      totals.set(entry.account_id, current);
+    }
+
+    const rows = accounts.map((account) => {
+      const current = totals.get(account.id) ?? { openingDebit: 0, openingCredit: 0, debit: 0, credit: 0 };
+      const opening = current.openingDebit - current.openingCredit;
+      const closing = opening + current.debit - current.credit;
+      return {
+        id: account.id,
+        code: account.account_code ?? '',
+        name: account.name,
+        type: account.account_type,
+        opening,
+        movementDebit: current.debit,
+        movementCredit: current.credit,
+        closing,
+        closingDebit: Math.max(closing, 0),
+        closingCredit: Math.max(-closing, 0),
+      };
+    }).filter((row) => Math.abs(row.opening) + Math.abs(row.movementDebit) + Math.abs(row.movementCredit) > 0.0001);
+
+    const reportTotals = rows.reduce((sum, row) => ({
+      openingDebit: sum.openingDebit + Math.max(row.opening, 0),
+      openingCredit: sum.openingCredit + Math.max(-row.opening, 0),
+      debit: sum.debit + row.movementDebit,
+      credit: sum.credit + row.movementCredit,
+      closingDebit: sum.closingDebit + row.closingDebit,
+      closingCredit: sum.closingCredit + row.closingCredit,
+    }), { openingDebit: 0, openingCredit: 0, debit: 0, credit: 0, closingDebit: 0, closingCredit: 0 });
+
+    return NextResponse.json({ rows, totals: reportTotals, from, to, baseCurrencyCode: tenantResult.data?.base_currency_code ?? 'AFN' });
+  } catch (error: unknown) {
+    return dashboardError(error, 'Could not prepare accounting reports');
+  }
+}

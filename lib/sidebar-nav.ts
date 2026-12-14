@@ -824,6 +824,12 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
         description: 'Create payment, receipt, and journal vouchers.',
       },
       {
+        href: '/finance/exchange-rates',
+        icon: ArrowLeftRight,
+        label: { en: 'Currencies & Exchange Rates', dr: 'ارزها و نرخ تبادله', ps: 'اسعار او د تبادلې نرخونه' },
+        description: 'Manage tenant currency pairs and effective-dated exchange rates.',
+      },
+      {
         href: '/finance/chart-of-accounts',
         icon: FolderTree,
         label: { en: 'Chart of Accounts', dr: 'جدول حساب‌ها', ps: 'د حسابونو چارټ' },
