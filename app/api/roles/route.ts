@@ -2,9 +2,12 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { GUARD_NAME } from '@/lib/rbac';
 import { toRoleSlug } from '@/lib/roles';
+import { requireDashboardUser } from '@/lib/dashboard-api';
 
 export async function GET() {
   try {
+    const auth = await requireDashboardUser();
+    if (!auth.ok) return auth.response;
     const supabase = await createClient();
     let { data: roles, error } = await supabase
       .from('roles')
@@ -67,6 +70,11 @@ type RoleRecord = {
 
 export async function POST(request: Request) {
   try {
+    const auth = await requireDashboardUser();
+    if (!auth.ok) return auth.response;
+    if (!auth.session.isPlatformUser && auth.session.role !== 'admin') {
+      return NextResponse.json({ error: 'Organization administrator access required' }, { status: 403 });
+    }
     const body = await request.json();
     const name = String(body.name ?? '').trim();
     const slug = toRoleSlug(String(body.slug ?? name));
@@ -81,7 +89,7 @@ export async function POST(request: Request) {
 
     const first = await supabase
       .from('roles')
-      .insert({ name, slug, guard_name: GUARD_NAME, description })
+      .insert({ name, slug, guard_name: GUARD_NAME, description, tenant_id: auth.session.isPlatformUser ? null : auth.session.tenantId, is_system: false, is_active: true })
       .select('*')
       .single();
     role = (first.data as RoleRecord | null) ?? null;
@@ -90,7 +98,7 @@ export async function POST(request: Request) {
     if (error && /description/i.test(error.message ?? '')) {
       const retry = await supabase
         .from('roles')
-        .insert({ name, slug, guard_name: GUARD_NAME })
+        .insert({ name, slug, guard_name: GUARD_NAME, tenant_id: auth.session.isPlatformUser ? null : auth.session.tenantId, is_system: false, is_active: true })
         .select('*')
         .single();
       role = (retry.data as RoleRecord | null) ?? null;

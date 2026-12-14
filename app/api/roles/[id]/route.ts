@@ -5,12 +5,18 @@ import { GUARD_NAME } from '@/lib/rbac';
 import { toRoleSlug } from '@/lib/roles';
 import { softDeleteEntity } from '@/lib/soft-delete';
 import { requestMeta } from '@/lib/system-access';
+import { requireDashboardUser } from '@/lib/dashboard-api';
 
 export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const access = await requireDashboardUser();
+    if (!access.ok) return access.response;
+    if (!access.session.isPlatformUser && access.session.role !== 'admin') {
+      return NextResponse.json({ error: 'Organization administrator access required' }, { status: 403 });
+    }
     const { id } = await params;
     const body = await request.json();
     const name = String(body.name ?? '').trim();
@@ -26,6 +32,13 @@ export async function PUT(
     if (!slug) return NextResponse.json({ error: 'Role slug is required' }, { status: 400 });
 
     const supabase = await createClient();
+    const { data: targetRole, error: targetError } = await supabase
+      .from('roles').select('id, tenant_id, is_system').eq('id', id).maybeSingle();
+    if (targetError) return NextResponse.json({ error: 'Unable to verify role scope' }, { status: 503 });
+    if (!targetRole) return NextResponse.json({ error: 'Role not found' }, { status: 404 });
+    if (!access.session.isPlatformUser && (targetRole.tenant_id !== access.session.tenantId || targetRole.is_system)) {
+      return NextResponse.json({ error: 'You can only modify custom roles in your organization' }, { status: 403 });
+    }
     const patch: Record<string, unknown> = {
       name,
       slug,
@@ -43,10 +56,12 @@ export async function PUT(
     let role: RoleRecord | null = null;
     let error: { message?: string } | null = null;
 
-    const first = await supabase
+    let updateQuery = supabase
       .from('roles')
       .update(patch)
-      .eq('id', id)
+      .eq('id', id);
+    if (!access.session.isPlatformUser) updateQuery = updateQuery.eq('tenant_id', access.session.tenantId);
+    const first = await updateQuery
       .select('*')
       .single();
     role = (first.data as RoleRecord | null) ?? null;
@@ -54,10 +69,12 @@ export async function PUT(
 
     if (error && /description/i.test(error.message ?? '')) {
       delete patch.description;
-      const retry = await supabase
+      let retryQuery = supabase
         .from('roles')
         .update(patch)
-        .eq('id', id)
+        .eq('id', id);
+      if (!access.session.isPlatformUser) retryQuery = retryQuery.eq('tenant_id', access.session.tenantId);
+      const retry = await retryQuery
         .select('*')
         .single();
       role = (retry.data as RoleRecord | null) ?? null;
@@ -93,30 +110,33 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const access = await requireDashboardUser();
+    if (!access.ok) return access.response;
+    if (!access.session.isPlatformUser && access.session.role !== 'admin') {
+      return NextResponse.json({ error: 'Organization administrator access required' }, { status: 403 });
+    }
     const { id } = await params;
     const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: 'Sign in required' }, { status: 401 });
-
+    const { data: targetRole, error: targetError } = await supabase
+      .from('roles').select('id, tenant_id, is_system').eq('id', id).maybeSingle();
+    if (targetError) return NextResponse.json({ error: 'Unable to verify role scope' }, { status: 503 });
+    if (!targetRole) return NextResponse.json({ error: 'Role not found' }, { status: 404 });
+    if (!access.session.isPlatformUser && (targetRole.tenant_id !== access.session.tenantId || targetRole.is_system)) {
+      return NextResponse.json({ error: 'You can only delete custom roles in your organization' }, { status: 403 });
+    }
+    const user = { id: access.session.userId };
     const admin = createSupabaseAdminClient();
     const meta = requestMeta(request);
-    const { data: actorProfile } = await admin
-      .from('users')
-      .select('tenant_id')
-      .eq('id', user.id)
-      .maybeSingle();
 
     const result = await softDeleteEntity({
       admin,
       entityType: 'role',
       entityId: id,
       deletedBy: user.id,
-      tenantId: (actorProfile?.tenant_id as string | null) ?? null,
+      tenantId: targetRole.tenant_id ?? null,
       audit: {
         userId: user.id,
-        tenantId: (actorProfile?.tenant_id as string | null) ?? null,
+        tenantId: targetRole.tenant_id ?? null,
         ipAddress: meta.ipAddress,
         userAgent: meta.userAgent,
       },

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { requireTenantAdmin } from '@/lib/dashboard-api';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
@@ -14,13 +14,8 @@ function extFromType(type: string) {
 
 export async function POST(request: Request) {
   try {
-    const auth = await createClient();
-    const {
-      data: { user },
-    } = await auth.auth.getUser();
-    if (!user) {
-      return NextResponse.json({ error: 'Sign in required' }, { status: 401 });
-    }
+    const access = await requireTenantAdmin();
+    if (!access.ok) return access.response;
 
     const form = await request.formData();
     const file = form.get('file');
@@ -38,7 +33,8 @@ export async function POST(request: Request) {
     }
 
     const ext = extFromType(file.type);
-    const path = `tenants/${kind}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
+    const tenantScope = access.session.isPlatformUser ? 'platform' : access.session.tenantId;
+    const path = `tenants/${tenantScope}/${kind}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
     const admin = createSupabaseAdminClient();
     const bytes = Buffer.from(await file.arrayBuffer());
 

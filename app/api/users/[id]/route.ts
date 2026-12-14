@@ -4,11 +4,14 @@ import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { softDeleteEntity } from '@/lib/soft-delete';
 import { logAccountWork } from '@/lib/audit';
 import { requestMeta } from '@/lib/system-access';
+import { requireTenantAdmin } from '@/lib/dashboard-api';
 
 type Params = { params: Promise<{ id: string }> };
 
 export async function PUT(request: Request, { params }: Params) {
   try {
+    const access = await requireTenantAdmin();
+    if (!access.ok) return access.response;
     const { id } = await params;
     const body = await request.json();
     const fullName = String(body.full_name ?? body.name ?? '').trim();
@@ -27,18 +30,34 @@ export async function PUT(request: Request, { params }: Params) {
     }
 
     const supabase = await createClient();
+    const { data: targetProfile, error: targetError } = await supabase
+      .from('users').select('id, tenant_id').eq('id', id).maybeSingle();
+    if (targetError) return NextResponse.json({ error: 'Unable to verify target user' }, { status: 503 });
+    if (!targetProfile) return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    if (!access.session.isPlatformUser && targetProfile.tenant_id !== access.session.tenantId) {
+      return NextResponse.json({ error: 'You cannot manage users outside your organization' }, { status: 403 });
+    }
+    if (tenantId !== undefined && !access.session.isPlatformUser && tenantId !== access.session.tenantId) {
+      return NextResponse.json({ error: 'You cannot move users to another organization' }, { status: 403 });
+    }
     let roleName: string | undefined;
 
     if (roleId) {
       const { data: role, error: roleError } = await supabase
         .from('roles')
-        .select('id, name, slug')
+        .select('id, name, slug, tenant_id')
         .eq('id', roleId)
         .maybeSingle();
       if (roleError || !role) {
         return NextResponse.json({ error: 'Role not found' }, { status: 404 });
       }
       roleName = role.slug || role.name;
+      if (!access.session.isPlatformUser && (
+        ['super_admin', 'ceo'].includes(String(roleName).toLowerCase()) ||
+        (role.tenant_id !== access.session.tenantId && role.tenant_id !== null)
+      )) {
+        return NextResponse.json({ error: 'You cannot assign this role in your organization' }, { status: 403 });
+      }
 
       await supabase.from('model_has_roles').delete().eq('model_id', id).eq('model_type', 'user');
       const { error: assignError } = await supabase.from('model_has_roles').insert({
@@ -114,13 +133,18 @@ export async function PUT(request: Request, { params }: Params) {
 
 export async function DELETE(request: Request, { params }: Params) {
   try {
+    const access = await requireTenantAdmin();
+    if (!access.ok) return access.response;
     const { id } = await params;
     const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: 'Sign in required' }, { status: 401 });
-
+    const { data: targetProfile, error: targetError } = await supabase
+      .from('users').select('id, tenant_id').eq('id', id).maybeSingle();
+    if (targetError) return NextResponse.json({ error: 'Unable to verify target user' }, { status: 503 });
+    if (!targetProfile) return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    if (!access.session.isPlatformUser && targetProfile.tenant_id !== access.session.tenantId) {
+      return NextResponse.json({ error: 'You cannot manage users outside your organization' }, { status: 403 });
+    }
+    const user = { id: access.session.userId };
     const admin = createSupabaseAdminClient();
     const meta = requestMeta(request);
     const { data: actorProfile } = await admin
