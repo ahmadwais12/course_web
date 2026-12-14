@@ -230,6 +230,7 @@ export async function GET() {
       enrollments: [],
       certificates: [],
       finance: {
+        baseCurrencyCode: 'AFN',
         invoices: [],
         payments: [],
         totals: { billed: 0, paid: 0, outstanding: 0, overdue: 0 },
