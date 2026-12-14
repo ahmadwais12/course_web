@@ -188,7 +188,7 @@ export function GuardianDashboardScreen() {
                 ['Children', String(data.children.length)],
                 ['Avg attendance', `${data.summary.averageAttendance}%`],
                 ['Avg grade', String(data.summary.averageGrade)],
-                ['Outstanding', formatMoney(data.summary.outstanding, CURRENCY)],
+                ['Outstanding', formatMoney(data.summary.outstanding, data.baseCurrencyCode)],
               ].map(([label, value]) => (
                 <div key={label} className="rounded-xl bg-white/10 px-3 py-2 ring-1 ring-white/15">
                   <p className="text-[10px] font-semibold uppercase tracking-wide text-white/65">
@@ -215,10 +215,10 @@ export function GuardianDashboardScreen() {
             />
             <StatCard
               label="Outstanding fees"
-              value={formatMoney(data.summary.outstanding, CURRENCY)}
+              value={formatMoney(data.summary.outstanding, data.baseCurrencyCode)}
               hint={
                 data.summary.overdue > 0
-                  ? `${formatMoney(data.summary.overdue, CURRENCY)} overdue`
+                  ? `${formatMoney(data.summary.overdue, data.baseCurrencyCode)} overdue`
                   : 'No overdue invoices'
               }
               accent="gold"
@@ -401,7 +401,7 @@ export function GuardianChildrenScreen() {
                   row.outstandingBalance > 0 ? 'font-semibold text-rose-600 dark:text-rose-300' : 'font-semibold'
                 }
               >
-                {formatMoney(row.outstandingBalance, CURRENCY)}
+                {formatMoney(row.outstandingBalance, data.baseCurrencyCode)}
               </span>
             ),
           },
@@ -437,7 +437,7 @@ export function GuardianChildrenScreen() {
               />
               <StatCard
                 label="Outstanding fees"
-                value={formatMoney(data.summary.outstanding, CURRENCY)}
+                value={formatMoney(data.summary.outstanding, data.baseCurrencyCode)}
                 accent="gold"
               />
               <StatCard
@@ -929,7 +929,7 @@ export function GuardianFinanceScreen() {
                       <Wallet size={14} className="text-muted-foreground" />
                       <span className="text-muted-foreground">Outstanding</span>
                       <span className="font-semibold">
-                        {formatMoney(child.outstandingBalance, CURRENCY)}
+                        {formatMoney(child.outstandingBalance, data.baseCurrencyCode)}
                       </span>
                     </div>
                   ) : null}
@@ -1100,7 +1100,7 @@ export function GuardianProfileScreen() {
               <StatCard label="Children" value={data.children.length} accent="purple" />
               <StatCard
                 label="Outstanding"
-                value={formatMoney(data.summary.outstanding, CURRENCY)}
+                value={formatMoney(data.summary.outstanding, data.baseCurrencyCode)}
                 accent="gold"
               />
               <StatCard
