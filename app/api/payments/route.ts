@@ -133,6 +133,9 @@ export async function POST(request: Request) {
 
     const { data, error } = await admin.from('payments').insert(payload).select('id, amount, currency_code, exchange_rate, base_amount, base_currency_code').single();
     if (error) {
+      if (error.message.toLowerCase().includes('remaining invoice balance')) {
+        return NextResponse.json({ error: 'Another payment has already reduced this invoice balance. Refresh and enter the remaining amount.' }, { status: 409 });
+      }
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
