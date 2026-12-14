@@ -59,7 +59,10 @@ export async function POST(request: Request) {
     if (!DECIMAL_8.test(rateText) || Number(rateText) <= 0 || !Number.isFinite(Number(rateText))) {
       return NextResponse.json({ error: 'Exchange rate must be positive and have no more than 8 decimal places.' }, { status: 400 });
     }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate) || Number.isNaN(Date.parse(effectiveDate))) {
+    const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)
+      ? new Date(`${effectiveDate}T00:00:00.000Z`)
+      : null;
+    if (!parsedDate || Number.isNaN(parsedDate.valueOf()) || parsedDate.toISOString().slice(0, 10) !== effectiveDate) {
       return NextResponse.json({ error: 'A valid effective date is required.' }, { status: 400 });
     }
 
