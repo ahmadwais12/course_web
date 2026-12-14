@@ -51,7 +51,7 @@ The migration therefore backfills existing legacy monetary rows as AFN. If new h
 
 - Migration: `supabase/migrations/20261214_finance_multi_currency.sql`.
 - The migration was executed inside a transaction and rolled back as a production-schema dry run; it completed successfully. This verified SQL compatibility without persisting schema changes.
-- The migration has **not** yet been applied to the production Supabase project.
+- The migration **has been applied** to the production Supabase project. Supabase migration history now contains version `20261214094041` (`finance_multi_currency_20261214`).
 - The repository previously had no recorded migration history. Applying this migration will establish its version in Supabase migration history; reconcile any external/manual schema changes before deployment.
-- CI is being used for lint, type-check, tests, and production build. Do not merge until all checks pass.
-- After deployment, verify tenant isolation, AFN/USD entry, saved-rate lookup, partial payments, overpayment rejection, historical invoices, Guardian/Student portal summaries, and reports.
+- GitHub Actions completed successfully for lint, TypeScript type-check, ERP/unit tests, and the production build.
+- Browser/device visual tests and live Netlify deployment verification have not been performed. After the app deploys, verify tenant isolation, AFN/USD entry, saved-rate lookup, partial payments, overpayment rejection, historical invoices, Guardian/Student portal summaries, and reports.
