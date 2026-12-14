@@ -19,7 +19,6 @@ type PaymentRow = {
 };
 
 type StudentRow = { id: string; full_name: string | null; student_code: string | null };
-
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function monthKey(date: Date) {
@@ -34,25 +33,25 @@ export async function GET() {
 
     const [paymentsRes, studentsRes, tenantRes] = await Promise.all([
       (() => {
-        const query = admin
-          .from('payments')
-          .select(
-            'id, payment_number, student_id, amount, currency_code, base_amount, payment_method, payment_date, payment_type, reference_number, status, notes'
-          )
+        const query = admin.from('payments')
+          .select('id, payment_number, student_id, amount, currency_code, base_amount, payment_method, payment_date, payment_type, reference_number, status, notes')
           .order('payment_date', { ascending: false });
         return tenantId ? query.eq('tenant_id', tenantId) : query;
       })(),
-      (() => { const query = admin.from('students').select('id, full_name, student_code'); return tenantId ? query.eq('tenant_id', tenantId) : query; })(),
+      (() => {
+        const query = admin.from('students').select('id, full_name, student_code');
+        return tenantId ? query.eq('tenant_id', tenantId) : query;
+      })(),
       tenantId ? admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle() : Promise.resolve({ data: null, error: null }),
     ]);
 
-    const baseCurrencyCode = tenantRes.data?.base_currency_code ?? 'AFN';
-    const payments = (paymentsRes.data ?? []) as PaymentRow[];
-    const byStudent = new Map(
-      ((studentsRes.data ?? []) as StudentRow[]).map((row) => [row.id, row])
-    );
+    if (paymentsRes.error) return NextResponse.json({ error: paymentsRes.error.message }, { status: 500 });
+    if (studentsRes.error) return NextResponse.json({ error: studentsRes.error.message }, { status: 500 });
+    if (tenantRes.error) return NextResponse.json({ error: tenantRes.error.message }, { status: 503 });
 
-    const rows = payments.map((row) => {
+    const baseCurrencyCode = tenantRes.data?.base_currency_code ?? 'AFN';
+    const byStudent = new Map(((studentsRes.data ?? []) as StudentRow[]).map((row) => [row.id, row]));
+    const rows = ((paymentsRes.data ?? []) as PaymentRow[]).map((row) => {
       const student = row.student_id ? byStudent.get(row.student_id) : undefined;
       return {
         id: row.id,
@@ -72,6 +71,7 @@ export async function GET() {
       };
     });
 
+    const completedRows = rows.filter((row) => row.status === 'completed');
     const now = new Date();
     const months: { key: string; label: string; income: number }[] = [];
     for (let offset = 5; offset >= 0; offset -= 1) {
@@ -79,16 +79,15 @@ export async function GET() {
       months.push({ key: monthKey(date), label: MONTHS[date.getMonth()], income: 0 });
     }
     const monthIndex = new Map(months.map((month, index) => [month.key, index]));
-
     const methodTotals = new Map<string, number>();
-    for (const row of rows) {
+    for (const row of completedRows) {
       const key = String(row.date ?? '').slice(0, 7);
       const index = monthIndex.get(key);
-      if (index !== undefined) months[index].income += row.baseAmount;
-      methodTotals.set(row.method, (methodTotals.get(row.method) ?? 0) + row.baseAmount);
+      if (index !== undefined) months[index].income += Number(row.baseAmount);
+      methodTotals.set(row.method, (methodTotals.get(row.method) ?? 0) + Number(row.baseAmount));
     }
 
-    const completedRows = rows.filter((row) => row.status === 'completed');\n    const total = addDecimal8(completedRows.map((row) => row.baseAmount));
+    const total = addDecimal8(completedRows.map((row) => row.baseAmount));
     const thisMonth = months[months.length - 1]?.income ?? 0;
 
     return NextResponse.json({
@@ -99,8 +98,8 @@ export async function GET() {
       summary: {
         total,
         thisMonth,
-        average: rows.length ? total / rows.length : 0,
-        entries: rows.length,
+        average: completedRows.length ? Number(total) / completedRows.length : 0,
+        entries: completedRows.length,
       },
     });
   } catch (error: unknown) {
