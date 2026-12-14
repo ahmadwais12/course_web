@@ -201,7 +201,7 @@ select
 from public.invoices i
 left join public.students s on s.id = i.student_id
 where i.due_date < current_date
-  and i.status = any (array['Pending'::text, 'Overdue'::text])
+  and i.status = any (array['pending'::text, 'overdue'::text])
 order by i.due_date;
 
 create view public.student_payment_summary
@@ -432,7 +432,11 @@ create index if not exists payments_student_status_idx on public.payments(studen
 
 -- Recalculate invoice paid amounts in invoice currency and base currency from
 -- completed payment rows. Student denormalized totals are maintained in base currency.
-create or replace function public.recalculate_invoice_payment_totals(p_invoice_id uuid)
+create or replace function public.apply_invoice_payment_delta(
+  p_invoice_id uuid,
+  p_invoice_amount_delta numeric,
+  p_base_amount_delta numeric
+)
 returns void
 language plpgsql
 security invoker
@@ -441,27 +445,20 @@ as $$
 declare
   v_total numeric(24,8);
   v_base_total numeric(24,8);
-  v_rate numeric(24,8);
   v_paid numeric(24,8);
   v_base_paid numeric(24,8);
   v_due_date date;
 begin
   select coalesce(i.total_amount, i.amount, 0),
          coalesce(i.base_amount, coalesce(i.total_amount, i.amount, 0) * i.exchange_rate),
-         coalesce(i.exchange_rate, 1),
+         greatest(coalesce(i.paid_amount, 0) + p_invoice_amount_delta, 0),
+         greatest(coalesce(i.base_paid_amount, 0) + p_base_amount_delta, 0),
          i.due_date
-    into v_total, v_base_total, v_rate, v_due_date
+    into v_total, v_base_total, v_paid, v_base_paid, v_due_date
     from public.invoices i
    where i.id = p_invoice_id;
 
   if not found then return; end if;
-
-  select coalesce(round(sum(p.base_amount / nullif(v_rate, 0)), 8), 0),
-         coalesce(sum(p.base_amount), 0)
-    into v_paid, v_base_paid
-    from public.payments p
-   where p.invoice_id = p_invoice_id
-     and p.status = 'completed';
 
   update public.invoices
      set paid_amount = v_paid,
@@ -480,7 +477,10 @@ begin
 end;
 $$;
 
-create or replace function public.recalculate_student_payment_totals(p_student_id uuid)
+create or replace function public.apply_student_payment_delta(
+  p_student_id uuid,
+  p_base_amount_delta numeric
+)
 returns void
 language plpgsql
 security invoker
@@ -489,15 +489,12 @@ as $$
 declare
   v_paid numeric(24,8);
 begin
-  select coalesce(sum(p.base_amount), 0)
-    into v_paid
-    from public.payments p
-   where p.student_id = p_student_id
-     and p.status = 'completed';
-
   update public.students
-     set paid_amount = v_paid,
-         outstanding_balance = greatest(coalesce(total_fees, 0) - v_paid, 0),
+     set paid_amount = greatest(coalesce(paid_amount, 0) + p_base_amount_delta, 0),
+         outstanding_balance = greatest(
+           coalesce(total_fees, 0) - greatest(coalesce(paid_amount, 0) + p_base_amount_delta, 0),
+           0
+         ),
          updated_at = now()
    where id = p_student_id;
 end;
@@ -509,42 +506,52 @@ language plpgsql
 security invoker
 set search_path = public
 as $$
+declare
+  v_invoice_rate numeric(24,8);
+  v_invoice_delta numeric(24,8);
+  v_base_delta numeric(24,8);
 begin
-  if tg_op <> 'INSERT' then
-    if old.invoice_id is not null then perform public.recalculate_invoice_payment_totals(old.invoice_id); end if;
-    if old.student_id is not null then perform public.recalculate_student_payment_totals(old.student_id); end if;
+  if tg_op <> 'INSERT' and old.status = 'completed' then
+    v_base_delta := -coalesce(old.base_amount, old.amount * coalesce(old.exchange_rate, 1));
+    if old.invoice_id is not null then
+      select coalesce(exchange_rate, 1) into v_invoice_rate
+        from public.invoices where id = old.invoice_id;
+      v_invoice_delta := -round(abs(v_base_delta) / nullif(v_invoice_rate, 0), 8);
+      perform public.apply_invoice_payment_delta(old.invoice_id, v_invoice_delta, v_base_delta);
+    end if;
+    if old.student_id is not null then
+      perform public.apply_student_payment_delta(old.student_id, v_base_delta);
+    end if;
   end if;
-  if tg_op <> 'DELETE' then
-    if new.invoice_id is not null then perform public.recalculate_invoice_payment_totals(new.invoice_id); end if;
-    if new.student_id is not null then perform public.recalculate_student_payment_totals(new.student_id); end if;
+
+  if tg_op <> 'DELETE' and new.status = 'completed' then
+    v_base_delta := coalesce(new.base_amount, new.amount * coalesce(new.exchange_rate, 1));
+    if new.invoice_id is not null then
+      select coalesce(exchange_rate, 1) into v_invoice_rate
+        from public.invoices where id = new.invoice_id;
+      v_invoice_delta := round(v_base_delta / nullif(v_invoice_rate, 0), 8);
+      perform public.apply_invoice_payment_delta(new.invoice_id, v_invoice_delta, v_base_delta);
+    end if;
+    if new.student_id is not null then
+      perform public.apply_student_payment_delta(new.student_id, v_base_delta);
+    end if;
   end if;
+
   return null;
 end;
 $$;
 
 drop trigger if exists payments_sync_finance_totals on public.payments;
 create trigger payments_sync_finance_totals
-after insert or update of invoice_id, student_id, status, amount, base_amount or delete
+after insert or update or delete
 on public.payments
 for each row execute function public.sync_payment_finance_totals();
 
-revoke all on function public.recalculate_invoice_payment_totals(uuid) from public, anon, authenticated;
-revoke all on function public.recalculate_student_payment_totals(uuid) from public, anon, authenticated;
+revoke all on function public.apply_invoice_payment_delta(uuid, numeric, numeric) from public, anon, authenticated;
+revoke all on function public.apply_student_payment_delta(uuid, numeric) from public, anon, authenticated;
 revoke all on function public.sync_payment_finance_totals() from public, anon, authenticated;
-
--- Backfill invoice and student balances after installing the recalculation helpers.
-do $$
-declare
-  r record;
-begin
-  for r in select id from public.invoices loop
-    perform public.recalculate_invoice_payment_totals(r.id);
-  end loop;
-  for r in select id from public.students loop
-    perform public.recalculate_student_payment_totals(r.id);
-  end loop;
-end;
-$$;
+grant execute on function public.apply_invoice_payment_delta(uuid, numeric, numeric) to service_role;
+grant execute on function public.apply_student_payment_delta(uuid, numeric) to service_role;
 
 -- Include source and base amounts in finance reporting views.
 drop view if exists public.overdue_invoices;
