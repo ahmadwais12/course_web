@@ -50,7 +50,7 @@ export async function POST(request: Request) {
     }
 
     const paymentDate = String(body.payment_date ?? body.paymentDate ?? new Date().toISOString().slice(0, 10)).slice(0, 10);
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(paymentDate) || Number.isNaN(Date.parse(paymentDate))) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(paymentDate) || Number.isNaN(Date.parse(paymentDate))) {
       return NextResponse.json({ error: 'A valid payment date is required' }, { status: 400 });
     }
     const paymentNumber = `PAY-${randomUUID().replace(/-/g, '').slice(0, 12).toUpperCase()}`;
