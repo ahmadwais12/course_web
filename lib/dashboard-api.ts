@@ -92,3 +92,30 @@ export function dashboardError(error: unknown, fallback: string) {
   const message = error instanceof Error ? error.message : fallback;
   return NextResponse.json({ error: message }, { status: 500 });
 }
+
+
+/** Global role/permission catalog changes are restricted to platform operators. */
+export async function requirePlatformAdmin() {
+  const auth = await requireDashboardUser();
+  if (!auth.ok) return auth;
+  if (!auth.session.isPlatformUser) {
+    return {
+      ok: false as const,
+      response: NextResponse.json({ error: 'Platform administrator access required' }, { status: 403 }),
+    };
+  }
+  return auth;
+}
+
+/** Tenant user administration: tenant Admin or a verified platform operator. */
+export async function requireTenantAdmin() {
+  const auth = await requireDashboardUser();
+  if (!auth.ok) return auth;
+  if (!auth.session.isPlatformUser && auth.session.role !== 'admin') {
+    return {
+      ok: false as const,
+      response: NextResponse.json({ error: 'Organization administrator access required' }, { status: 403 }),
+    };
+  }
+  return auth;
+}
