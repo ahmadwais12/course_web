@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireDashboardUser, dashboardError } from '@/lib/dashboard-api';
 import { num, str } from '@/lib/portal-api';
+import { DECIMAL_8_PATTERN, isPositiveDecimal8, multiplyDecimal8, normalizeDecimal8 } from '@/lib/money';
 
 type ExpenseRow = {
   id: string;
@@ -23,49 +24,6 @@ type ExpenseRow = {
 
 const STATUSES = new Set(['pending', 'approved', 'rejected', 'paid']);
 
-function multiplyDecimal8(left: string, right: string): string {
-  const parse = (value: string) => {
-    const [whole, fraction = ''] = value.split('.');
-    return { digits: `${whole}${fraction}`.replace(/^0+(?=\d)/, ''), scale: fraction.length };
-  };
-  const a = parse(left);
-  const b = parse(right);
-  const result = Array(a.digits.length + b.digits.length).fill(0) as number[];
-  for (let i = a.digits.length - 1; i >= 0; i -= 1) {
-    for (let j = b.digits.length - 1; j >= 0; j -= 1) {
-      result[i + j + 1] += Number(a.digits[i]) * Number(b.digits[j]);
-    }
-  }
-  for (let i = result.length - 1; i > 0; i -= 1) {
-    const carry = Math.floor(result[i] / 10);
-    result[i] %= 10;
-    result[i - 1] += carry;
-  }
-  let product = result.join('').replace(/^0+(?=\d)/, '');
-  const scale = a.scale + b.scale;
-  if (scale > 8) {
-    const cut = product.length - (scale - 8);
-    const roundDigit = cut >= 0 ? Number(product[cut] ?? '0') : 0;
-    product = cut > 0 ? product.slice(0, cut) : '0';
-    if (roundDigit >= 5) {
-      const digits = product.split('');
-      let index = digits.length - 1;
-      while (index >= 0 && digits[index] === '9') {
-        digits[index] = '0';
-        index -= 1;
-      }
-      if (index >= 0) digits[index] = String(Number(digits[index]) + 1);
-      else digits.unshift('1');
-      product = digits.join('');
-    }
-  }
-  const finalScale = Math.min(scale, 8);
-  if (finalScale < 8) product += '0'.repeat(8 - finalScale);
-  product = product.padStart(9, '0');
-  const whole = product.slice(0, -8).replace(/^0+(?=\d)/, '');
-  const fraction = product.slice(-8).replace(/0+$/, '');
-  return fraction ? `${whole || '0'}.${fraction}` : (whole || '0');
-}
 
 const MONEY_8 = /^\d{1,16}(?:\.\d{1,8})?$/;
 
@@ -139,10 +97,10 @@ export async function POST(request: Request) {
 
     const body = (await request.json()) as Record<string, unknown>;
     const category = String(body.category ?? '').trim();
-    const amountText = String(body.amount ?? '').trim();
+    const amountText = normalizeDecimal8(body.amount) ?? '';
     const amount = Number(amountText);
     const currencyCode = String(body.currencyCode ?? 'AFN').trim().toUpperCase();
-    const rateText = String(body.exchangeRate ?? '1').trim();
+    const rateText = normalizeDecimal8(body.exchangeRate ?? '1') ?? '';
     const exchangeRate = Number(rateText);
     const status = String(body.status ?? 'pending');
     const expenseDate = String(body.expenseDate ?? new Date().toISOString().slice(0, 10));
@@ -150,15 +108,15 @@ export async function POST(request: Request) {
     if (!category || category.length > 80) {
       return NextResponse.json({ error: 'Expense category is required' }, { status: 400 });
     }
-    if (!MONEY_8.test(amountText) || !Number.isFinite(amount) || amount <= 0) {
+    if (!DECIMAL_8_PATTERN.test(amountText) || !isPositiveDecimal8(amountText) || !Number.isFinite(amount)) {
       return NextResponse.json({ error: 'Amount must be positive and have no more than 8 decimal places.' }, { status: 400 });
     }
-    if (!/^[A-Z]{3}$/.test(currencyCode) || !MONEY_8.test(rateText) || !Number.isFinite(exchangeRate) || exchangeRate <= 0) {
+    if (!/^[A-Z]{3}$/.test(currencyCode) || !DECIMAL_8_PATTERN.test(rateText) || !isPositiveDecimal8(rateText) || !Number.isFinite(exchangeRate)) {
       return NextResponse.json({ error: 'Choose a valid currency and a positive exchange rate (up to 8 decimals).' }, { status: 400 });
     }
-    const { data: tenantCurrency } = tenantId
-      ? await admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle()
-      : { data: null };
+    if (!tenantId) return NextResponse.json({ error: 'Select an organization before recording an expense.' }, { status: 400 });
+    const { data: tenantCurrency, error: tenantCurrencyError } = await admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle();
+    if (tenantCurrencyError || !tenantCurrency) return NextResponse.json({ error: 'Unable to load organization base currency.' }, { status: 503 });
     const baseCurrencyCode = tenantCurrency?.base_currency_code || 'AFN';
     if (currencyCode === baseCurrencyCode && exchangeRate !== 1) {
       return NextResponse.json({ error: `Exchange rate must be 1 when transaction currency is the base currency (${baseCurrencyCode}).` }, { status: 400 });
@@ -167,6 +125,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: `Enter the ${currencyCode} to ${baseCurrencyCode} exchange rate.` }, { status: 400 });
     }
     const baseAmount = multiplyDecimal8(amountText, currencyCode === baseCurrencyCode ? '1' : rateText);
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(expenseDate) || Number.isNaN(Date.parse(expenseDate))) return NextResponse.json({ error: 'A valid expense date is required.' }, { status: 400 });
     if (!STATUSES.has(status)) {
       return NextResponse.json({ error: 'Invalid expense status' }, { status: 400 });
     }
