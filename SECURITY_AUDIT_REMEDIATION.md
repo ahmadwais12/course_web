@@ -69,7 +69,7 @@ The live `storage.objects` policy list showed a single policy named `avatars_all
 ### Database views and functions
 - Nine views were flagged as SECURITY DEFINER: `tenant_branches_with_parent`, `central_organizations`, `tenant_hierarchy`, `teacher_workload`, `student_payment_summary`, `upcoming_events`, `overdue_invoices`, `student_attendance_overview`, and `public_branches`.
 - The inspected definitions show that several expose student names, payment totals, attendance metrics, teacher data, or tenant hierarchy. Convert to `security_invoker = true` where the caller's RLS should apply; otherwise revoke access from anon/authenticated and expose a narrowly scoped RPC/API.
-- Thirty-two public SECURITY DEFINER functions were found, and the advisor reports anon execute exposure. Review each function's purpose, caller checks, dynamic SQL, and privilege requirements. Revoke EXECUTE from PUBLIC/anon by default and grant only to intended roles. Do not blanket-revoke without identifying public signup/registration/lookup functions that are intentionally callable.
+- Thirty-two public SECURITY DEFINER functions were found with PUBLIC/anon/authenticated execute grants. The migration draft now sets a fixed search_path on public SECURITY DEFINER functions and revokes direct execution from PUBLIC, anon and authenticated by default; only `get_my_role()`, `get_my_tenant_id()`, and `rbac_is_admin()` are re-granted to authenticated sessions. This intentionally disables direct client RPC access to high-risk routines such as `process_payment`, `register_user`, `enroll_student`, `send_bulk_notification`, and `cleanup_old_logs`. Verify all app call sites before applying; any required public operation must be redesigned as a narrow, caller-verified wrapper.
 - Fifty functions have mutable/unset search_path. Add a fixed safe search_path (usually `pg_catalog` plus schema-qualified object references) and qualify all object references. Test every function/trigger after hardening.
 
 ### RLS policy coverage and correctness
@@ -122,7 +122,7 @@ The live Supabase migration history returned empty, while the repository contain
 - `app/api/users/route.ts`: tenant-admin authorization, tenant-scoped list/create, role tenant validation.
 - `app/api/users/[id]/route.ts`: tenant-admin authorization and target/role tenant checks.
 - `app/api/roles/route.ts`, `app/api/permissions/route.ts`, ID routes: authenticated catalog reads and platform-admin writes.
-- `supabase/migrations/20261214_tenant_isolation_and_rbac_hardening.sql`: reviewed migration draft; not applied to Supabase.
+- `supabase/migrations/20261214_tenant_isolation_and_rbac_hardening.sql`: reviewed migration draft; not applied to Supabase. It also hardens public SECURITY DEFINER function search_path/execute grants and switches eight sensitive views to security-invoker mode.
 
 ## Required validation before production
 
