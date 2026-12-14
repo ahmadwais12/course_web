@@ -16,9 +16,9 @@ const amountFor = (row: Row, report: Report) => report === 'profit-loss'
 
 export default function AccountingReportsPage() {
   const filters = useReportFilters();
-  const [rows, setRows] = useState<Row[]>([]); const [loading, setLoading] = useState(true); const [error, setError] = useState<string | null>(null);
+  const [rows, setRows] = useState<Row[]>([]); const [baseCurrencyCode, setBaseCurrencyCode] = useState('AFN'); const [loading, setLoading] = useState(true); const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<Report>('trial-balance');
-  const load = useCallback(async () => { setLoading(true); try { const res = await fetch(reportDataUrl('/api/finance/accounting-reports', filters)); const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Could not load report'); setRows(data.rows ?? []); setError(null); } catch (e) { const message = e instanceof Error ? e.message : 'Could not load report'; setError(message); toast.error(message); } finally { setLoading(false); } }, [filters]);
+  const load = useCallback(async () => { setLoading(true); try { const res = await fetch(reportDataUrl('/api/finance/accounting-reports', filters)); const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Could not load report'); setRows(data.rows ?? []); setBaseCurrencyCode(data.baseCurrencyCode || 'AFN'); setError(null); } catch (e) { const message = e instanceof Error ? e.message : 'Could not load report'; setError(message); toast.error(message); } finally { setLoading(false); } }, [filters]);
   useEffect(() => { void load(); }, [load]);
   const visible = useMemo(() => rows.filter(row => report === 'trial-balance' || (report === 'profit-loss' ? ['income', 'expense'].includes(row.type) : ['asset', 'liability', 'equity'].includes(row.type))), [rows, report]);
   const list = useListQuery({ items: visible as (Row & Record<string, unknown>)[], searchKeys: ['code', 'name', 'type'] });
