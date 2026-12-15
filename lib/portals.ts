@@ -454,16 +454,17 @@ export function portalHomeForRole(role: string | null | undefined): string {
 }
 
 /**
- * Portals listed in the main sidebar. Students get only their own portal;
- * every staff account can open all three (each portal still scopes data to
- * the signed-in user, so an unlinked portal simply shows an empty state).
+ * Portals listed in the main sidebar. Students/guardians see only their own
+ * portal; teachers see teacher + employee + leave. Every other staff account
+ * (including CEO and Super Admin) can open all portals (each portal scopes
+ * data to the signed-in user, so an unlinked portal simply shows an empty state).
  */
 export function portalsForNav(role: string | null | undefined): PortalId[] {
   if (!role) return [];
   if (role === 'student') return ['student', 'leave'];
   if (role === 'guardian' || role === 'parent') return ['guardian'];
   if (role === 'teacher') return ['teacher', 'employee', 'leave'];
-  return ['student', 'teacher', 'employee', 'leave'];
+  return ['student', 'guardian', 'teacher', 'employee', 'leave'];
 }
 
 export function canOpenPortal(

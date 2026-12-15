@@ -33,7 +33,7 @@ export function portalModuleFromPath(pathname: string): string | null {
 
 export function portalModuleLabel(moduleKey: string): string {
   const raw = moduleKey.replace(/^portal_/, '').replace(/_/g, ' ');
-  return `Portal · ${raw.replace(/\b\w/g, (c) => c.toUpperCase())}`;
+  return `Portal - ${raw.replace(/\b\w/g, (c) => c.toUpperCase())}`;
 }
 
 /** Unique portal modules derived from PORTALS nav (plus base portal home). */
