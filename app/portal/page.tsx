@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import BrandLoader from '@/components/ports/BrandLoader';
+import PageLoader from '@/components/ports/PageLoader';
 import { portalHomeForRole } from '@/lib/portals';
 
 /** Sends each signed-in role to the portal that matches it. */
@@ -30,7 +30,7 @@ export default function PortalEntryPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background">
-      <BrandLoader label="Routing to your portal…" />
+      <PageLoader label="Routing to your portal…" />
     </div>
   );
 }

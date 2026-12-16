@@ -3,13 +3,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ChevronDown, Layers, LayoutDashboard, Menu, X } from 'lucide-react';
-import BrandLoader from '@/components/ports/BrandLoader';
+import { ChevronDown, Layers, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
+import PageLoader from '@/components/ports/PageLoader';
 import BrandLogo from '@/components/BrandLogo';
 import LanguageSelector from '@/components/LanguageSelector';
 import ThemeToggle from '@/components/ThemeToggle';
 import NavUserMenu, { type NavUser } from '@/components/NavUserMenu';
 import NotificationBell from '@/components/notifications/NotificationBell';
+import { useAIStatus } from '@/components/ai/useAIChat';
 import { useLanguage } from '@/context/LanguageContext';
 import { usePermissions } from '@/context/PermissionsContext';
 import { cn } from '@/lib/utils';
@@ -23,8 +24,22 @@ import {
   type PortalId,
   type PortalNavItem,
 } from '@/lib/portals';
+import {
+  AI_ASSISTANT_NAV_ITEM,
+  DASHBOARD_NAV_ITEM,
+  SIDEBAR_SECTIONS,
+  isNavItemActive,
+  type SidebarItem,
+  type SidebarSection,
+} from '@/lib/sidebar-nav';
 import { viewPermissionForHref } from '@/lib/route-permissions';
 import { isPlatformRole } from '@/lib/platform-access';
+import { SIDEBAR } from '@/lib/sidebar-styles';
+import { SOCIAL_LINKS } from '@/lib/branding';
+import {
+  SidebarCollapseProvider,
+  useSidebarCollapsed,
+} from '@/hooks/useSidebarCollapsed';
 import { RoutePermissionGate } from '@/components/auth/PermissionGate';
 import { PortalDataProvider } from '@/components/portal/PortalDataContext';
 import { createClient } from '@/lib/supabase/client';
@@ -53,7 +68,44 @@ function readStoredSession(): Session | null {
   }
 }
 
+/** Staff / CEO / Super Admin see portal pages + the full workspace nav in one sidebar. */
+function showWorkspaceNav(role: string | null | undefined) {
+  if (!role) return false;
+  return role !== 'guardian' && role !== 'parent' && role !== 'student';
+}
+
+/** Portal sections + Portals + every workspace section/group — open by default. */
+function defaultOpenSectionIds(portal: PortalId, includeWorkspace: boolean) {
+  const ids = new Set<string>([
+    ...PORTALS[portal].nav.map((section) => section.id),
+    'portals',
+  ]);
+  if (includeWorkspace) {
+    for (const section of SIDEBAR_SECTIONS) {
+      ids.add(section.id);
+      for (const group of section.groups ?? []) {
+        ids.add(`${section.id}/${group.id}`);
+      }
+    }
+  }
+  return ids;
+}
+
 export default function PortalShell({
+  portal,
+  children,
+}: {
+  portal: PortalId;
+  children: React.ReactNode;
+}) {
+  return (
+    <SidebarCollapseProvider>
+      <PortalShellInner portal={portal}>{children}</PortalShellInner>
+    </SidebarCollapseProvider>
+  );
+}
+
+function PortalShellInner({
   portal,
   children,
 }: {
@@ -67,23 +119,43 @@ export default function PortalShell({
 
   const [session, setSession] = useState<Session | null>(cachedSession);
   const [open, setOpen] = useState(false);
-  const [openSections, setOpenSections] = useState<Set<string>>(
-    () =>
-      new Set([
-        ...meta.nav
-          .filter((section) => section.items.some((item) => portalNavItemActive(pathname, item)))
-          .map((section) => section.id),
-        'portals',
-      ])
+  const includeWorkspace = showWorkspaceNav(session?.role);
+  const {
+    collapsed,
+    toggle: toggleCollapsed,
+    width: sidebarWidth,
+    shellPad,
+  } = useSidebarCollapsed();
+  const [openSections, setOpenSections] = useState<Set<string>>(() =>
+    defaultOpenSectionIds(portal, true)
   );
 
   useEffect(() => {
-    const active = meta.nav
-      .filter((section) => section.items.some((item) => portalNavItemActive(pathname, item)))
-      .map((section) => section.id);
-    setOpenSections((prev) =>
-      active.every((id) => prev.has(id)) ? prev : new Set([...prev, ...active])
-    );
+    setOpenSections(defaultOpenSectionIds(portal, includeWorkspace));
+  }, [portal, includeWorkspace]);
+
+  useEffect(() => {
+    setOpenSections((prev) => {
+      const next = new Set(prev);
+      for (const section of meta.nav) {
+        if (section.items.some((item) => portalNavItemActive(pathname, item))) {
+          next.add(section.id);
+        }
+      }
+      next.add('portals');
+      for (const section of SIDEBAR_SECTIONS) {
+        if (section.items.some((item) => isNavItemActive(pathname, item))) {
+          next.add(section.id);
+        }
+        for (const group of section.groups ?? []) {
+          if (group.items.some((item) => isNavItemActive(pathname, item))) {
+            next.add(section.id);
+            next.add(`${section.id}/${group.id}`);
+          }
+        }
+      }
+      return next;
+    });
   }, [pathname, meta.nav]);
 
   const toggleSection = (id: string) =>
@@ -94,7 +166,6 @@ export default function PortalShell({
       return next;
     });
 
-  // Paint from the last stored profile first; the sync below verifies it.
   useEffect(() => {
     if (session) return;
     const stored = readStoredSession();
@@ -107,17 +178,17 @@ export default function PortalShell({
       const {
         data: { session: authSession },
       } = await createClient().auth.getSession();
-      const meta = authSession?.user?.user_metadata ?? {};
-      const role = typeof meta.role === 'string' ? meta.role : '';
+      const userMeta = authSession?.user?.user_metadata ?? {};
+      const role = typeof userMeta.role === 'string' ? userMeta.role : '';
       if (cancelled || !role || !canOpenPortal(role, portal)) return;
       setSession({
         role,
         user: {
           id: authSession?.user.id,
-          name: meta.full_name || authSession?.user.email,
+          name: userMeta.full_name || authSession?.user.email,
           email: authSession?.user.email,
           role,
-          avatarUrl: meta.avatar_url ?? null,
+          avatarUrl: userMeta.avatar_url ?? null,
         },
       });
     })();
@@ -174,159 +245,309 @@ export default function PortalShell({
   const pageLabel = useMemo(() => portalPageLabel(portal, pathname), [portal, pathname]);
   const portalIds = useMemo(() => portalsForNav(session?.role), [session?.role]);
   const { can, loading: permsLoading } = usePermissions();
+  const { status: aiStatus } = useAIStatus(lang);
 
-  const canSeeNavItem = (item: PortalNavItem) => {
+  const canSeePortalNavItem = (item: PortalNavItem) => {
     if (permsLoading || isPlatformRole(session?.role)) return true;
     const viewPerm = viewPermissionForHref(item.href);
     if (!viewPerm) return true;
     return can(viewPerm);
   };
 
+  const canSeeModuleItem = (item: SidebarItem) => {
+    if (permsLoading || isPlatformRole(session?.role)) return true;
+    const viewPerm = viewPermissionForHref(item.href);
+    if (!viewPerm) return true;
+    return can(viewPerm);
+  };
+
+  const canSeeWorkspaceItem = (item: SidebarItem) => {
+    if (!canSeeModuleItem(item)) return false;
+    if (!item.requires) return true;
+    if (isPlatformRole(session?.role)) return true;
+    if (item.requires === 'aiPlatformAdmin') return Boolean(aiStatus?.isPlatformAdmin);
+    if (item.requires === 'aiOrgAdmin') return Boolean(aiStatus?.canManageOrganization);
+    return Boolean(aiStatus?.available || aiStatus?.isPlatformAdmin);
+  };
+
+  const canSeeWorkspaceSection = (section: SidebarSection) => {
+    if (section.groups?.length) {
+      return section.groups.some((group) => group.items.some(canSeeWorkspaceItem));
+    }
+    return section.items.some(canSeeWorkspaceItem);
+  };
+
+  const tip = (label: string) =>
+    collapsed ? <span className={SIDEBAR.tooltip}>{label}</span> : null;
+
+  const linkClass = (active: boolean) =>
+    cn(
+      SIDEBAR.link,
+      active ? SIDEBAR.linkActive : SIDEBAR.linkIdle,
+      collapsed && SIDEBAR.linkCollapsed
+    );
+
+  const renderWorkspaceLink = (item: SidebarItem) => {
+    const active = isNavItemActive(pathname, item);
+    return (
+      <li key={item.href} className={SIDEBAR.menuItem}>
+        <Link
+          href={item.href}
+          prefetch
+          scroll={false}
+          title={collapsed ? item.label[lang] : undefined}
+          onClick={() => setOpen(false)}
+          data-active={active}
+          className={linkClass(active)}
+        >
+          <item.icon />
+          {!collapsed && <span>{item.label[lang]}</span>}
+          {tip(item.label[lang])}
+        </Link>
+      </li>
+    );
+  };
+
   if (!session) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
-        <BrandLoader label="Opening your portal…" />
+        <PageLoader label="Opening your portal…" />
       </div>
     );
   }
 
+  const showFullWorkspace = showWorkspaceNav(session.role);
+  const showDashboard = showFullWorkspace && canSeeWorkspaceItem(DASHBOARD_NAV_ITEM);
+  const showAssistant = showFullWorkspace && canSeeWorkspaceItem(AI_ASSISTANT_NAV_ITEM);
+
   const nav = (
-    <nav className="flex-1 overflow-y-auto space-y-1 p-4">
+    <nav className={SIDEBAR.content}>
+      {(showDashboard || showAssistant) && (
+        <div className={SIDEBAR.group}>
+          {!collapsed && <div className={SIDEBAR.groupLabel}>Overview</div>}
+          <ul className={SIDEBAR.menu}>
+            {showDashboard && (
+              <li className={SIDEBAR.menuItem}>
+                <Link
+                  href={DASHBOARD_NAV_ITEM.href}
+                  prefetch
+                  scroll={false}
+                  title={collapsed ? DASHBOARD_NAV_ITEM.label[lang] : undefined}
+                  onClick={() => setOpen(false)}
+                  data-active={isNavItemActive(pathname, DASHBOARD_NAV_ITEM)}
+                  className={linkClass(isNavItemActive(pathname, DASHBOARD_NAV_ITEM))}
+                >
+                  <DASHBOARD_NAV_ITEM.icon />
+                  {!collapsed && <span>{DASHBOARD_NAV_ITEM.label[lang]}</span>}
+                  {tip(DASHBOARD_NAV_ITEM.label[lang])}
+                </Link>
+              </li>
+            )}
+            {showAssistant && (
+              <li className={SIDEBAR.menuItem}>
+                <Link
+                  href={AI_ASSISTANT_NAV_ITEM.href}
+                  prefetch
+                  scroll={false}
+                  title={collapsed ? AI_ASSISTANT_NAV_ITEM.label[lang] : undefined}
+                  onClick={() => setOpen(false)}
+                  data-active={isNavItemActive(pathname, AI_ASSISTANT_NAV_ITEM)}
+                  className={linkClass(isNavItemActive(pathname, AI_ASSISTANT_NAV_ITEM))}
+                >
+                  <AI_ASSISTANT_NAV_ITEM.icon />
+                  {!collapsed && <span>{AI_ASSISTANT_NAV_ITEM.label[lang]}</span>}
+                  {tip(AI_ASSISTANT_NAV_ITEM.label[lang])}
+                </Link>
+              </li>
+            )}
+          </ul>
+        </div>
+      )}
+
       {meta.nav.map((section) => {
-        const items = section.items.filter(canSeeNavItem);
+        const items = section.items.filter(canSeePortalNavItem);
         if (!items.length) return null;
-        const sectionOpen = openSections.has(section.id);
+        const sectionOpen = collapsed || openSections.has(section.id);
         const sectionActive = items.some((item) => portalNavItemActive(pathname, item));
         return (
-          <div key={section.id} className="pt-3 mt-2 border-t border-border space-y-1">
-            <button
-              type="button"
-              onClick={() => toggleSection(section.id)}
-              aria-expanded={sectionOpen}
-              className={cn(
-                'w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all',
-                sectionActive
-                  ? 'bg-accent text-accent-foreground'
-                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-              )}
-            >
-              <section.icon size={20} />
-              <span className="flex-1 text-start">{section.label[lang]}</span>
-              <ChevronDown
-                size={16}
-                className={cn('transition-transform duration-200', sectionOpen && 'rotate-180')}
-              />
-            </button>
-
-            <div
-              inert={!sectionOpen}
-              className={cn(
-                'grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none',
-                sectionOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
-              )}
-            >
-              <div className="min-h-0 overflow-hidden">
-                <div className="mt-1 ms-2 space-y-1 border-s border-border ps-2">
-                  {items.map((item) => {
-                    const active = portalNavItemActive(pathname, item);
-                    return (
+          <div key={section.id} className={SIDEBAR.group}>
+            {!collapsed && (
+              <button
+                type="button"
+                onClick={() => toggleSection(section.id)}
+                aria-expanded={sectionOpen}
+                className={cn(
+                  SIDEBAR.sectionBtn,
+                  (sectionActive || sectionOpen) && SIDEBAR.sectionBtnActive
+                )}
+              >
+                <section.icon
+                  className={
+                    sectionActive ? SIDEBAR.sectionIconAccent : SIDEBAR.sectionIconMuted
+                  }
+                />
+                <span className="flex-1 text-start">{section.label[lang]}</span>
+                <ChevronDown
+                  className={cn(
+                    'ms-auto transition-transform',
+                    openSections.has(section.id) && 'rotate-180'
+                  )}
+                />
+              </button>
+            )}
+            {sectionOpen && (
+              <ul className={SIDEBAR.menu}>
+                {items.map((item) => {
+                  const active = portalNavItemActive(pathname, item);
+                  return (
+                    <li key={item.href} className={SIDEBAR.menuItem}>
                       <Link
-                        key={item.href}
                         href={item.href}
                         prefetch={!item.shared}
                         scroll={false}
+                        title={collapsed ? item.label[lang] : undefined}
                         onClick={() => setOpen(false)}
-                        className={cn(
-                          'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all',
-                          active
-                            ? 'bg-accent text-accent-foreground shadow-sm ring-1 ring-primary/40'
-                            : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                        )}
+                        data-active={active}
+                        className={linkClass(active)}
                       >
-                        <item.icon
-                          size={18}
-                          className={cn(
-                            'shrink-0',
-                            active ? 'text-accent-foreground' : 'text-muted-foreground'
-                          )}
-                        />
-                        <span className="truncate">{item.label[lang]}</span>
-                        {item.shared && (
-                          <span className="ms-auto text-[9px] font-bold uppercase tracking-wide text-muted-foreground">
-                            app
-                          </span>
-                        )}
+                        <item.icon />
+                        {!collapsed && <span>{item.label[lang]}</span>}
+                        {tip(item.label[lang])}
                       </Link>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
         );
       })}
 
-      {portalIds.length > 0 && (() => {
-        const portalsOpen = openSections.has('portals');
-        return (
-          <div className="pt-3 mt-2 border-t border-border space-y-1">
+      {portalIds.length > 0 && (
+        <div className={SIDEBAR.group}>
+          {!collapsed && (
             <button
               type="button"
               onClick={() => toggleSection('portals')}
-              aria-expanded={portalsOpen}
-              className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              <Layers size={20} />
-              <span className="flex-1 text-start">{t.portals}</span>
-              <ChevronDown
-                size={16}
-                className={cn('transition-transform duration-200', portalsOpen && 'rotate-180')}
-              />
-            </button>
-            <div
-              inert={!portalsOpen}
               className={cn(
-                'grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none',
-                portalsOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
+                SIDEBAR.sectionBtn,
+                openSections.has('portals') && SIDEBAR.sectionBtnActive
               )}
             >
-              <div className="min-h-0 overflow-hidden">
-                <div className="mt-1 ms-2 space-y-1 border-s border-border ps-2">
-                  {portalIds.map((id) => {
-                    const item = PORTALS[id];
-                    const active =
-                      pathname === item.basePath || pathname.startsWith(`${item.basePath}/`);
-                    return (
-                      <Link
-                        key={id}
-                        href={item.basePath}
-                        prefetch
-                        scroll={false}
-                        onClick={() => setOpen(false)}
-                        className={cn(
-                          'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all',
-                          active
-                            ? 'bg-accent text-accent-foreground shadow-sm ring-1 ring-primary/40'
-                            : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                        )}
-                      >
-                        <item.icon
-                          size={18}
-                          className={cn(
-                            'shrink-0',
-                            active ? 'text-accent-foreground' : item.accentText
-                          )}
-                        />
-                        <span className="truncate">{item.label[lang]}</span>
-                      </Link>
-                    );
-                  })}
+              <Layers className="text-sidebar-primary" />
+              <span className="flex-1 text-start">{t.portals}</span>
+              <ChevronDown
+                className={cn(
+                  'ms-auto transition-transform',
+                  openSections.has('portals') && 'rotate-180'
+                )}
+              />
+            </button>
+          )}
+          {(collapsed || openSections.has('portals')) && (
+            <ul className={SIDEBAR.menu}>
+              {portalIds.map((id) => {
+                const item = PORTALS[id];
+                const active =
+                  pathname === item.basePath || pathname.startsWith(`${item.basePath}/`);
+                return (
+                  <li key={id} className={SIDEBAR.menuItem}>
+                    <Link
+                      href={item.basePath}
+                      prefetch
+                      scroll={false}
+                      title={collapsed ? item.label[lang] : undefined}
+                      onClick={() => setOpen(false)}
+                      data-active={active}
+                      className={linkClass(active)}
+                    >
+                      <item.icon />
+                      {!collapsed && <span>{item.label[lang]}</span>}
+                      {tip(item.label[lang])}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {showFullWorkspace &&
+        SIDEBAR_SECTIONS.filter(canSeeWorkspaceSection).map((section) => {
+          const items = section.items.filter(canSeeWorkspaceItem);
+          const sectionActive =
+            items.some((item) => isNavItemActive(pathname, item)) ||
+            (section.groups ?? []).some((group) =>
+              group.items
+                .filter(canSeeWorkspaceItem)
+                .some((item) => isNavItemActive(pathname, item))
+            );
+          const sectionOpen = collapsed || openSections.has(section.id);
+          return (
+            <div key={section.id} className={SIDEBAR.group}>
+              {!collapsed && (
+                <button
+                  type="button"
+                  onClick={() => toggleSection(section.id)}
+                  className={cn(
+                    SIDEBAR.sectionBtn,
+                    (sectionActive || sectionOpen) && SIDEBAR.sectionBtnActive
+                  )}
+                >
+                  <section.icon
+                    className={
+                      sectionActive ? SIDEBAR.sectionIconAccent : SIDEBAR.sectionIconMuted
+                    }
+                  />
+                  <span className="flex-1 text-start">{section.label[lang]}</span>
+                  <ChevronDown
+                    className={cn(
+                      'ms-auto transition-transform',
+                      openSections.has(section.id) && 'rotate-180'
+                    )}
+                  />
+                </button>
+              )}
+              {sectionOpen && (
+                <div className={cn('w-full text-sm', !collapsed && 'mt-1 space-y-2')}>
+                  {section.groups
+                    ? section.groups.map((group) => {
+                        const groupItems = group.items.filter(canSeeWorkspaceItem);
+                        if (!groupItems.length) return null;
+                        const GroupIcon = group.icon;
+                        const multiBucket = (section.groups?.length ?? 0) > 1;
+                        return (
+                          <div key={group.id}>
+                            {!collapsed && multiBucket && (
+                              <div className={cn(SIDEBAR.groupLabel, 'h-7 gap-1.5 px-2')}>
+                                {GroupIcon ? (
+                                  <GroupIcon className="size-3.5 shrink-0 opacity-70" />
+                                ) : null}
+                                <span className="truncate">{group.label[lang]}</span>
+                              </div>
+                            )}
+                            <ul
+                              className={cn(
+                                SIDEBAR.menu,
+                                !collapsed && multiBucket && SIDEBAR.menuSub
+                              )}
+                            >
+                              {groupItems.map((item) => renderWorkspaceLink(item))}
+                            </ul>
+                          </div>
+                        );
+                      })
+                    : (
+                      <ul className={SIDEBAR.menu}>
+                        {items.map((item) => renderWorkspaceLink(item))}
+                      </ul>
+                    )}
                 </div>
-              </div>
+              )}
             </div>
-          </div>
-        );
-      })()}
+          );
+        })}
     </nav>
   );
 
@@ -338,62 +559,110 @@ export default function PortalShell({
           isRTL ? 'flex-row-reverse' : 'flex-row'
         )}
       >
-        <aside
+        <div
+          style={{ width: sidebarWidth }}
+          data-variant="floating"
+          data-state={collapsed ? 'collapsed' : 'expanded'}
+          data-side={isRTL ? 'right' : 'left'}
           className={cn(
-            'fixed inset-y-3 z-50 flex w-64 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-card transition-transform duration-300 lg:translate-x-0',
-            isRTL ? 'right-3' : 'left-3',
+            SIDEBAR.shell,
+            'z-50 lg:translate-x-0',
+            isRTL ? 'right-0' : 'left-0',
             open
               ? 'translate-x-0'
               : isRTL
-                ? 'translate-x-[calc(100%+0.75rem)]'
-                : '-translate-x-[calc(100%+0.75rem)]'
+                ? 'translate-x-full'
+                : '-translate-x-full'
           )}
         >
-          <div className="border-b border-border p-6">
-            <div className="flex items-center gap-3">
-              <div className="min-w-0 flex-1">
-                <BrandLogo size={34} showName={false} className="max-w-full" />
-                <p className="mt-1 truncate text-xs text-muted-foreground">{t.instituteManager}</p>
+          <aside className={SIDEBAR.aside}>
+            <div className={SIDEBAR.header}>
+              <div className={cn('flex items-center gap-2', collapsed && 'justify-center')}>
+                <BrandLogo
+                  size={collapsed ? 24 : 28}
+                  showName={false}
+                  className="max-w-[75%]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className={cn(SIDEBAR.collapseBtn, 'ms-auto size-8 justify-center lg:hidden')}
+                  aria-label="Close navigation"
+                >
+                  <X />
+                </button>
               </div>
+              {!collapsed && (
+                <div className={SIDEBAR.portalChip}>
+                  <span className={SIDEBAR.portalChipIcon}>
+                    <meta.icon className="size-3.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-medium text-sidebar-accent-foreground">
+                      {meta.shortName[lang]}
+                    </p>
+                    <p className={cn('truncate text-[10px]', SIDEBAR.mutedLabel)}>
+                      {meta.audience[lang]}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {nav}
+
+            <div className={SIDEBAR.footer}>
+              {!collapsed && (
+                <div className="flex items-center justify-center gap-1 px-1">
+                  {SOCIAL_LINKS.map((link) => (
+                    <a
+                      key={link.platform}
+                      href={link.href}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={SIDEBAR.social}
+                      aria-label={link.label}
+                      title={link.label}
+                    >
+                      <span className="text-[11px] font-bold">
+                        {link.platform.slice(0, 1).toUpperCase()}
+                      </span>
+                    </a>
+                  ))}
+                </div>
+              )}
               <button
                 type="button"
-                onClick={() => setOpen(false)}
-                className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden"
-                aria-label="Close navigation"
+                onClick={toggleCollapsed}
+                className={cn(SIDEBAR.collapseBtn, collapsed && SIDEBAR.linkCollapsed)}
+                title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               >
-                <X size={18} />
+                {collapsed ? (
+                  <PanelLeftOpen className="rtl:rotate-180" />
+                ) : (
+                  <PanelLeftClose className="rtl:rotate-180" />
+                )}
+                {!collapsed && <span>Collapse</span>}
+                {tip(collapsed ? 'Expand sidebar' : 'Collapse sidebar')}
               </button>
             </div>
-          </div>
-
-          {nav}
-
-          {session.role !== 'guardian' && session.role !== 'parent' && (
-            <div className="space-y-1 border-t border-border p-3">
-              <Link
-                href="/dashboard"
-                className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-muted-foreground transition-all hover:bg-muted hover:text-foreground"
-              >
-                <LayoutDashboard size={20} />
-                Full workspace
-              </Link>
-            </div>
-          )}
-        </aside>
+          </aside>
+        </div>
 
         {open && (
           <button
             type="button"
             aria-label="Close navigation overlay"
             onClick={() => setOpen(false)}
-            className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[1px] lg:hidden"
+            className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[1px] lg:hidden"
           />
         )}
 
         <main
+          style={{ ['--admin-shell-pad' as string]: shellPad }}
           className={cn(
-            'flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-3 lg:py-3',
-            isRTL ? 'lg:mr-[calc(16rem+1.5rem)]' : 'lg:ml-[calc(16rem+1.5rem)]'
+            'flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-2 transition-[padding] duration-300',
+            isRTL ? 'lg:pr-[var(--admin-shell-pad)]' : 'lg:pl-[var(--admin-shell-pad)]'
           )}
         >
           <header className="z-30 mb-3 flex h-16 shrink-0 items-center justify-between gap-2 rounded-2xl border border-border bg-card px-3 shadow-card sm:px-5">
@@ -406,12 +675,7 @@ export default function PortalShell({
               >
                 <Menu size={20} />
               </button>
-              <span
-                className={cn(
-                  'hidden h-8 w-8 items-center justify-center rounded-lg sm:flex',
-                  meta.accentSoft
-                )}
-              >
+              <span className="hidden h-8 w-8 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--brand)_18%,transparent)] text-[var(--brand-foreground)] sm:flex dark:text-[var(--brand)]">
                 <meta.icon size={17} />
               </span>
               <div className="min-w-0">

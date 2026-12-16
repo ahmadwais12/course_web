@@ -1,9 +1,20 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { ChevronDown, Layers, Menu, X } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import {
+  ChevronDown,
+  Layers,
+  LogOut,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Search,
+  UserRound,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useLanguage } from '@/context/LanguageContext';
 import { usePermissions } from '@/context/PermissionsContext';
@@ -14,67 +25,187 @@ import {
   DASHBOARD_NAV_ITEM,
   SIDEBAR_SECTIONS,
   isNavItemActive,
+  type SidebarGroup,
   type SidebarItem,
   type SidebarSection,
 } from '@/lib/sidebar-nav';
 import { viewPermissionForHref } from '@/lib/route-permissions';
 import { isPlatformRole } from '@/lib/platform-access';
 import { PORTALS, portalsForNav } from '@/lib/portals';
+import { APP_NAME } from '@/lib/branding';
+import { createClient } from '@/lib/supabase/client';
+import { invalidateClientCache } from '@/lib/client-fetch-cache';
+import {
+  SIDEBAR_WIDTH_COLLAPSED,
+  SIDEBAR_WIDTH_EXPANDED,
+  useSidebarCollapsed,
+} from '@/hooks/useSidebarCollapsed';
 
-function activeSectionIds(pathname: string) {
-  return SIDEBAR_SECTIONS.filter((section) =>
-    section.items.some((item) => isNavItemActive(pathname, item))
-  ).map((section) => section.id);
-}
+type NavBucket = {
+  id: string;
+  label: string;
+  icon?: LucideIcon;
+  pinned?: boolean;
+  items: SidebarItem[];
+};
 
-/** Nested group keys (`section/group`) that contain the current page. */
-function activeGroupIds(pathname: string) {
-  const ids: string[] = [];
-  for (const section of SIDEBAR_SECTIONS) {
-    for (const group of section.groups ?? []) {
-      if (group.items.some((item) => isNavItemActive(pathname, item))) {
-        ids.push(`${section.id}/${group.id}`);
-      }
+type StoredUser = {
+  name?: string | null;
+  email?: string | null;
+  role?: string | null;
+  avatarUrl?: string | null;
+};
+
+function storedRoleFallback(propRole?: string) {
+  if (propRole) return propRole;
+  if (typeof window === 'undefined') return undefined;
+  try {
+    const raw = window.localStorage.getItem('emis_user');
+    if (raw) {
+      const parsed = JSON.parse(raw) as { role?: string | null };
+      if (parsed.role) return parsed.role;
     }
+  } catch {
+    /* ignore */
   }
-  return ids;
+  return window.localStorage.getItem('emis_role') || undefined;
 }
 
-export default function Sidebar({ role }: { role?: string }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const pathname = usePathname() || '/dashboard';
-  const { t, lang, isRTL } = useLanguage();
-  const { can, loading: permsLoading } = usePermissions();
+function readStoredUser(): StoredUser | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem('emis_user');
+    return raw ? (JSON.parse(raw) as StoredUser) : null;
+  } catch {
+    return null;
+  }
+}
 
-  const [openSections, setOpenSections] = useState<Set<string>>(
-    () =>
-      new Set([
-        ...activeSectionIds(pathname),
-        ...activeGroupIds(pathname),
-        'portals',
-        'inventory',
-      ])
+function initialsFrom(name?: string | null, email?: string | null) {
+  const source = (name || email || 'U').trim();
+  const parts = source.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  return source.slice(0, 2).toUpperCase();
+}
+
+function itemMatchesQuery(item: SidebarItem, query: string, lang: 'en' | 'dr' | 'ps') {
+  if (!query) return true;
+  return `${item.label[lang]} ${item.href} ${item.description ?? ''}`
+    .toLowerCase()
+    .includes(query);
+}
+
+function sectionBuckets(section: SidebarSection): SidebarGroup[] {
+  if (section.groups?.length) return [...section.groups];
+  return [{ id: section.id, label: section.label, icon: section.icon, items: section.items }];
+}
+
+function isItemActive(pathname: string, item: SidebarItem) {
+  if (
+    item.href.startsWith('/student') ||
+    item.href.startsWith('/guardian') ||
+    item.href.startsWith('/teacher') ||
+    item.href.startsWith('/employee') ||
+    item.href.startsWith('/leave')
+  ) {
+    return pathname === item.href || pathname.startsWith(`${item.href}/`);
+  }
+  return isNavItemActive(pathname, item);
+}
+
+function bucketHasActive(pathname: string, items: SidebarItem[]) {
+  return items.some((item) => isItemActive(pathname, item));
+}
+
+function NavLink({
+  item,
+  pathname,
+  lang,
+  collapsed,
+  onNavigate,
+}: {
+  item: SidebarItem;
+  pathname: string;
+  lang: 'en' | 'dr' | 'ps';
+  collapsed: boolean;
+  onNavigate?: () => void;
+}) {
+  const active = isItemActive(pathname, item);
+  const Icon = item.icon || Layers;
+  return (
+    <li className={cn(collapsed && 'w-full')}>
+      <Link
+        href={item.href}
+        prefetch
+        scroll={false}
+        onClick={onNavigate}
+        title={collapsed ? item.label[lang] : undefined}
+        aria-label={collapsed ? item.label[lang] : undefined}
+        aria-current={active ? 'page' : undefined}
+        className={cn(
+          'group relative flex items-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand)]/50',
+          collapsed
+            ? 'mx-auto size-10 justify-center rounded-lg'
+            : 'gap-2.5 rounded-lg py-2 pl-2 pr-2.5 text-[0.86rem]',
+          active
+            ? 'bg-muted font-semibold text-foreground'
+            : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+          collapsed &&
+            active &&
+            'bg-[color:var(--brand)]/15 text-[color:var(--brand)] ring-1 ring-[color:var(--brand)]/40'
+        )}
+      >
+        {!collapsed && (
+          <span
+            aria-hidden
+            className={cn(
+              'absolute start-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-[color:var(--brand)] transition-opacity',
+              active ? 'opacity-100' : 'opacity-0'
+            )}
+          />
+        )}
+        <span
+          className={cn(
+            'grid shrink-0 place-items-center rounded-md transition-colors',
+            !collapsed && 'size-7',
+            active
+              ? 'bg-[color:var(--brand)]/15 text-[color:var(--brand)]'
+              : 'text-muted-foreground/80 group-hover:text-foreground'
+          )}
+        >
+          <Icon className="size-[1.05rem]" />
+        </span>
+        {!collapsed && <span className="truncate">{item.label[lang]}</span>}
+      </Link>
+    </li>
   );
+}
 
-  useEffect(() => {
-    const active = [...activeSectionIds(pathname), ...activeGroupIds(pathname)];
-    setOpenSections((prev) =>
-      active.every((id) => prev.has(id)) ? prev : new Set([...prev, ...active])
-    );
-  }, [pathname]);
-
-  const toggleSection = (id: string) =>
-    setOpenSections((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-
+function SidebarNavBody({
+  collapsed,
+  role,
+  onNavigate,
+  query,
+  setQuery,
+}: {
+  collapsed: boolean;
+  role?: string;
+  onNavigate?: () => void;
+  query: string;
+  setQuery: (value: string) => void;
+}) {
+  const pathname = usePathname() || '/dashboard';
+  const router = useRouter();
+  const { t, lang } = useLanguage();
+  const { can, loading: permsLoading } = usePermissions();
+  const effectiveRole = storedRoleFallback(role);
+  const storedUser = readStoredUser();
   const { status: aiStatus } = useAIStatus(lang);
+  const { toggle } = useSidebarCollapsed();
+  const [openBucketId, setOpenBucketId] = useState<string | null>(null);
 
   const canSeeModuleItem = (item: SidebarItem) => {
-    if (permsLoading || isPlatformRole(role)) return true;
+    if (permsLoading || isPlatformRole(effectiveRole)) return true;
     const viewPerm = viewPermissionForHref(item.href);
     if (!viewPerm) return true;
     return can(viewPerm);
@@ -83,282 +214,427 @@ export default function Sidebar({ role }: { role?: string }) {
   const canSeeItem = (item: SidebarItem) => {
     if (!canSeeModuleItem(item)) return false;
     if (!item.requires) return true;
+    if (isPlatformRole(effectiveRole)) return true;
     if (item.requires === 'aiPlatformAdmin') return Boolean(aiStatus?.isPlatformAdmin);
     if (item.requires === 'aiOrgAdmin') return Boolean(aiStatus?.canManageOrganization);
     return Boolean(aiStatus?.available || aiStatus?.isPlatformAdmin);
   };
 
-  const canSee = (section: SidebarSection) => {
-    if (section.groups?.length) {
-      return section.groups.some((group) => group.items.some(canSeeItem));
-    }
-    return section.items.some(canSeeItem);
-  };
-
-  const portalIds = portalsForNav(role);
+  const portalIds = portalsForNav(effectiveRole);
   const showDashboard = canSeeItem(DASHBOARD_NAV_ITEM);
   const showAssistant = canSeeItem(AI_ASSISTANT_NAV_ITEM);
+  const normalizedQuery = query.trim().toLowerCase();
+  const searching = normalizedQuery.length > 0;
 
-  const renderTopItem = (item: SidebarItem) => {
-    const active = isNavItemActive(pathname, item);
-    return (
-      <Link
-        key={item.href}
-        href={item.href}
-        prefetch
-        scroll={false}
-        onClick={() => setIsOpen(false)}
-        className={cn(
-          'flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200',
-          active
-            ? 'bg-accent text-accent-foreground shadow-sm ring-1 ring-primary/40'
-            : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-        )}
-      >
-        <item.icon
-          size={20}
-          className={cn(active ? 'text-accent-foreground' : 'text-muted-foreground')}
-        />
-        {item.label[lang]}
-      </Link>
+  const buckets = useMemo(() => {
+    const list: NavBucket[] = [];
+
+    const overviewItems = [
+      ...(showDashboard ? [DASHBOARD_NAV_ITEM] : []),
+      ...(showAssistant ? [AI_ASSISTANT_NAV_ITEM] : []),
+    ];
+    if (overviewItems.length) {
+      list.push({ id: 'overview', label: 'Overview', pinned: true, items: overviewItems });
+    }
+
+    if (portalIds.length) {
+      list.push({
+        id: 'portals',
+        label: t.portals,
+        icon: Layers,
+        items: portalIds.map((id) => {
+          const meta = PORTALS[id];
+          return {
+            href: meta.basePath,
+            icon: meta.icon,
+            label: meta.label,
+          } satisfies SidebarItem;
+        }),
+      });
+    }
+
+    for (const section of SIDEBAR_SECTIONS) {
+      for (const group of sectionBuckets(section)) {
+        const items = group.items.filter(canSeeItem);
+        if (!items.length) continue;
+        list.push({
+          id: `${section.id}/${group.id}`,
+          label: group.label[lang],
+          icon: group.icon || section.icon,
+          items,
+        });
+      }
+    }
+
+    if (!searching) return list;
+    return list
+      .map((bucket) => ({
+        ...bucket,
+        items: bucket.items.filter((item) => itemMatchesQuery(item, normalizedQuery, lang)),
+      }))
+      .filter((bucket) => bucket.items.length > 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    showDashboard,
+    showAssistant,
+    portalIds.join(','),
+    searching,
+    normalizedQuery,
+    lang,
+    t.portals,
+    permsLoading,
+    effectiveRole,
+  ]);
+
+  // Only follow the route — do not fight manual open/close when buckets rebuild.
+  useEffect(() => {
+    if (searching) return;
+    const active = buckets.find(
+      (bucket) => !bucket.pinned && bucketHasActive(pathname, bucket.items)
     );
+    if (active) setOpenBucketId(active.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- pathname-driven only
+  }, [pathname, searching]);
+
+  const displayName = storedUser?.name || storedUser?.email || APP_NAME;
+  const displayRole = (storedUser?.role || effectiveRole || 'user').replace(/_/g, ' ');
+  const initials = initialsFrom(storedUser?.name, storedUser?.email);
+  const profileActive = pathname.startsWith('/settings') || pathname.startsWith('/users');
+
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/users/login-history', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ event_type: 'logout', details: { source: 'sidebar' } }),
+      });
+    } catch {
+      /* best-effort */
+    }
+    const supabase = createClient();
+    window.localStorage.setItem('pouyan:session-logout', String(Date.now()));
+    await supabase.auth.signOut();
+    invalidateClientCache();
+    window.localStorage.removeItem('emis_user');
+    window.localStorage.removeItem('emis_role');
+    router.replace('/login');
+    router.refresh();
   };
 
-  const renderNavLink = (item: SidebarItem) => {
-    const isActive = isNavItemActive(pathname, item);
-    return (
-      <Link
-        key={item.href}
-        href={item.href}
-        prefetch
-        scroll={false}
-        onClick={() => setIsOpen(false)}
+  const handleNavigate = () => {
+    onNavigate?.();
+    if (searching) setQuery('');
+  };
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div
         className={cn(
-          'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all',
-          isActive
-            ? 'bg-accent text-accent-foreground shadow-sm ring-1 ring-primary/40'
-            : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+          'flex shrink-0 items-center border-b border-border/60',
+          collapsed ? 'flex-col gap-2 px-2 py-4' : 'gap-2 px-3.5 py-4'
         )}
       >
-        <item.icon
-          size={18}
-          className={cn('shrink-0', isActive ? 'text-accent-foreground' : 'text-muted-foreground')}
+        <BrandLogo
+          size={collapsed ? 28 : 32}
+          showName={!collapsed}
+          className={cn(collapsed ? 'justify-center' : 'min-w-0')}
         />
-        <span className="truncate">{item.label[lang]}</span>
-      </Link>
-    );
-  };
+        <button
+          type="button"
+          onClick={toggle}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          className={cn(
+            'hidden size-7 shrink-0 place-items-center rounded-md border border-border/70 text-muted-foreground transition-colors hover:border-[color:var(--brand)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand)]/50 lg:grid',
+            !collapsed && 'ms-auto'
+          )}
+        >
+          {collapsed ? <PanelLeftOpen className="size-3.5" /> : <PanelLeftClose className="size-3.5" />}
+        </button>
+      </div>
+
+      {!collapsed && (
+        <div className="shrink-0 border-b border-border/60 px-2.5 py-2.5">
+          <label className="relative block">
+            <Search className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/60" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search pages…"
+              className="h-9 w-full rounded-lg border border-border/70 bg-background/70 pe-8 ps-8 text-sm text-foreground outline-none ring-[color:var(--brand)]/40 placeholder:text-muted-foreground/55 focus-visible:ring-2"
+            />
+            {query ? (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                className="absolute end-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                aria-label="Clear search"
+              >
+                <X className="size-3.5" />
+              </button>
+            ) : null}
+          </label>
+        </div>
+      )}
+
+      <nav
+        aria-label="Main navigation"
+        className={cn(
+          'flex-1 overflow-y-auto overflow-x-hidden py-3',
+          collapsed ? 'px-2' : 'px-2.5'
+        )}
+      >
+        {buckets.length === 0 ? (
+          <p className="px-2 py-4 text-center text-xs text-muted-foreground">No pages found.</p>
+        ) : (
+          buckets.map((bucket, index) => {
+            const BucketIcon = bucket.icon || Layers;
+            const active = bucketHasActive(pathname, bucket.items);
+            // Never auto-expand every section when collapsed — that stacked all pages.
+            const isOpen =
+              searching ||
+              Boolean(bucket.pinned) ||
+              openBucketId === bucket.id;
+
+            return (
+              <div
+                key={bucket.id}
+                className={cn(
+                  collapsed
+                    ? index > 0 && 'mt-2.5 border-t border-border/60 pt-2.5'
+                    : 'mb-1.5 last:mb-0'
+                )}
+              >
+                {!bucket.pinned && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpenBucketId((prev) => (prev === bucket.id ? null : bucket.id))
+                    }
+                    aria-expanded={isOpen}
+                    title={collapsed ? bucket.label : undefined}
+                    className={cn(
+                      'flex items-center gap-2 rounded-lg text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand)]/50',
+                      collapsed
+                        ? 'mx-auto size-10 justify-center'
+                        : 'h-9 w-full px-2',
+                      active || isOpen
+                        ? 'bg-muted/80 text-foreground'
+                        : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
+                      collapsed &&
+                        active &&
+                        'bg-[color:var(--brand)]/15 text-[color:var(--brand)] ring-1 ring-[color:var(--brand)]/40'
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'grid shrink-0 place-items-center rounded-md',
+                        !collapsed && 'size-7',
+                        active
+                          ? 'bg-[color:var(--brand)]/15 text-[color:var(--brand)]'
+                          : 'text-muted-foreground'
+                      )}
+                    >
+                      <BucketIcon className="size-[1.05rem]" />
+                    </span>
+                    {!collapsed && (
+                      <>
+                        <span className="min-w-0 flex-1 truncate text-[0.82rem] font-semibold">
+                          {bucket.label}
+                        </span>
+                        <ChevronDown
+                          className={cn(
+                            'size-4 shrink-0 transition-transform duration-200',
+                            isOpen && 'rotate-180'
+                          )}
+                        />
+                      </>
+                    )}
+                  </button>
+                )}
+
+                {!collapsed && bucket.pinned && (
+                  <p className="px-2 pb-1.5 pt-1 text-[0.56rem] font-bold uppercase tracking-[0.22em] text-muted-foreground/70">
+                    {bucket.label}
+                  </p>
+                )}
+
+                {isOpen && (
+                  <ul
+                    className={cn(
+                      collapsed ? 'mt-1 flex flex-col items-center gap-1' : 'mt-0.5 space-y-0.5',
+                      !collapsed && !bucket.pinned && 'ms-2 border-s border-border/70 ps-2'
+                    )}
+                  >
+                    {bucket.items.map((item) => (
+                      <NavLink
+                        key={`${bucket.id}:${item.href}`}
+                        item={item}
+                        pathname={pathname}
+                        lang={lang}
+                        collapsed={collapsed}
+                        onNavigate={handleNavigate}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </div>
+            );
+          })
+        )}
+      </nav>
+
+      <div className={cn('shrink-0 border-t border-border/60', collapsed ? 'px-2 py-3' : 'p-3')}>
+        {collapsed ? (
+          <div className="flex flex-col items-center gap-1.5">
+            <Link
+              href="/settings"
+              onClick={handleNavigate}
+              title="Profile"
+              aria-label="Profile"
+              className={cn(
+                'grid size-10 place-items-center overflow-hidden rounded-full transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand)]/50',
+                profileActive
+                  ? 'ring-2 ring-[color:var(--brand)]'
+                  : 'ring-2 ring-border hover:ring-[color:var(--brand)]/60'
+              )}
+            >
+              {storedUser?.avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={storedUser.avatarUrl} alt="" className="size-full object-cover" />
+              ) : (
+                <span className="grid size-full place-items-center bg-[#142033] text-[0.62rem] font-semibold text-white">
+                  {initials}
+                </span>
+              )}
+            </Link>
+            <button
+              type="button"
+              title="Log out"
+              aria-label="Log out"
+              onClick={() => void handleLogout()}
+              className="grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand)]/50"
+            >
+              <LogOut className="size-4" />
+            </button>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-border/70 bg-background/70 p-1.5">
+            <Link
+              href="/settings"
+              onClick={handleNavigate}
+              className={cn(
+                'flex min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand)]/50',
+                profileActive ? 'bg-muted' : 'hover:bg-muted/60'
+              )}
+            >
+              {storedUser?.avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={storedUser.avatarUrl}
+                  alt=""
+                  className="size-8 shrink-0 rounded-full object-cover"
+                />
+              ) : (
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#142033] text-[0.62rem] font-semibold text-white">
+                  {initials}
+                </span>
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-xs font-semibold text-foreground">
+                  {displayName}
+                </span>
+                <span className="block truncate text-[0.6rem] uppercase tracking-[0.08em] text-muted-foreground">
+                  {displayRole}
+                </span>
+              </span>
+            </Link>
+            <div className="mt-1 grid grid-cols-2 gap-1">
+              <Link
+                href="/settings"
+                onClick={handleNavigate}
+                className="flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-[0.66rem] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand)]/50"
+              >
+                <UserRound className="size-3.5" /> Profile
+              </Link>
+              <button
+                type="button"
+                onClick={() => void handleLogout()}
+                className="flex w-full items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-[0.66rem] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand)]/50"
+              >
+                <LogOut className="size-3.5" /> Log out
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function Sidebar({ role }: { role?: string }) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const pathname = usePathname() || '/dashboard';
+  const { isRTL } = useLanguage();
+  const { collapsed: desktopCollapsed } = useSidebarCollapsed();
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
 
   return (
     <>
       <div className={cn('lg:hidden fixed top-4 z-50', isRTL ? 'right-4' : 'left-4')}>
         <button
-          onClick={() => setIsOpen(!isOpen)}
-          className="rounded-xl border border-border bg-card p-2 text-muted-foreground shadow-soft transition-colors hover:text-primary"
+          type="button"
+          onClick={() => setMobileOpen((v) => !v)}
+          className="inline-flex size-10 items-center justify-center rounded-md border border-border bg-card text-foreground shadow-sm"
+          aria-label="Toggle navigation"
         >
-          {isOpen ? <X size={24} /> : <Menu size={24} />}
+          {mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}
         </button>
       </div>
 
       <aside
         className={cn(
-          'fixed top-3 bottom-3 z-40 w-64 overflow-hidden rounded-2xl border border-border bg-card shadow-card transition-transform duration-300 ease-in-out lg:translate-x-0',
-          isRTL ? 'right-3 border-s' : 'left-3 border-e',
-          isOpen
-            ? 'translate-x-0'
-            : isRTL
-              ? 'translate-x-[calc(100%+0.75rem)]'
-              : '-translate-x-[calc(100%+0.75rem)]'
+          'pointer-events-auto fixed bottom-4 top-4 z-40 hidden overflow-hidden rounded-2xl border border-border/80 bg-card text-foreground shadow-[0_24px_60px_-32px_rgba(20,32,51,0.45)] transition-[width] duration-300 lg:block dark:border-white/10 dark:shadow-[0_24px_60px_-28px_rgba(0,0,0,0.7)]',
+          isRTL ? 'right-4' : 'left-4'
         )}
+        style={{ width: desktopCollapsed ? SIDEBAR_WIDTH_COLLAPSED : SIDEBAR_WIDTH_EXPANDED }}
       >
-        <div className="flex flex-col h-full">
-          <div className="border-b border-border p-6">
-            <div className="flex min-w-0 flex-col gap-1">
-              <BrandLogo size={36} showName={false} className="max-w-full" />
-              <p className="text-xs text-muted-foreground">{t.instituteManager}</p>
-            </div>
-          </div>
-
-          <nav className="flex-1 overflow-y-auto p-4 space-y-1">
-            {showDashboard && renderTopItem(DASHBOARD_NAV_ITEM)}
-
-            {portalIds.length > 0 && (() => {
-              const portalsOpen = openSections.has('portals');
-              const portalsActive = portalIds.some(
-                (id) =>
-                  pathname === PORTALS[id].basePath ||
-                  pathname.startsWith(`${PORTALS[id].basePath}/`)
-              );
-              return (
-                <div className="pt-3 mt-2 border-t border-border space-y-1">
-                  <button
-                    type="button"
-                    onClick={() => toggleSection('portals')}
-                    aria-expanded={portalsOpen}
-                    className={cn(
-                      'w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all',
-                      portalsActive
-                        ? 'bg-accent text-accent-foreground'
-                        : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                    )}
-                  >
-                    <Layers size={20} />
-                    <span className="flex-1 text-start">{t.portals}</span>
-                    <ChevronDown
-                      size={16}
-                      className={cn(
-                        'transition-transform duration-200',
-                        portalsOpen && 'rotate-180'
-                      )}
-                    />
-                  </button>
-
-                  <div
-                    inert={!portalsOpen}
-                    className={cn(
-                      'grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none',
-                      portalsOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
-                    )}
-                  >
-                    <div className="min-h-0 overflow-hidden">
-                      <div className="mt-1 ms-2 space-y-1 border-s border-border ps-2">
-                        {portalIds.map((id) => {
-                          const meta = PORTALS[id];
-                          const isActive =
-                            pathname === meta.basePath ||
-                            pathname.startsWith(`${meta.basePath}/`);
-                          return (
-                            <Link
-                              key={id}
-                              href={meta.basePath}
-                              prefetch
-                              scroll={false}
-                              onClick={() => setIsOpen(false)}
-                              className={cn(
-                                'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all',
-                                isActive
-                                  ? 'bg-accent text-accent-foreground shadow-sm ring-1 ring-primary/40'
-                                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                              )}
-                            >
-                              <meta.icon
-                                size={18}
-                                className={cn(
-                                  'shrink-0',
-                                  isActive ? 'text-accent-foreground' : meta.accentText
-                                )}
-                              />
-                              <span className="truncate">{meta.label[lang]}</span>
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })()}
-
-            {showAssistant && renderTopItem(AI_ASSISTANT_NAV_ITEM)}
-
-            {SIDEBAR_SECTIONS.filter(canSee).map((section) => {
-              const items = section.items.filter(canSeeItem);
-              const sectionActive = items.some((item) => isNavItemActive(pathname, item));
-              const sectionOpen = openSections.has(section.id);
-              return (
-                <div key={section.id} className="pt-3 mt-2 border-t border-border space-y-1">
-                  <button
-                    type="button"
-                    onClick={() => toggleSection(section.id)}
-                    aria-expanded={sectionOpen}
-                    className={cn(
-                      'w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all',
-                      sectionActive
-                        ? 'bg-accent text-accent-foreground'
-                        : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                    )}
-                  >
-                    <section.icon size={20} />
-                    <span className="flex-1 text-start">{section.label[lang]}</span>
-                    <ChevronDown
-                      size={16}
-                      className={cn('transition-transform duration-200', sectionOpen && 'rotate-180')}
-                    />
-                  </button>
-
-                  <div
-                    inert={!sectionOpen}
-                    className={cn(
-                      'grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none',
-                      sectionOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
-                    )}
-                  >
-                    <div className="min-h-0 overflow-hidden">
-                      {section.groups ? (
-                        <div className="mt-1 ms-2 space-y-1 border-s border-border ps-2">
-                          {section.groups.map((group) => {
-                            const groupItems = group.items.filter(canSeeItem);
-                            if (groupItems.length === 0) return null;
-                            const groupKey = `${section.id}/${group.id}`;
-                            const groupOpen = openSections.has(groupKey);
-                            const groupActive = groupItems.some((item) =>
-                              isNavItemActive(pathname, item)
-                            );
-                            const GroupIcon = group.icon;
-                            return (
-                              <div key={group.id} className="space-y-1">
-                                <button
-                                  type="button"
-                                  onClick={() => toggleSection(groupKey)}
-                                  aria-expanded={groupOpen}
-                                  className={cn(
-                                    'w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-semibold transition-all',
-                                    groupActive
-                                      ? 'bg-muted/70 text-foreground'
-                                      : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                                  )}
-                                >
-                                  {GroupIcon ? <GroupIcon size={16} className="shrink-0" /> : null}
-                                  <span className="flex-1 text-start">{group.label[lang]}</span>
-                                  <ChevronDown
-                                    size={14}
-                                    className={cn(
-                                      'shrink-0 transition-transform duration-200',
-                                      groupOpen && 'rotate-180'
-                                    )}
-                                  />
-                                </button>
-
-                                <div
-                                  inert={!groupOpen}
-                                  className={cn(
-                                    'grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none',
-                                    groupOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
-                                  )}
-                                >
-                                  <div className="min-h-0 overflow-hidden">
-                                    <div className="mt-1 ms-2 space-y-1 border-s border-border ps-2">
-                                      {groupItems.map((item) => renderNavLink(item))}
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      ) : (
-                        <div className="mt-1 ms-2 space-y-1 border-s border-border ps-2">
-                          {items.map((item) => renderNavLink(item))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </nav>
-        </div>
+        <SidebarNavBody
+          collapsed={desktopCollapsed}
+          role={role}
+          query={query}
+          setQuery={setQuery}
+        />
       </aside>
+
+      {mobileOpen && (
+        <>
+          <button
+            type="button"
+            aria-label="Close navigation overlay"
+            className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+            onClick={() => setMobileOpen(false)}
+          />
+          <aside
+            className={cn(
+              'pointer-events-auto fixed bottom-3 top-3 z-40 w-[300px] overflow-hidden rounded-2xl border border-border/80 bg-card text-foreground shadow-xl lg:hidden',
+              isRTL ? 'right-3' : 'left-3'
+            )}
+          >
+            <SidebarNavBody
+              collapsed={false}
+              role={role}
+              query={query}
+              setQuery={setQuery}
+              onNavigate={() => setMobileOpen(false)}
+            />
+          </aside>
+        </>
+      )}
     </>
   );
 }

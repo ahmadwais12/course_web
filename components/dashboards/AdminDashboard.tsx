@@ -109,11 +109,11 @@ const MIX_CONFIG = {
 } satisfies ChartConfig;
 
 const METHOD_CONFIG = {
-  completed: { label: 'Completed', color: 'var(--chart-4)' },
-  pending: { label: 'Pending', color: 'var(--chart-5)' },
-  failed: { label: 'Failed', color: '#c6a2ed' },
+  completed: { label: 'Completed', color: 'var(--brand)' },
+  pending: { label: 'Pending', color: 'var(--chart-2)' },
+  failed: { label: 'Failed', color: '#64748b' },
   refunded: { label: 'Refunded', color: '#91a0b0' },
-  voided: { label: 'Voided', color: 'var(--chart-2)' },
+  voided: { label: 'Voided', color: 'var(--chart-3)' },
 } satisfies ChartConfig;
 
 const COURSE_CONFIG = {
@@ -231,8 +231,8 @@ export default function AdminDashboard({ stats }: { stats: DashboardData | null 
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader
-        title="General Dashboard"
-        description={`All system data — students, staff, finance, support, and businesses${filters.city ? ` · ${filters.city}` : ''}`}
+        title="General overview"
+        description={`Students, staff, finance, support, and campuses${filters.city ? ` · ${filters.city}` : ''}`}
         pill={loadError ? 'API UNAVAILABLE' : loading ? 'LOADING…' : 'LIVE DATA'}
         pillTone={loadError ? 'offline' : loading ? 'neutral' : 'live'}
         actions={
@@ -259,7 +259,11 @@ export default function AdminDashboard({ stats }: { stats: DashboardData | null 
             <ErrorBanner message={`Could not refresh dashboard data. Showing the last successful response. ${loadError}`} />
           )}
 
-          <SectionPanel title="Filters" description="Date range, city, and payment slices.">
+          <SectionPanel
+            title="Filters"
+            description="Narrow the snapshot by date, city, and payment slice."
+            className="border-[color-mix(in_srgb,var(--brand)_16%,var(--border))]"
+          >
             <div className="space-y-4">
               <DateFilterBar
                 from={filters.from}
@@ -309,19 +313,29 @@ export default function AdminDashboard({ stats }: { stats: DashboardData | null 
             </div>
           </SectionPanel>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6">
-            <StatCard label="Students" value={dash.students ?? 0} hint={filters.city || 'All campuses'} />
-            <StatCard accent="blue" label="Courses" value={dash.courses ?? 0} hint="Catalog" />
-            <StatCard accent="purple" label="Staff" value={dash.staff ?? 0} hint="Teachers" />
-            <StatCard accent="green" label="Revenue" value={`$${Number(dash.revenue || 0).toLocaleString()}`} hint="Completed" />
-            <StatCard accent="gold" label="Pending pay" value={statuses.pending || 0} hint="Payments" />
-            <StatCard accent="gold" label="Attention" value={dash.attention_total || 0} hint="Follow-up" />
-            <StatCard accent="blue" label="Businesses" value={dash.system?.businesses ?? 0} hint="Central tenants" />
-            <StatCard accent="purple" label="Branches" value={dash.system?.branches ?? 0} hint="Locations" />
-            <StatCard accent="green" label="Users" value={dash.system?.users ?? 0} hint="Accounts" />
-            <StatCard accent="gold" label="Tickets" value={dash.system?.tickets ?? 0} hint="Support" />
-            <StatCard accent="blue" label="Classes" value={dash.system?.classes ?? 0} hint="Timetable" />
-            <StatCard accent="purple" label="Leaves" value={dash.system?.leaves ?? 0} hint="HR leave" />
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="m-0 text-sm font-semibold text-[var(--brand-foreground)] dark:text-[var(--brand)]">
+                Key figures
+              </h2>
+              <span className="text-[11px] text-muted-foreground">
+                {dash.period?.from || '—'} → {dash.period?.to || '—'}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6">
+              <StatCard accent="blue" label="Students" value={dash.students ?? 0} hint={filters.city || 'All campuses'} />
+              <StatCard accent="blue" label="Courses" value={dash.courses ?? 0} hint="Catalog" />
+              <StatCard accent="blue" label="Staff" value={dash.staff ?? 0} hint="Teachers & employees" />
+              <StatCard accent="blue" label="Revenue" value={`$${Number(dash.revenue || 0).toLocaleString()}`} hint="Completed" />
+              <StatCard accent="blue" label="Pending pay" value={statuses.pending || 0} hint="Payments" />
+              <StatCard accent="blue" label="Attention" value={dash.attention_total || 0} hint="Follow-up" />
+              <StatCard accent="blue" label="Businesses" value={dash.system?.businesses ?? 0} hint="Central tenants" />
+              <StatCard accent="blue" label="Branches" value={dash.system?.branches ?? 0} hint="Locations" />
+              <StatCard accent="blue" label="Users" value={dash.system?.users ?? 0} hint="Accounts" />
+              <StatCard accent="blue" label="Tickets" value={dash.system?.tickets ?? 0} hint="Support" />
+              <StatCard accent="blue" label="Classes" value={dash.system?.classes ?? 0} hint="Timetable" />
+              <StatCard accent="blue" label="Leaves" value={dash.system?.leaves ?? 0} hint="HR leave" />
+            </div>
           </div>
 
           <div className="grid gap-4 lg:grid-cols-3">

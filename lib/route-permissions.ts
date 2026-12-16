@@ -117,6 +117,8 @@ const PREFIX_ROUTE_MODULE: Array<{ prefix: string; module: string }> = [
   { prefix: '/inventory/projects', module: 'projects' },
   { prefix: '/inventory/verification', module: 'verification' },
   { prefix: '/inventory/warehouses', module: 'warehouses' },
+  { prefix: '/inventory/stock-cards', module: 'inventory_items' },
+  { prefix: '/inventory/asset-id-cards', module: 'assets' },
   { prefix: '/inventory/stock-in', module: 'stock_in' },
   { prefix: '/inventory/stock-out', module: 'stock_out' },
   { prefix: '/inventory/transfers', module: 'stock_transfers' },

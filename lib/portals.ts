@@ -1,4 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
+import { isPlatformRole } from '@/lib/platform-access';
 import {
   Award,
   BadgeCheck,
@@ -455,16 +456,18 @@ export function portalHomeForRole(role: string | null | undefined): string {
 
 /**
  * Portals listed in the main sidebar. Students/guardians see only their own
- * portal; teachers see teacher + employee + leave. Every other staff account
- * (including CEO and Super Admin) can open all portals (each portal scopes
- * data to the signed-in user, so an unlinked portal simply shows an empty state).
+ * portal; teachers see teacher + employee + leave. Platform admins (CEO,
+ * Super Admin) see every portal by default. Other staff accounts keep the
+ * existing staff portal access (each portal scopes data to the signed-in user,
+ * so an unlinked portal simply shows an empty state).
  */
 export function portalsForNav(role: string | null | undefined): PortalId[] {
   if (!role) return [];
+  if (isPlatformRole(role)) return ['student', 'guardian', 'teacher', 'employee', 'leave'];
   if (role === 'student') return ['student', 'leave'];
   if (role === 'guardian' || role === 'parent') return ['guardian'];
   if (role === 'teacher') return ['teacher', 'employee', 'leave'];
-  return ['student', 'guardian', 'teacher', 'employee', 'leave'];
+  return ['student', 'teacher', 'employee', 'leave'];
 }
 
 export function canOpenPortal(

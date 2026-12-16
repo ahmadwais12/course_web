@@ -19,7 +19,7 @@ import { APP_NAME } from '@/lib/branding';
 import { useLanguage } from '@/context/LanguageContext';
 import { toast } from '@/components/ui/Toast';
 import { cn } from '@/lib/utils';
-import { BrandLoader, Dropdown, ErrorBanner, InputField, PasswordField, PortButton } from '@/components/ports';
+import { PageLoader, Dropdown, ErrorBanner, InputField, PasswordField, PortButton } from '@/components/ports';
 
 type AuthMode = 'login' | 'signup';
 type SignupRole = 'superadmin' | 'admin';
@@ -194,7 +194,7 @@ export default function LoginPage() {
         className="min-h-screen flex items-center justify-center bg-background text-foreground"
         suppressHydrationWarning
       >
-        <BrandLoader label="Loading…" />
+        <PageLoader label="Loading…" />
       </div>
     );
   }

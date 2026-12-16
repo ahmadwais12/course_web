@@ -1145,9 +1145,19 @@ export const PRIVATE_APP_PAGES = [
     description: 'Generate printable QR labels for assets and inventory items and download them as a ZIP.',
   },
   {
+    path: '/inventory/asset-id-cards',
+    title: 'Asset ID Cards',
+    description: 'Print Asset Identification cards with QR codes, custom size, cards per row, PDF and Word export.',
+  },
+  {
     path: '/inventory/stock-balances',
     title: 'Stock Balances',
     description: 'On-hand quantity and stock value by item with low-stock highlighting.',
+  },
+  {
+    path: '/inventory/stock-cards',
+    title: 'Stock Cards',
+    description: 'Printable logistic stock cards with item details, movements, and running balance.',
   },
   {
     path: '/inventory/scans',

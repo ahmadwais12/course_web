@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import DashboardLayout from '@/components/DashboardLayout';
 import { createClient } from '@/lib/supabase/client';
 import { DataRefreshProvider } from '@/context/DataRefreshContext';
-import BrandLoader from '@/components/ports/BrandLoader';
+import PageLoader from '@/components/ports/PageLoader';
 import { useRouter } from 'next/navigation';
 import { invalidateClientCache } from '@/lib/client-fetch-cache';
 
@@ -139,7 +139,7 @@ export default function DashboardAuthShell({
   if (authed === false) {
     return (
       <div className="emis-shell flex min-h-screen items-center justify-center bg-background">
-        <BrandLoader className="animate-fade-in" label="Redirecting…" />
+        <PageLoader className="animate-fade-in" label="Redirecting…" />
       </div>
     );
   }

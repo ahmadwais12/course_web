@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeftRight, Copy, Download, Eye, Image as ImageIcon } from 'lucide-react';
+import { ArrowLeftRight, Copy, Download, Eye, Image as ImageIcon, Printer } from 'lucide-react';
 import {
   ConfirmDialog,
   DetailDialog,
@@ -19,7 +19,9 @@ import {
   StatusChip,
   TextAreaField,
 } from '@/components/ports';
+import BrandedActionButton from '@/components/inventory/BrandedActionButton';
 import { toast } from '@/components/ui/Toast';
+import { useInventoryBranding } from '@/hooks/useInventoryBranding';
 import { useListQuery } from '@/hooks/useListQuery';
 import { downloadCsv } from '@/lib/csv';
 import { formatNumber, parseAmount } from '@/lib/format';
@@ -65,6 +67,7 @@ const empty = {
 
 export default function ItemsPage() {
   const router = useRouter();
+  const { brand } = useInventoryBranding();
   const [items, setItems] = useState<Item[]>([]);
   const [units, setUnits] = useState<Unit[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -266,6 +269,13 @@ export default function ItemsPage() {
         primaryAction={{ label: 'New item', onClick: startCreate }}
         secondaryActions={
           <>
+            <BrandedActionButton
+              brand={brand}
+              label="Stock cards"
+              onClick={() => router.push('/inventory/stock-cards')}
+            >
+              <Printer size={16} />
+            </BrandedActionButton>
             <PortButton onClick={exportItems} disabled={loading || list.total === 0}>
               <Download size={16} /> Items report
             </PortButton>
@@ -382,6 +392,13 @@ export default function ItemsPage() {
                       label: 'Transactions',
                       icon: <ArrowLeftRight size={16} />,
                       onClick: () => router.push(`/inventory/items/${(row as Item).id}/transactions`),
+                    },
+                    {
+                      key: 'stock-card',
+                      label: 'Stock card',
+                      icon: <Printer size={16} />,
+                      onClick: () =>
+                        router.push(`/inventory/stock-cards?item=${encodeURIComponent((row as Item).id)}`),
                     },
                   ]}
                   onEdit={() => startEdit(row as Item)}

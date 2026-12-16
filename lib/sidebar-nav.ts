@@ -228,6 +228,15 @@ const inventoryGroups: SidebarGroup[] = [
         icon: FolderKanban,
         label: { en: 'Projects', dr: 'پروژه‌ها', ps: 'پروژې' },
       },
+      {
+        href: '/inventory/asset-id-cards',
+        icon: QrCode,
+        label: {
+          en: 'Asset ID Cards',
+          dr: 'کارت شناسایی دارایی',
+          ps: 'د شتمنۍ پېژندنې کارت',
+        },
+      },
     ],
   },
   {
@@ -485,6 +494,11 @@ const inventoryGroups: SidebarGroup[] = [
         label: { en: 'Stock Balances', dr: 'موجودی انبار', ps: 'د توکو موجودي' },
       },
       {
+        href: '/inventory/stock-cards',
+        icon: ClipboardCheck,
+        label: { en: 'Stock Cards', dr: 'کارت موجودی', ps: 'د توکو کارت' },
+      },
+      {
         href: '/inventory/scans',
         icon: QrCode,
         label: { en: 'Scan & Field Work', dr: 'اسکن و کار میدانی', ps: 'سکن او ساحوي کار' },
@@ -581,11 +595,11 @@ const inventoryGroups: SidebarGroup[] = [
   },
 ];
 
-export const SIDEBAR_SECTIONS: SidebarSection[] = [
+const organizationGroups: SidebarGroup[] = [
   {
-    id: 'organization',
+    id: 'org-business',
     icon: Building2,
-    label: { en: 'Organization', dr: 'سازمان', ps: 'سازمان' },
+    label: { en: 'Business', dr: 'کسب‌وکار', ps: 'سوداګري' },
     items: [
       {
         href: '/business',
@@ -603,6 +617,18 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
         icon: GitBranch,
         label: { en: 'Branches', dr: 'شعبه‌ها', ps: 'څانګې' },
       },
+      {
+        href: '/ports/business-types',
+        icon: FolderTree,
+        label: { en: 'Business Types', dr: 'انواع کسب‌وکار', ps: 'د سوداګرۍ ډولونه' },
+      },
+    ],
+  },
+  {
+    id: 'org-structure',
+    icon: Network,
+    label: { en: 'Structure', dr: 'ساختار', ps: 'جوړښت' },
+    items: [
       departments,
       {
         href: '/organization/academic-years',
@@ -616,6 +642,17 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
         label: { en: 'Terms / Semesters', dr: 'ترم‌ها / سمسترها', ps: 'ترمونه / سمسټرونه' },
         description: 'Split each academic year into terms or semesters with start and end dates.',
       },
+    ],
+  },
+];
+
+/** Shown at the bottom of the sidebar, after all other sections. */
+const settingsGroups: SidebarGroup[] = [
+  {
+    id: 'app-settings',
+    icon: Settings,
+    label: { en: 'Settings', dr: 'تنظیمات', ps: 'ترتیبات' },
+    items: [
       {
         href: '/settings',
         icon: Settings,
@@ -627,22 +664,30 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
         label: { en: 'AI Settings', dr: 'تنظیمات هوش مصنوعی', ps: 'د مصنوعي ځيرکتيا ترتیبات' },
         requires: 'aiOrgAdmin',
       },
-      {
-        href: '/ports/business-types',
-        icon: FolderTree,
-        label: { en: 'Business Types', dr: 'انواع کسب‌وکار', ps: 'د سوداګرۍ ډولونه' },
-      },
     ],
   },
+];
+
+const academicGroups: SidebarGroup[] = [
   {
-    id: 'academic',
-    icon: GraduationCap,
-    label: { en: 'Academic', dr: 'تعلیمی', ps: 'تعلیمي' },
+    id: 'academic-curriculum',
+    icon: BookOpen,
+    label: { en: 'Curriculum', dr: 'برنامه درسی', ps: 'درسي پروګرام' },
     items: [
       {
         href: '/courses',
         icon: BookOpen,
         label: { en: 'Programs / Courses', dr: 'برنامه‌ها / کورس‌ها', ps: 'پروګرامونه / کورسونه' },
+      },
+      {
+        href: '/ports/programs',
+        icon: SlidersHorizontal,
+        label: { en: 'Program Setup', dr: 'تنظیم برنامه‌ها', ps: 'د پروګرام تنظیم' },
+      },
+      {
+        href: '/ports/durations',
+        icon: Timer,
+        label: { en: 'Durations', dr: 'مدت‌ها', ps: 'مودې' },
       },
       {
         href: '/academic/subjects',
@@ -655,6 +700,13 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
         icon: Layers,
         label: { en: 'Levels / Grades', dr: 'سطوح / درجه‌ها', ps: 'کچې / درجې' },
       },
+    ],
+  },
+  {
+    id: 'academic-classes',
+    icon: School,
+    label: { en: 'Classes & Rooms', dr: 'صنوف و اتاق‌ها', ps: 'ټولګي او خونې' },
+    items: [
       {
         href: '/classes',
         icon: School,
@@ -677,6 +729,13 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
         label: { en: 'Timetable', dr: 'تقسیم اوقات', ps: 'مهالوېش' },
         description: 'Build weekly class timetables by teacher, classroom, and section.',
       },
+    ],
+  },
+  {
+    id: 'academic-people',
+    icon: Users,
+    label: { en: 'People', dr: 'افراد', ps: 'خلک' },
+    items: [
       {
         href: '/academic/teachers',
         icon: Presentation,
@@ -700,6 +759,13 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
         icon: CalendarCheck,
         label: { en: 'Attendance', dr: 'حاضری', ps: 'حاضري' },
       },
+    ],
+  },
+  {
+    id: 'academic-assessment',
+    icon: ClipboardList,
+    label: { en: 'Assessment', dr: 'ارزیابی', ps: 'ارزونه' },
+    items: [
       {
         href: '/academic/exams',
         icon: FileSignature,
@@ -717,16 +783,13 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
         label: { en: 'Certificates', dr: 'شهادت‌نامه‌ها', ps: 'سندونه' },
         description: 'Design and issue completion certificates to students.',
       },
-      {
-        href: '/ports/programs',
-        icon: SlidersHorizontal,
-        label: { en: 'Program Setup', dr: 'تنظیم برنامه‌ها', ps: 'د پروګرام تنظیم' },
-      },
-      {
-        href: '/ports/durations',
-        icon: Timer,
-        label: { en: 'Durations', dr: 'مدت‌ها', ps: 'مودې' },
-      },
+    ],
+  },
+  {
+    id: 'academic-library',
+    icon: BookMarked,
+    label: { en: 'Library', dr: 'کتابخانه', ps: 'کتابتون' },
+    items: [
       {
         href: '/books',
         icon: BookMarked,
@@ -734,10 +797,13 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
       },
     ],
   },
+];
+
+const admissionsGroups: SidebarGroup[] = [
   {
-    id: 'admissions',
-    icon: UserPlus,
-    label: { en: 'Admissions', dr: 'پذیرش', ps: 'داخلې' },
+    id: 'admissions-intake',
+    icon: FileInput,
+    label: { en: 'Applications', dr: 'درخواست‌ها', ps: 'غوښتنلیکونه' },
     items: [
       {
         href: '/admissions/applications',
@@ -752,16 +818,23 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
         exact: true,
       },
       {
-        href: '/admissions/enrollment',
-        icon: ClipboardCheck,
-        label: { en: 'Student Enrollment', dr: 'ثبت‌نام شاگردان', ps: 'د زده‌کوونکو نوم‌لیکنه' },
-        description: 'Convert accepted applications into enrolled students.',
-      },
-      {
         href: '/admissions/waiting-list',
         icon: Hourglass,
         label: { en: 'Waiting List', dr: 'لست انتظار', ps: 'د انتظار لست' },
         description: 'Track applicants waiting for an open seat in a program or class.',
+      },
+    ],
+  },
+  {
+    id: 'admissions-placement',
+    icon: ClipboardCheck,
+    label: { en: 'Enrollment & Transfers', dr: 'ثبت‌نام و انتقالات', ps: 'نوم‌لیکنه او لېږدونه' },
+    items: [
+      {
+        href: '/admissions/enrollment',
+        icon: ClipboardCheck,
+        label: { en: 'Student Enrollment', dr: 'ثبت‌نام شاگردان', ps: 'د زده‌کوونکو نوم‌لیکنه' },
+        description: 'Convert accepted applications into enrolled students.',
       },
       {
         href: '/admissions/transfers',
@@ -771,10 +844,13 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
       },
     ],
   },
+];
+
+const financeGroups: SidebarGroup[] = [
   {
-    id: 'finance',
-    icon: Landmark,
-    label: { en: 'Finance', dr: 'مالی', ps: 'مالي' },
+    id: 'finance-fees',
+    icon: Receipt,
+    label: { en: 'Fees & Payments', dr: 'فیس و پرداخت', ps: 'فیس او تادیات' },
     items: [
       {
         href: '/finance/fee-structures',
@@ -794,28 +870,35 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
         label: { en: 'Payments', dr: 'پرداخت‌ها', ps: 'تادیات' },
       },
       {
-        href: '/finance/expenses',
-        icon: TrendingDown,
-        label: { en: 'Expenses', dr: 'مصارف', ps: 'لګښتونه' },
-        description: 'Record and categorize institute expenses.',
-      },
-      {
-        href: '/finance/assets-inventory',
-        icon: Boxes,
-        label: { en: 'Assets & Inventory', dr: 'دارایی‌ها و انبار', ps: 'شتمنۍ او ګدام' },
-        description: 'Fixed-asset valuation, depreciation, stock value, and purchase commitments.',
-      },
-      {
         href: '/finance/income',
         icon: TrendingUp,
         label: { en: 'Income', dr: 'عواید', ps: 'عواید' },
         description: 'Record income from fees and other revenue sources.',
       },
       {
+        href: '/finance/expenses',
+        icon: TrendingDown,
+        label: { en: 'Expenses', dr: 'مصارف', ps: 'لګښتونه' },
+        description: 'Record and categorize institute expenses.',
+      },
+    ],
+  },
+  {
+    id: 'finance-accounting',
+    icon: BookMarked,
+    label: { en: 'Accounting', dr: 'حسابداری', ps: 'محاسبه' },
+    items: [
+      {
         href: '/finance/accounts',
         icon: Wallet,
         label: { en: 'Accounts', dr: 'حساب‌ها', ps: 'حسابونه' },
         description: 'Manage cash, bank, and ledger accounts with running balances.',
+      },
+      {
+        href: '/finance/chart-of-accounts',
+        icon: FolderTree,
+        label: { en: 'Chart of Accounts', dr: 'جدول حساب‌ها', ps: 'د حسابونو چارټ' },
+        description: 'Organize accounts into assets, liabilities, equity, income, and expenses.',
       },
       {
         href: '/finance/vouchers',
@@ -824,29 +907,71 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
         description: 'Create payment, receipt, and journal vouchers.',
       },
       {
+        href: '/finance/general-ledger',
+        icon: BookMarked,
+        label: { en: 'General Ledger', dr: 'دفتر کل', ps: 'عمومي لیجر' },
+        description: 'Trace posted debits and credits to their source vouchers.',
+      },
+      {
+        href: '/finance/opening-balances',
+        icon: Banknote,
+        label: { en: 'Opening Balances', dr: 'مانده‌های افتتاحیه', ps: 'د پیل بیلانسونه' },
+        description: 'Review opening entries against the approved trial balance.',
+      },
+      {
         href: '/finance/exchange-rates',
         icon: ArrowLeftRight,
         label: { en: 'Currencies & Exchange Rates', dr: 'ارزها و نرخ تبادله', ps: 'اسعار او د تبادلې نرخونه' },
         description: 'Manage tenant currency pairs and effective-dated exchange rates.',
       },
-      {
-        href: '/finance/chart-of-accounts',
-        icon: FolderTree,
-        label: { en: 'Chart of Accounts', dr: 'جدول حساب‌ها', ps: 'د حسابونو چارټ' },
-        description: 'Organize accounts into assets, liabilities, equity, income, and expenses.',
-      },
-      { href: '/finance/general-ledger', icon: BookMarked, label: { en: 'General Ledger', dr: 'دفتر کل', ps: 'عمومي لیجر' }, description: 'Trace posted debits and credits to their source vouchers.' },
-      { href: '/finance/opening-balances', icon: Banknote, label: { en: 'Opening Balances', dr: 'مانده‌های افتتاحیه', ps: 'د پیل بیلانسونه' }, description: 'Review opening entries against the approved trial balance.' },
-      { href: '/finance/fiscal-years', icon: CalendarRange, label: { en: 'Fiscal Years', dr: 'سال‌های مالی', ps: 'مالي کلونه' }, description: 'Set accounting year dates and reporting periods.' },
-      { href: '/finance/fiscal-year-closing', icon: FileSignature, label: { en: 'Fiscal Year Closing', dr: 'بستن سال مالی', ps: 'د مالي کال بندول' }, description: 'Review ledger readiness for year-end closing.' },
-      { href: '/finance/reports', icon: BarChart3, label: { en: 'Accounting Reports', dr: 'گزارش‌های حسابداری', ps: 'د محاسبې راپورونه' }, description: 'Review trial balance, income and expense, and balance sheet.' },
-      { ...financeReports, label: { en: 'Financial Reports', dr: 'گزارشات مالی', ps: 'مالي راپورونه' } },
     ],
   },
   {
-    id: 'hr',
-    icon: Briefcase,
-    label: { en: 'HR', dr: 'منابع بشری', ps: 'بشري منابع' },
+    id: 'finance-period',
+    icon: CalendarRange,
+    label: { en: 'Fiscal Period', dr: 'دوره مالی', ps: 'مالي دوره' },
+    items: [
+      {
+        href: '/finance/fiscal-years',
+        icon: CalendarRange,
+        label: { en: 'Fiscal Years', dr: 'سال‌های مالی', ps: 'مالي کلونه' },
+        description: 'Set accounting year dates and reporting periods.',
+      },
+      {
+        href: '/finance/fiscal-year-closing',
+        icon: FileSignature,
+        label: { en: 'Fiscal Year Closing', dr: 'بستن سال مالی', ps: 'د مالي کال بندول' },
+        description: 'Review ledger readiness for year-end closing.',
+      },
+      {
+        href: '/finance/assets-inventory',
+        icon: Boxes,
+        label: { en: 'Assets & Inventory', dr: 'دارایی‌ها و انبار', ps: 'شتمنۍ او ګدام' },
+        description: 'Fixed-asset valuation, depreciation, stock value, and purchase commitments.',
+      },
+    ],
+  },
+  {
+    id: 'finance-reports',
+    icon: BarChart3,
+    label: { en: 'Finance Reports', dr: 'گزارشات مالی', ps: 'مالي راپورونه' },
+    items: [
+      {
+        href: '/finance/reports',
+        icon: BarChart3,
+        label: { en: 'Accounting Reports', dr: 'گزارش‌های حسابداری', ps: 'د محاسبې راپورونه' },
+        description: 'Review trial balance, income and expense, and balance sheet.',
+      },
+      { ...financeReports, label: { en: 'Financial Reports', dr: 'گزارشات مالی', ps: 'مالي راپورونه' } },
+    ],
+  },
+];
+
+const hrGroups: SidebarGroup[] = [
+  {
+    id: 'hr-staff',
+    icon: UserSearch,
+    label: { en: 'Staff', dr: 'کارمندان', ps: 'کارکوونکي' },
     items: [
       {
         href: '/hr/staff',
@@ -867,6 +992,18 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
         description: 'Track employee contracts, terms, and renewal dates.',
       },
       {
+        href: '/hr/recruitment',
+        icon: UserPlus,
+        label: { en: 'Recruitment', dr: 'استخدام', ps: 'استخدام' },
+      },
+    ],
+  },
+  {
+    id: 'hr-time',
+    icon: CalendarCheck,
+    label: { en: 'Attendance & Leave', dr: 'حاضری و رخصتی', ps: 'حاضري او رخصتي' },
+    items: [
+      {
         href: '/hr/attendance',
         icon: CalendarCheck,
         label: { en: 'Attendance', dr: 'حاضری', ps: 'حاضري' },
@@ -876,6 +1013,13 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
         icon: CalendarOff,
         label: { en: 'Leave', dr: 'رخصتی', ps: 'رخصتي' },
       },
+    ],
+  },
+  {
+    id: 'hr-pay',
+    icon: Banknote,
+    label: { en: 'Payroll', dr: 'معاشات', ps: 'معاشونه' },
+    items: [
       {
         href: '/hr/payroll',
         icon: Banknote,
@@ -889,28 +1033,19 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
       },
       hrReports,
       {
-        href: '/hr/recruitment',
-        icon: UserPlus,
-        label: { en: 'Recruitment', dr: 'استخدام', ps: 'استخدام' },
-      },
-      {
         href: '/compliance',
         icon: BadgeCheck,
         label: { en: 'Compliance', dr: 'تطبیق', ps: 'تطبیق' },
       },
     ],
   },
+];
+
+const communicationGroups: SidebarGroup[] = [
   {
-    id: 'inventory',
-    icon: Boxes,
-    label: { en: 'Inventory Management', dr: 'مدیریت انبار', ps: 'د ګدام مدیریت' },
-    items: inventoryGroups.flatMap((group) => group.items),
-    groups: inventoryGroups,
-  },
-  {
-    id: 'communication',
-    icon: MessagesSquare,
-    label: { en: 'Communication', dr: 'ارتباطات', ps: 'اړیکې' },
+    id: 'comm-broadcast',
+    icon: Megaphone,
+    label: { en: 'Broadcast', dr: 'اطلاع‌رسانی', ps: 'خبرتیا' },
     items: [
       {
         href: '/communication/announcements',
@@ -937,6 +1072,18 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
         icon: MessagesSquare,
         label: { en: 'Messages', dr: 'پیام‌ها', ps: 'پیغامونه' },
       },
+      {
+        href: '/ports/messaging-types',
+        icon: MessageSquarePlus,
+        label: { en: 'Messaging Types', dr: 'انواع پیام‌رسانی', ps: 'د پیغام ډولونه' },
+      },
+    ],
+  },
+  {
+    id: 'comm-support',
+    icon: Headphones,
+    label: { en: 'Support', dr: 'پشتیبانی', ps: 'ملاتړ' },
+    items: [
       {
         href: '/support',
         icon: Headphones,
@@ -968,17 +1115,15 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
         icon: MessageSquare,
         label: { en: 'Feedback', dr: 'بازخورد', ps: 'فیډبیک' },
       },
-      {
-        href: '/ports/messaging-types',
-        icon: MessageSquarePlus,
-        label: { en: 'Messaging Types', dr: 'انواع پیام‌رسانی', ps: 'د پیغام ډولونه' },
-      },
     ],
   },
+];
+
+const reportsGroups: SidebarGroup[] = [
   {
-    id: 'reports',
-    icon: BarChart3,
-    label: { en: 'Reports', dr: 'گزارشات', ps: 'راپورونه' },
+    id: 'reports-academic',
+    icon: GraduationCap,
+    label: { en: 'Academic', dr: 'تعلیمی', ps: 'تعلیمي' },
     items: [
       {
         href: '/reports/academic',
@@ -993,10 +1138,10 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
         description: 'Student enrollment, profile, and progress reports.',
       },
       {
-        href: '/analytics/branches',
-        icon: Activity,
-        label: { en: 'Branch Analytics', dr: 'تحلیل شعبه‌ها', ps: 'د څانګو تحلیل' },
-        description: 'Branch KPIs, enrollment trends, book stats, and comparisons.',
+        href: '/reports/attendance',
+        icon: CalendarCheck,
+        label: { en: 'Attendance Reports', dr: 'گزارشات حاضری', ps: 'د حاضرۍ راپورونه' },
+        description: 'Daily, monthly, and per-class attendance reports.',
       },
       {
         href: '/analytics/enrollment',
@@ -1004,15 +1149,29 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
         label: { en: 'Enrollment Analytics', dr: 'تحلیل ثبت‌نام', ps: 'د نوم‌لیکنې تحلیل' },
         description: 'Enrollment trends by month, day, season, branch, and academic entities.',
       },
+    ],
+  },
+  {
+    id: 'reports-ops',
+    icon: LineChart,
+    label: { en: 'Operations', dr: 'عملیات', ps: 'عملیات' },
+    items: [
       {
-        href: '/reports/attendance',
-        icon: CalendarCheck,
-        label: { en: 'Attendance Reports', dr: 'گزارشات حاضری', ps: 'د حاضرۍ راپورونه' },
-        description: 'Daily, monthly, and per-class attendance reports.',
+        href: '/analytics/branches',
+        icon: Activity,
+        label: { en: 'Branch Analytics', dr: 'تحلیل شعبه‌ها', ps: 'د څانګو تحلیل' },
+        description: 'Branch KPIs, enrollment trends, book stats, and comparisons.',
       },
       financeReports,
       hrReports,
       inventoryReports,
+    ],
+  },
+  {
+    id: 'reports-all',
+    icon: FileText,
+    label: { en: 'All Reports', dr: 'همه گزارشات', ps: 'ټول راپورونه' },
+    items: [
       {
         href: '/reports',
         icon: FileText,
@@ -1028,10 +1187,13 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
       },
     ],
   },
+];
+
+const usersSecurityGroups: SidebarGroup[] = [
   {
-    id: 'users-security',
-    icon: UserCog,
-    label: { en: 'Users & Security', dr: 'کاربران و امنیت', ps: 'کاروونکي او امنیت' },
+    id: 'users-accounts',
+    icon: Users,
+    label: { en: 'Accounts', dr: 'حساب‌ها', ps: 'حسابونه' },
     items: [
       {
         href: '/users',
@@ -1051,6 +1213,18 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
         description: 'Create module permissions. Assign them to roles from Roles.',
       },
       {
+        href: '/users/deletion-requests',
+        icon: UserX,
+        label: { en: 'Deletion Requests', dr: 'درخواست‌های حذف حساب', ps: 'د حساب د ړنګولو غوښتنې' },
+      },
+    ],
+  },
+  {
+    id: 'users-audit',
+    icon: ScrollText,
+    label: { en: 'Audit', dr: 'بازرسی', ps: 'بررسۍ' },
+    items: [
+      {
         href: '/logs',
         icon: ScrollText,
         label: { en: 'Activity Logs', dr: 'گزارش فعالیت‌ها', ps: 'د فعالیتونو لوګونه' },
@@ -1060,11 +1234,6 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
         icon: History,
         label: { en: 'Login History', dr: 'تاریخچه ورود', ps: 'د ننوتلو تاریخچه' },
         description: 'Review sign-in history by user, device, and IP address.',
-      },
-      {
-        href: '/users/deletion-requests',
-        icon: UserX,
-        label: { en: 'Deletion Requests', dr: 'درخواست‌های حذف حساب', ps: 'د حساب د ړنګولو غوښتنې' },
       },
       {
         href: '/observers/directory',
@@ -1079,10 +1248,13 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
       },
     ],
   },
+];
+
+const systemGroups: SidebarGroup[] = [
   {
-    id: 'system',
-    icon: Cog,
-    label: { en: 'System', dr: 'سیستم', ps: 'سیسټم' },
+    id: 'system-general',
+    icon: Settings,
+    label: { en: 'General', dr: 'عمومی', ps: 'عمومي' },
     items: [
       {
         href: '/system/general',
@@ -1109,6 +1281,18 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
         description: 'Enable interface languages and manage translations.',
       },
       {
+        href: '/ports/plans',
+        icon: Gem,
+        label: { en: 'Subscription / Plan', dr: 'اشتراک / پلان', ps: 'ګډون / پلان' },
+      },
+    ],
+  },
+  {
+    id: 'system-modules',
+    icon: SlidersHorizontal,
+    label: { en: 'Module Settings', dr: 'تنظیمات ماژول', ps: 'د ماډل ترتیبات' },
+    items: [
+      {
         href: '/system/academic',
         icon: GraduationCap,
         label: { en: 'Academic Settings', dr: 'تنظیمات تعلیمی', ps: 'تعلیمي ترتیبات' },
@@ -1129,14 +1313,16 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
       {
         href: '/system/session-management',
         icon: KeyRound,
-        label: { en: 'Session Management', dr: 'Ø¯ Ù†ÙˆØ¨Øª Ù…Ø¯ÛŒØ±ÛŒØª', ps: 'Ø¯ Ø³ÛŒØ´Ù† Ù…Ø¯ÛŒØ±ÛŒØª' },
+        label: { en: 'Session Management', dr: 'مدیریت نشست', ps: 'د ناستې مدیریت' },
         description: 'Set when users must sign in again to verify their identity.',
       },
-      {
-        href: '/ports/plans',
-        icon: Gem,
-        label: { en: 'Subscription / Plan', dr: 'اشتراک / پلان', ps: 'ګډون / پلان' },
-      },
+    ],
+  },
+  {
+    id: 'system-integrations',
+    icon: Plug,
+    label: { en: 'Integrations', dr: 'ادغام‌ها', ps: 'یوځای کېدنې' },
+    items: [
       {
         href: '/system/integrations',
         icon: Plug,
@@ -1150,6 +1336,86 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
         requires: 'aiPlatformAdmin',
       },
     ],
+  },
+];
+
+export const SIDEBAR_SECTIONS: SidebarSection[] = [
+  {
+    id: 'organization',
+    icon: Building2,
+    label: { en: 'Organization', dr: 'سازمان', ps: 'سازمان' },
+    items: organizationGroups.flatMap((group) => group.items),
+    groups: organizationGroups,
+  },
+  {
+    id: 'academic',
+    icon: GraduationCap,
+    label: { en: 'Academic', dr: 'تعلیمی', ps: 'تعلیمي' },
+    items: academicGroups.flatMap((group) => group.items),
+    groups: academicGroups,
+  },
+  {
+    id: 'admissions',
+    icon: UserPlus,
+    label: { en: 'Admissions', dr: 'پذیرش', ps: 'داخلې' },
+    items: admissionsGroups.flatMap((group) => group.items),
+    groups: admissionsGroups,
+  },
+  {
+    id: 'finance',
+    icon: Landmark,
+    label: { en: 'Finance', dr: 'مالی', ps: 'مالي' },
+    items: financeGroups.flatMap((group) => group.items),
+    groups: financeGroups,
+  },
+  {
+    id: 'hr',
+    icon: Briefcase,
+    label: { en: 'HR', dr: 'منابع بشری', ps: 'بشري منابع' },
+    items: hrGroups.flatMap((group) => group.items),
+    groups: hrGroups,
+  },
+  {
+    id: 'inventory',
+    icon: Boxes,
+    label: { en: 'Inventory Management', dr: 'مدیریت انبار', ps: 'د ګدام مدیریت' },
+    items: inventoryGroups.flatMap((group) => group.items),
+    groups: inventoryGroups,
+  },
+  {
+    id: 'communication',
+    icon: MessagesSquare,
+    label: { en: 'Communication', dr: 'ارتباطات', ps: 'اړیکې' },
+    items: communicationGroups.flatMap((group) => group.items),
+    groups: communicationGroups,
+  },
+  {
+    id: 'reports',
+    icon: BarChart3,
+    label: { en: 'Reports', dr: 'گزارشات', ps: 'راپورونه' },
+    items: reportsGroups.flatMap((group) => group.items),
+    groups: reportsGroups,
+  },
+  {
+    id: 'users-security',
+    icon: UserCog,
+    label: { en: 'Users & Security', dr: 'کاربران و امنیت', ps: 'کاروونکي او امنیت' },
+    items: usersSecurityGroups.flatMap((group) => group.items),
+    groups: usersSecurityGroups,
+  },
+  {
+    id: 'system',
+    icon: Cog,
+    label: { en: 'System', dr: 'سیستم', ps: 'سیسټم' },
+    items: systemGroups.flatMap((group) => group.items),
+    groups: systemGroups,
+  },
+  {
+    id: 'settings',
+    icon: Settings,
+    label: { en: 'Settings', dr: 'تنظیمات', ps: 'ترتیبات' },
+    items: settingsGroups.flatMap((group) => group.items),
+    groups: settingsGroups,
   },
 ];
 

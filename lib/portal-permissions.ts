@@ -80,6 +80,12 @@ export function portalModulesForRoleSlug(slug: string): string[] {
   const pick = (...prefixes: string[]) =>
     modules.filter((m) => prefixes.some((p) => m === p || m.startsWith(`${p}_`) || m === p));
 
+  // CEO / Super Admin get every permission via seed FULL_ACCESS_ROLE_SLUGS;
+  // still list guardian (and all portals) here so role audits / partial grants
+  // never omit the Guardian portal module.
+  if (slug === 'ceo' || slug === 'super_admin' || slug === 'superadmin') {
+    return modules;
+  }
   if (slug === 'student') {
     return pick('portal_student', 'portal_leave');
   }

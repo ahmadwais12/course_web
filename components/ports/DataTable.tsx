@@ -3,7 +3,7 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 import EmptyState from './EmptyState';
-import BanterLoader from './BanterLoader';
+import PageLoader from './PageLoader';
 import Pagination from './Pagination';
 
 export type DataColumn<T> = {
@@ -54,7 +54,7 @@ export default function DataTable<T>({
     <div className={cn('w-full min-w-0 max-w-full', className)}>
       {loading ? (
         <div className="flex min-h-[240px] w-full items-center justify-center py-12">
-          <BanterLoader label="Loading…" />
+          <PageLoader label="Loading…" />
         </div>
       ) : (
         <>

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { listConversations } from '@/lib/ai/conversations';
 import { resolveAIContext } from '@/lib/ai/context';
+import { AIError } from '@/lib/ai/errors';
 import { aiErrorResponse } from '@/lib/ai/http';
 
 export const dynamic = 'force-dynamic';
@@ -31,6 +32,18 @@ export async function GET(request: Request) {
       pageSize: result.pageSize,
     });
   } catch (error) {
+    // Schema not installed yet — return an empty list so the page can show status messaging
+    // instead of a hard 503 on every load.
+    if (error instanceof AIError && error.code === 'ai_tables_missing') {
+      const url = new URL(request.url);
+      return NextResponse.json({
+        data: [],
+        total: 0,
+        page: Number(url.searchParams.get('page')) || 1,
+        pageSize: Number(url.searchParams.get('pageSize')) || 20,
+        code: 'ai_tables_missing',
+      });
+    }
     return aiErrorResponse(error, 'ai/conversations');
   }
 }

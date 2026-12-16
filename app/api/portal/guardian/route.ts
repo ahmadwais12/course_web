@@ -9,6 +9,7 @@ import {
   safeRows,
   type AttendanceRow,
 } from '@/lib/portal-api';
+import { portalsForNav } from '@/lib/portals';
 import { permissionsFromRow, type GuardianPermissions } from '@/lib/guardian';
 import type {
   PortalAttendance,
@@ -164,8 +165,11 @@ function financeTotals(invoices: PortalInvoice[]) {
 }
 
 export async function GET() {
+  // Same rule as student/teacher: anyone who may open Guardian in the nav
+  // (guardians + CEO / Super Admin) can call this API. Unlinked accounts
+  // still get an empty payload from the queries below.
   const auth = await requirePortalUser(
-    (role) => role === 'guardian' || role === 'parent',
+    (role) => portalsForNav(role).includes('guardian'),
     { allowGuardian: true }
   );
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });

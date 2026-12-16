@@ -6,7 +6,7 @@ import { ShieldOff } from 'lucide-react';
 import { usePermissions } from '@/context/PermissionsContext';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { PortButton, EmptyState } from '@/components/ports';
-import BrandLoader from '@/components/ports/BrandLoader';
+import PageLoader from '@/components/ports/PageLoader';
 import {
   permissionForPath,
   type CrudAction,
@@ -84,7 +84,7 @@ export default function PermissionGate({
   if (loading || fromRoute.loading) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center">
-        <BrandLoader />
+        <PageLoader />
       </div>
     );
   }
@@ -107,7 +107,7 @@ export function RoutePermissionGate({ children }: { children: React.ReactNode })
   if (loading || permsLoading) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center">
-        <BrandLoader />
+        <PageLoader />
       </div>
     );
   }

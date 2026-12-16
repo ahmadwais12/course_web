@@ -15,6 +15,13 @@ export const LOCAL_LOGO = {
   dark: '/logo/pouyan-logo-dark.png',
 } as const;
 
+/** Square icon mark for splash and compact UI. */
+export const LOCAL_ICON = {
+  light: '/logo/pouyan-icon.png',
+  dark: '/logo/pouyan-icon.png',
+  favicon: '/logo/pouyan-icon-32.png',
+} as const;
+
 /**
  * Supabase Storage branding paths (`branding` bucket).
  * Upload the Pouyan lockup there to override local assets in production.

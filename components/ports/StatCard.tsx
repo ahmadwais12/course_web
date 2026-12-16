@@ -13,10 +13,11 @@ type StatCardProps = {
 };
 
 const accents: Record<NonNullable<StatCardProps['accent']>, string> = {
-  blue: 'from-sky-400 to-blue-600',
-  green: 'from-cyan-400 to-emerald-500',
-  gold: 'from-amber-300 to-orange-500',
-  purple: 'from-indigo-400 to-violet-600',
+  // Pouyan logo soft blue → navy
+  blue: 'from-[var(--brand)] to-[var(--brand-to)]',
+  green: 'from-[color-mix(in_srgb,var(--brand)_70%,#38bdf8)] to-[var(--brand)]',
+  gold: 'from-[color-mix(in_srgb,var(--brand)_55%,#93c5fd)] to-[var(--brand-to)]',
+  purple: 'from-[color-mix(in_srgb,var(--brand)_45%,#64748b)] to-[var(--brand-foreground)]',
 };
 
 /** Compact KMS-style metric tile — reuse on any dashboard/list page */

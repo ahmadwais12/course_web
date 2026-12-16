@@ -15,6 +15,10 @@ import NotificationBell from './notifications/NotificationBell';
 import NetworkStatusBadge from './NetworkStatusBadge';
 import AIAssistantWidget from './ai/AIAssistantWidget';
 import { RoutePermissionGate } from '@/components/auth/PermissionGate';
+import {
+  SidebarCollapseProvider,
+  useSidebarCollapsed,
+} from '@/hooks/useSidebarCollapsed';
 
 function MessagingNavBack() {
   const pathname = usePathname();
@@ -33,7 +37,7 @@ function MessagingNavBack() {
   );
 }
 
-export default function DashboardLayout({
+function DashboardLayoutInner({
   children,
   role,
   user,
@@ -47,23 +51,25 @@ export default function DashboardLayout({
   // Bumped only after a successful mutation, so saving a form reloads the page
   // data without remounting on every background change.
   const { tick } = useDataRefresh();
+  const { shellPad } = useSidebarCollapsed();
 
   return (
     <div
       className={cn(
-        'emis-shell flex h-screen h-dvh overflow-hidden bg-background text-foreground',
-        isRTL ? 'flex-row-reverse' : 'flex-row'
+        'emis-shell min-h-svh overflow-hidden bg-background text-foreground'
       )}
     >
       <Sidebar role={role} />
 
       <main
+        style={{ ['--admin-shell-pad' as string]: shellPad }}
         className={cn(
-          'flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-3 lg:py-3',
-          isRTL ? 'lg:ml-3 lg:mr-[calc(16rem+1.5rem)] lg:pl-3 lg:pr-0' : 'lg:ml-[calc(16rem+1.5rem)] lg:mr-3 lg:pl-0 lg:pr-3'
+          'relative z-0 flex h-svh min-h-0 min-w-0 flex-col overflow-hidden transition-[padding] duration-300',
+          'p-2 pt-14 lg:pt-2',
+          isRTL ? 'lg:pr-[var(--admin-shell-pad)]' : 'lg:pl-[var(--admin-shell-pad)]'
         )}
       >
-        <header className="z-30 mb-3 flex h-16 shrink-0 items-center justify-between rounded-2xl border border-border bg-card px-4 ps-14 shadow-card sm:px-6 lg:ps-6">
+        <header className="relative z-10 mb-3 flex h-16 shrink-0 items-center justify-between rounded-2xl border border-border bg-card px-4 ps-14 shadow-card sm:px-6 lg:ps-6">
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-4">
             <Suspense fallback={null}>
               <MessagingNavBack />
@@ -105,5 +111,17 @@ export default function DashboardLayout({
       </main>
       <AIAssistantWidget />
     </div>
+  );
+}
+
+export default function DashboardLayout(props: {
+  children: React.ReactNode;
+  role?: string;
+  user?: NavUser | null;
+}) {
+  return (
+    <SidebarCollapseProvider>
+      <DashboardLayoutInner {...props} />
+    </SidebarCollapseProvider>
   );
 }

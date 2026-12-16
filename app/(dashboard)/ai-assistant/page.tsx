@@ -6,6 +6,7 @@ import { MessageSquare, Pencil, Plus, Settings, Trash2 } from 'lucide-react';
 import {
   ConfirmDialog,
   EmptyState,
+  ErrorBanner,
   FormDialog,
   FormDialogFooter,
   InputField,
@@ -38,7 +39,15 @@ function AIAssistantInner() {
   const [deleting, setDeleting] = useState<ConversationItem | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const tablesMissing = status?.reason === 'ai_tables_missing';
+  const providerMissing = status?.reason === 'provider_not_configured';
+
   const loadList = useCallback(async () => {
+    if (tablesMissing) {
+      setConversations([]);
+      setListLoading(false);
+      return;
+    }
     setListLoading(true);
     try {
       const res = await fetch(`/api/ai/conversations?pageSize=50&search=${encodeURIComponent(search)}`, { cache: 'no-store' });
@@ -47,7 +56,7 @@ function AIAssistantInner() {
     } finally {
       setListLoading(false);
     }
-  }, [search]);
+  }, [search, tablesMissing]);
 
   const chat = useAIChat({
     lang,
@@ -127,13 +136,25 @@ function AIAssistantInner() {
                 AI Settings
               </PortButton>
             )}
-            <PortButton variant="primary" onClick={startNew}>
+            <PortButton variant="primary" onClick={startNew} disabled={!status?.available}>
               <Plus size={15} />
               {strings.newChat}
             </PortButton>
           </div>
         }
       />
+
+      {status && !status.available && status.message && (
+        <ErrorBanner
+          message={
+            tablesMissing
+              ? `${status.message} Run supabase/migrations/20261105_ai_assistant.sql in the Supabase SQL Editor for this project, then restart the app.`
+              : providerMissing
+                ? `${status.message} Add GEMINI_API_KEY to your .env and restart the Next.js server.`
+                : status.message
+          }
+        />
+      )}
 
       <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
         <SectionPanel title={strings.history} className="flex min-h-0 flex-col max-lg:max-h-72" bodyClassName="flex min-h-0 flex-1 flex-col gap-3 p-3">

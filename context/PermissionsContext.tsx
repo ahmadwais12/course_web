@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { can as canFn, canAll as canAllFn, canAny as canAnyFn } from '@/lib/rbac';
+import { isPlatformRole } from '@/lib/platform-access';
 
 type PermissionsContextType = {
   abilities: string[];
@@ -13,6 +14,18 @@ type PermissionsContextType = {
 };
 
 const PermissionsContext = createContext<PermissionsContextType | undefined>(undefined);
+
+function storedRole() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem('emis_user');
+    if (!raw) return window.localStorage.getItem('emis_role');
+    const parsed = JSON.parse(raw) as { role?: string | null };
+    return parsed.role || window.localStorage.getItem('emis_role');
+  } catch {
+    return window.localStorage.getItem('emis_role');
+  }
+}
 
 export function PermissionsProvider({ children }: { children: React.ReactNode }) {
   const [abilities, setAbilities] = useState<string[]>([]);
@@ -43,9 +56,9 @@ export function PermissionsProvider({ children }: { children: React.ReactNode })
       abilities,
       loading,
       refresh,
-      can: (p: string) => canFn(abilities, p),
-      canAny: (ps: string[]) => canAnyFn(abilities, ps),
-      canAll: (ps: string[]) => canAllFn(abilities, ps),
+      can: (p: string) => isPlatformRole(storedRole()) || canFn(abilities, p),
+      canAny: (ps: string[]) => isPlatformRole(storedRole()) || canAnyFn(abilities, ps),
+      canAll: (ps: string[]) => isPlatformRole(storedRole()) || canAllFn(abilities, ps),
     }),
     [abilities, loading, refresh]
   );

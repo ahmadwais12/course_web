@@ -2,7 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Download, Eye } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { ArrowLeft, Download, Eye, Printer } from 'lucide-react';
 import {
   ConfirmDialog,
   DetailDialog,
@@ -20,7 +21,9 @@ import {
   TextAreaField,
   type SelectOption,
 } from '@/components/ports';
+import BrandedActionButton from '@/components/inventory/BrandedActionButton';
 import { toast } from '@/components/ui/Toast';
+import { useInventoryBranding } from '@/hooks/useInventoryBranding';
 import { useListQuery } from '@/hooks/useListQuery';
 import { downloadCsv } from '@/lib/csv';
 import { parseAmount } from '@/lib/format';
@@ -58,6 +61,8 @@ function withCurrent(options: SelectOption[], current: string): SelectOption[] {
 }
 
 export default function ItemTransactionsPage({ itemId }: { itemId: string }) {
+  const router = useRouter();
+  const { brand } = useInventoryBranding();
   const [item, setItem] = useState<Item | null>(null);
   const [rows, setRows] = useState<InventoryTransaction[]>([]);
   const [holders, setHolders] = useState<Named[]>([]);
@@ -246,9 +251,20 @@ export default function ItemTransactionsPage({ itemId }: { itemId: string }) {
         }
         primaryAction={item ? { label: 'Add transaction', onClick: startCreate } : undefined}
         secondaryActions={
-          <PortButton onClick={exportRows} disabled={loading || list.total === 0}>
-            <Download size={16} /> Export Excel
-          </PortButton>
+          <>
+            <BrandedActionButton
+              brand={brand}
+              label="Print stock card"
+              variant="primary"
+              disabled={!item}
+              onClick={() => router.push(`/inventory/stock-cards?item=${encodeURIComponent(itemId)}`)}
+            >
+              <Printer size={16} />
+            </BrandedActionButton>
+            <PortButton onClick={exportRows} disabled={loading || list.total === 0}>
+              <Download size={16} /> Export Excel
+            </PortButton>
+          </>
         }
         search={list.search}
         onSearchChange={list.setSearch}

@@ -6,8 +6,10 @@ import { requestMeta } from '@/lib/system-access';
 
 function normalizeRole(role?: string | null) {
   if (!role) return 'student';
-  if (role === 'super_admin') return 'superadmin';
-  return role;
+  const key = String(role).trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (key === 'superadmin' || key === 'super_admin') return 'super_admin';
+  if (key === 'ceo') return 'ceo';
+  return key;
 }
 
 export async function POST(request: Request) {
@@ -45,7 +47,7 @@ export async function POST(request: Request) {
           id: user.id,
           email: user.email,
           full_name: fullName,
-          role: role === 'superadmin' ? 'super_admin' : role,
+          role,
           is_active: true,
         })
         .select('*')

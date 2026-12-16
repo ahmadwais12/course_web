@@ -1,7 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { FULL_ACCESS_ROLE_SLUGS } from '@/lib/permission-modules';
-
-const PLATFORM = new Set(FULL_ACCESS_ROLE_SLUGS as readonly string[]);
+import { isPlatformRole } from '@/lib/platform-access';
 
 async function chunkedIn<T>(
   ids: string[],
@@ -37,7 +35,7 @@ export async function loadUserAbilities(
     .maybeSingle();
   const profileRole = (profile as { role?: string | null } | null)?.role ?? null;
 
-  if (profileRole && PLATFORM.has(profileRole)) {
+  if (isPlatformRole(profileRole)) {
     const { data: all, error } = await db
       .from('permissions')
       .select('name')
@@ -86,7 +84,7 @@ export async function loadUserAbilities(
     .select('slug')
     .in('id', roleIds);
   const slugs = ((linkedRoles ?? []) as { slug: string }[]).map((r) => r.slug);
-  if (slugs.some((s) => PLATFORM.has(s))) {
+  if (slugs.some((s) => isPlatformRole(s))) {
     const { data: all, error } = await db
       .from('permissions')
       .select('name')

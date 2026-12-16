@@ -1,14 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import BrandLogo from '@/components/BrandLogo';
-import { APP_NAME } from '@/lib/branding';
+import { APP_NAME, LOCAL_LOGO } from '@/lib/branding';
 
 const SESSION_KEY = 'emis_splash_shown';
 
 /**
  * Brand splash on the first hard load of a browser session.
- * Refreshes and in-app routing afterwards skip it so pages paint immediately.
+ * Uses the static Pouyan lockup from /public/logo only.
  */
 export default function SplashScreen() {
   const [fading, setFading] = useState(false);
@@ -49,7 +48,16 @@ export default function SplashScreen() {
 
       <div className="df-splash__stage">
         <div className="df-splash__mark">
-          <BrandLogo size={64} showName={false} themeOverride="dark" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={LOCAL_LOGO.light}
+            alt={APP_NAME}
+            width={360}
+            height={100}
+            className="h-[5.5rem] w-auto max-w-[min(17rem,calc(100vw-5rem))] object-contain"
+            decoding="async"
+            fetchPriority="high"
+          />
         </div>
 
         <div className="df-splash__copy">

@@ -436,6 +436,12 @@ export default function FinanceAssetsInventoryPage() {
             accent="gold"
           />
           <StatCard
+            label="Out of stock items"
+            value={String(data?.stock.outOfStock ?? 0)}
+            hint={`${data?.stock.items ?? 0} tracked stock items`}
+            accent="purple"
+          />
+          <StatCard
             label="Ordered (not received)"
             value={money(data?.purchases.orderedValue ?? 0, stockCurrency)}
             hint={`${data?.purchases.orderedCount ?? 0} open orders`}
