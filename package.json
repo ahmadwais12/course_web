@@ -11,7 +11,8 @@
     "test:ai": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/ai/register.mjs --test \"tests/ai/**/*.test.ts\"",
     "test:erp": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/ai/register.mjs --test \"tests/erp/**/*.test.ts\"",
     "test": "npm run test:ai && npm run test:erp",
-    "check-all": "npm run lint && npm run type-check"
+    "check-all": "npm run lint && npm run type-check",
+    "patch:netlify-windows": "node scripts/patch-netlify-windows-edge.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",
@@ -34,7 +35,7 @@
     "world-atlas": "^2.0.2"
   },
   "devDependencies": {
-    "@netlify/plugin-nextjs": "^5.16.11",
+    "@netlify/plugin-nextjs": "^5.16.13",
     "@types/d3-geo": "^3.1.1",
     "@types/geojson": "^7946.0.16",
     "@types/node": "^20",

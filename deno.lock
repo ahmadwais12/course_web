@@ -11,7 +11,7 @@
   "workspace": {
     "packageJson": {
       "dependencies": [
-        "npm:@netlify/plugin-nextjs@^5.16.11",
+        "npm:@netlify/plugin-nextjs@^5.16.13",
         "npm:@supabase/ssr@~0.6.1",
         "npm:@supabase/supabase-js@^2.49.4",
         "npm:@types/d3-geo@^3.1.1",

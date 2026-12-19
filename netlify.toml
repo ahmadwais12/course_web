@@ -8,7 +8,10 @@
   NODE_VERSION = "24"
   NPM_FLAGS = "--no-fund --no-audit"
 
-# Pin the Next.js runtime to pick up Node middleware / Turbopack packaging fixes.
+# Pin the Next.js runtime (5.16.13+) for Node middleware / Turbopack packaging.
+# Local Windows `netlify deploy --build` can fail while bundling proxy.ts
+# (`Cannot find module './chunks/[turbopack]_runtime.js'`). Prefer a Linux/WSL
+# CLI deploy, or link the GitHub repo so Netlify builds on Linux.
 [[plugins]]
   package = "@netlify/plugin-nextjs"
 
