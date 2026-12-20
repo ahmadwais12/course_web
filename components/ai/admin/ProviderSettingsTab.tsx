@@ -26,7 +26,14 @@ type TestResult = {
   embedding?: { ok: boolean; latency_ms?: number; model?: string; error?: string; message?: string };
 };
 
-const MODEL_OPTIONS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro'].map((m) => ({ value: m, label: m }));
+const MODEL_OPTIONS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.5-flash',
+  'gemini-3.8-flash',
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-2.5-pro',
+].map((m) => ({ value: m, label: m }));
 const EMBED_OPTIONS = [{ value: 'gemini-embedding-001', label: 'gemini-embedding-001' }];
 
 function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {

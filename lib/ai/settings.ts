@@ -45,7 +45,7 @@ export const EMBEDDING_DIMENSIONS = 768;
 export const DEFAULT_GLOBAL_SETTINGS: AIGlobalSettings = {
   enabled: true,
   provider: 'gemini',
-  model: 'gemini-2.5-flash',
+  model: 'gemini-3.5-flash-lite',
   embedding_model: 'gemini-embedding-001',
   temperature: 0.2,
   max_output_tokens: 1500,
