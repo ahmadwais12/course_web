@@ -10,7 +10,7 @@ export type SystemAccessOk = {
   tenantId: string | null;
 };
 
-export type SystemAccessError = { error: string; status: 401 | 403 };
+export type SystemAccessError = { error: string; status: 401 | 403 | 500 };
 
 /** Signed-in super_admin / ceo with service-role client (bypasses RLS after check). */
 export async function requireSystemAdmin(): Promise<SystemAccessOk | SystemAccessError> {
@@ -21,22 +21,26 @@ export async function requireSystemAdmin(): Promise<SystemAccessOk | SystemAcces
   if (!user) return { error: 'Sign in required', status: 401 };
 
   const admin = createSupabaseAdminClient();
-  const { data: profile } = await admin
+  const { data: profile, error: profileError } = await admin
     .from('users')
     .select('id, role, tenant_id, is_active, deleted_at')
     .eq('id', user.id)
     .maybeSingle();
 
-  const role =
-    (profile?.role as string | undefined) ||
-    (typeof user.user_metadata?.role === 'string' ? user.user_metadata.role : null);
+  if (profileError) return { error: 'Unable to verify account authorization', status: 500 };
+  if (!profile) return { error: 'System admin profile required', status: 403 };
+
+  const role = profile.role as string | null;
 
   if (!role || !SYSTEM_ADMIN_ROLES.has(role)) {
     return { error: 'System admin access required', status: 403 };
   }
 
-  if (profile?.deleted_at) {
+  if (profile.deleted_at) {
     return { error: 'Account is deleted', status: 403 };
+  }
+  if (profile.is_active === false) {
+    return { error: 'Account is inactive', status: 403 };
   }
 
   return {
@@ -89,15 +93,18 @@ export async function requireStaff(
   if (!user) return { error: 'Sign in required', status: 401 };
 
   const admin = createSupabaseAdminClient();
-  const { data: profile } = await admin
+  const { data: profile, error: profileError } = await admin
     .from('users')
-    .select('id, role, tenant_id')
+    .select('id, role, tenant_id, is_active, deleted_at')
     .eq('id', user.id)
     .maybeSingle();
 
-  const role =
-    (profile?.role as string | undefined) ||
-    (typeof user.user_metadata?.role === 'string' ? user.user_metadata.role : null);
+  if (profileError) return { error: 'Unable to verify account authorization', status: 500 };
+  if (!profile || profile.deleted_at || profile.is_active === false) {
+    return { error: 'Active staff profile required', status: 403 };
+  }
+
+  const role = profile.role as string | null;
 
   if (!role || NON_STAFF_ROLES.has(role)) {
     return { error: 'Staff access required', status: 403 };
