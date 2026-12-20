@@ -39,7 +39,7 @@ export async function requireSystemAdmin(): Promise<SystemAccessOk | SystemAcces
   if (profile.deleted_at) {
     return { error: 'Account is deleted', status: 403 };
   }
-  if (profile.is_active === false) {
+  if (profile.is_active !== true) {
     return { error: 'Account is inactive', status: 403 };
   }
 
