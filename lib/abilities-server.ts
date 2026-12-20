@@ -30,10 +30,14 @@ export async function loadUserAbilities(
 ): Promise<{ abilities: string[]; error: boolean; role?: string | null }> {
   const { data: profile } = await db
     .from('users')
-    .select('role')
+    .select('role, is_active, deleted_at')
     .eq('id', userId)
     .maybeSingle();
-  const profileRole = (profile as { role?: string | null } | null)?.role ?? null;
+  const profileData = profile as { role?: string | null; is_active?: boolean | null; deleted_at?: string | null } | null;
+  const profileRole = profileData?.role ?? null;
+  if (!profileData || profileData.is_active === false || profileData.deleted_at) {
+    return { abilities: [], error: false, role: profileRole };
+  }
 
   if (isPlatformRole(profileRole)) {
     const { data: all, error } = await db
