@@ -101,7 +101,7 @@ export default function DashboardAuthShell({
         router.replace('/login');
         return;
       }
-      if (cachedUser && cachedUser.id !== authUser.id) {
+      if (!cachedUser || cachedUser.id !== authUser.id) {
         cachedUser = null;
         cachedRole = 'user';
         window.localStorage.removeItem(USER_KEY);
