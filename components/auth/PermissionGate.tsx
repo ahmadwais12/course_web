@@ -11,19 +11,6 @@ import {
   permissionForPath,
   type CrudAction,
 } from '@/lib/route-permissions';
-import { isPlatformRole } from '@/lib/platform-access';
-
-function storedRole() {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem('emis_user');
-    if (!raw) return window.localStorage.getItem('emis_role');
-    const parsed = JSON.parse(raw) as { role?: string | null };
-    return parsed.role || window.localStorage.getItem('emis_role');
-  } catch {
-    return window.localStorage.getItem('emis_role');
-  }
-}
 
 type PermissionGateProps = {
   /** Explicit permission name, e.g. `students.view`. */
@@ -88,9 +75,6 @@ export default function PermissionGate({
       </div>
     );
   }
-
-  if (isPlatformRole(storedRole())) return <>{children}</>;
-
   const allowed = required ? can(required) : fromRoute.canView;
   if (!allowed) {
     return <>{fallback ?? <Denied required={required} />}</>;
@@ -111,9 +95,6 @@ export function RoutePermissionGate({ children }: { children: React.ReactNode })
       </div>
     );
   }
-
-  if (isPlatformRole(storedRole())) return <>{children}</>;
-
   // Unmapped routes stay open (e.g. profile).
   if (!permissions) return <>{children}</>;
 

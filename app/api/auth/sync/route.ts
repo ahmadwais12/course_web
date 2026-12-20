@@ -24,7 +24,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const role = normalizeRole(user.user_metadata?.role);
+    const role = normalizeRole(user.app_metadata?.role);
     const fullName =
       user.user_metadata?.full_name || user.email?.split('@')[0] || 'User';
 

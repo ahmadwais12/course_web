@@ -30,7 +30,6 @@ import {
   type SidebarSection,
 } from '@/lib/sidebar-nav';
 import { viewPermissionForHref } from '@/lib/route-permissions';
-import { isPlatformRole } from '@/lib/platform-access';
 import { PORTALS, portalsForNav } from '@/lib/portals';
 import { APP_NAME } from '@/lib/branding';
 import { createClient } from '@/lib/supabase/client';
@@ -205,16 +204,15 @@ function SidebarNavBody({
   const [openBucketId, setOpenBucketId] = useState<string | null>(null);
 
   const canSeeModuleItem = (item: SidebarItem) => {
-    if (permsLoading || isPlatformRole(effectiveRole)) return true;
     const viewPerm = viewPermissionForHref(item.href);
     if (!viewPerm) return true;
+    if (permsLoading) return false;
     return can(viewPerm);
   };
 
   const canSeeItem = (item: SidebarItem) => {
     if (!canSeeModuleItem(item)) return false;
     if (!item.requires) return true;
-    if (isPlatformRole(effectiveRole)) return true;
     if (item.requires === 'aiPlatformAdmin') return Boolean(aiStatus?.isPlatformAdmin);
     if (item.requires === 'aiOrgAdmin') return Boolean(aiStatus?.canManageOrganization);
     return Boolean(aiStatus?.available || aiStatus?.isPlatformAdmin);
