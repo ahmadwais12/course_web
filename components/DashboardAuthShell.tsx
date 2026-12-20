@@ -101,19 +101,23 @@ export default function DashboardAuthShell({
         router.replace('/login');
         return;
       }
+      if (cachedUser && cachedUser.id !== authUser.id) {
+        cachedUser = null;
+        cachedRole = 'user';
+        window.localStorage.removeItem(USER_KEY);
+        window.localStorage.removeItem(ROLE_KEY);
+        invalidateClientCache();
+        if (!cancelled) {
+          setUser(null);
+          setRole('user');
+        }
+      }
+
       cachedAuthed = true;
       if (!cancelled) setAuthed(true);
 
-      const meta = authUser.user_metadata ?? {};
-      if (typeof meta.role === 'string' && meta.role) {
-        applyUser({
-          id: authUser.id,
-          name: meta.full_name || authUser.email,
-          email: authUser.email,
-          role: meta.role,
-          avatarUrl: meta.avatar_url ?? null,
-        });
-      }
+      // Role and profile details are synchronized from the database profile.
+      // Editable auth user_metadata is not an authorization source.
 
       try {
         const res = await fetch('/api/auth/sync', { method: 'POST' });
