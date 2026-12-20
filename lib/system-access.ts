@@ -100,7 +100,7 @@ export async function requireStaff(
     .maybeSingle();
 
   if (profileError) return { error: 'Unable to verify account authorization', status: 500 };
-  if (!profile || profile.deleted_at || profile.is_active === false) {
+  if (!profile || profile.deleted_at || profile.is_active !== true) {
     return { error: 'Active staff profile required', status: 403 };
   }
 
