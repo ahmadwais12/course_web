@@ -35,7 +35,7 @@ export async function loadUserAbilities(
     .maybeSingle();
   const profileData = profile as { role?: string | null; is_active?: boolean | null; deleted_at?: string | null } | null;
   const profileRole = profileData?.role ?? null;
-  if (!profileData || profileData.is_active === false || profileData.deleted_at) {
+  if (!profileData || profileData.is_active !== true || profileData.deleted_at) {
     return { abilities: [], error: false, role: profileRole };
   }
 
