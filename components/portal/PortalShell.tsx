@@ -74,7 +74,7 @@ export default function PortalShell({
             return;
           }
         }
-        if (synced.unauthorized) {
+        if (!synced.ok && synced.unauthorized) {
           router.replace('/login');
           return;
         }
