@@ -448,10 +448,16 @@ export function portalsForRole(role: string | null | undefined): PortalId[] {
   return ['employee', 'leave'];
 }
 
-/** Default landing portal for a role, or `/dashboard` when the role has no portal. */
+/**
+ * Post-login / fallback home for a role.
+ * Students and guardians stay in their portals; staff and teachers open the
+ * main workspace (`/dashboard`) instead of the Employee portal.
+ */
 export function portalHomeForRole(role: string | null | undefined): string {
-  const portals = portalsForRole(role);
-  return portals.length ? PORTALS[portals[0]].basePath : '/dashboard';
+  if (!role) return '/dashboard';
+  if (role === 'student') return PORTALS.student.basePath;
+  if (role === 'guardian' || role === 'parent') return PORTALS.guardian.basePath;
+  return '/dashboard';
 }
 
 /**
