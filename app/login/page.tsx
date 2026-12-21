@@ -15,6 +15,7 @@ import BrandLogo from '@/components/BrandLogo';
 import ThemeToggle from '@/components/ThemeToggle';
 import LanguageSelector from '@/components/LanguageSelector';
 import { createClient } from '@/lib/supabase/client';
+import { restoreBrowserSession } from '@/lib/auth-session';
 import { APP_NAME } from '@/lib/branding';
 import { useLanguage } from '@/context/LanguageContext';
 import { toast } from '@/components/ui/Toast';
@@ -71,8 +72,8 @@ export default function LoginPage() {
         setChecking(false);
         return;
       }
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
+      const session = await restoreBrowserSession(supabase);
+      if (session?.user) {
         router.replace('/portal');
         return;
       }

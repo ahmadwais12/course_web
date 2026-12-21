@@ -43,6 +43,7 @@ import {
 import { RoutePermissionGate } from '@/components/auth/PermissionGate';
 import { PortalDataProvider } from '@/components/portal/PortalDataContext';
 import { createClient } from '@/lib/supabase/client';
+import { restoreBrowserSession, syncBrowserSession } from '@/lib/auth-session';
 
 type Session = { role: string; user: NavUser };
 
@@ -175,9 +176,7 @@ function PortalShellInner({
     }
     let cancelled = false;
     (async () => {
-      const {
-        data: { session: authSession },
-      } = await createClient().auth.getSession();
+      const authSession = await restoreBrowserSession(createClient());
       const userMeta = authSession?.user?.user_metadata ?? {};
       const role = typeof userMeta.role === 'string' ? userMeta.role : '';
       if (cancelled || !role || !canOpenPortal(role, portal)) return;
@@ -203,19 +202,24 @@ function PortalShellInner({
 
     (async () => {
       try {
-        const response = await fetch('/api/auth/sync', { method: 'POST' });
-        const body = await response.json().catch(() => ({}));
-        if (!response.ok || !body?.id) throw new Error('unauthenticated');
+        const synced = await syncBrowserSession();
+        if (!synced.ok) {
+          if (synced.unauthorized) throw new Error('unauthenticated');
+          const existing = await restoreBrowserSession(createClient());
+          if (!existing?.user) throw new Error('unauthenticated');
+          return;
+        }
+        const body = synced.body;
 
         const role = String(body.role ?? '');
         cachedSession = {
           role,
           user: {
-            id: body.id,
-            name: body.name,
-            email: body.email,
+            id: typeof body.id === 'string' ? body.id : undefined,
+            name: typeof body.name === 'string' ? body.name : null,
+            email: typeof body.email === 'string' ? body.email : null,
             role,
-            avatarUrl: body.avatarUrl,
+            avatarUrl: typeof body.avatarUrl === 'string' ? body.avatarUrl : null,
           },
         };
         if (!cancelled) window.localStorage.setItem(USER_KEY, JSON.stringify(cachedSession.user));

@@ -1,7 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { updateSession } from '@/lib/supabase/middleware';
+import { AUTH_COOKIE_OPTIONS } from '@/lib/supabase/cookie-options';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { forceLoginUrl, getSessionControlState } from '@/lib/session-control';
+
+function copySessionCookies(from: NextResponse, to: NextResponse) {
+  for (const cookie of from.cookies.getAll()) {
+    to.cookies.set(cookie.name, cookie.value, AUTH_COOKIE_OPTIONS);
+  }
+  for (const header of ['cache-control', 'expires', 'pragma']) {
+    const value = from.headers.get(header);
+    if (value) to.headers.set(header, value);
+  }
+  return to;
+}
 
 function clearAuthCookies(response: NextResponse, request: NextRequest) {
   for (const cookie of request.cookies.getAll()) {
@@ -11,14 +23,14 @@ function clearAuthCookies(response: NextResponse, request: NextRequest) {
   }
 }
 
-function validationUnavailable(request: NextRequest) {
-  if (request.nextUrl.pathname.startsWith('/api/')) {
-    return NextResponse.json({ error: 'Session validation unavailable' }, { status: 503 });
-  }
-  return new NextResponse('Session validation is temporarily unavailable. Please retry.', {
-    status: 503,
-    headers: { 'Cache-Control': 'no-store' },
-  });
+function validationUnavailable(request: NextRequest, sessionResponse: NextResponse) {
+  const unavailable = request.nextUrl.pathname.startsWith('/api/')
+    ? NextResponse.json({ error: 'Session validation unavailable' }, { status: 503 })
+    : new NextResponse('Session validation is temporarily unavailable. Please retry.', {
+        status: 503,
+        headers: { 'Cache-Control': 'no-store' },
+      });
+  return copySessionCookies(sessionResponse, unavailable);
 }
 
 export async function proxy(request: NextRequest) {
@@ -27,42 +39,30 @@ export async function proxy(request: NextRequest) {
 
   try {
     const admin = createSupabaseAdminClient();
-    let profile: {
-      force_logout_at?: string | null;
-      require_reauth?: boolean | null;
-      require_reauth_at?: string | null;
-      is_active: boolean | null;
-      tenant_id: string | null;
-    } | null = null;
-
     const primary = await admin
       .from('users')
-      .select('force_logout_at, require_reauth, require_reauth_at, is_active, tenant_id')
+      .select('is_active, tenant_id')
       .eq('id', user.id)
       .maybeSingle();
 
-    if (primary.error && /force_logout_at|require_reauth_at|require_reauth/i.test(primary.error.message)) {
-      // Backward-compatible fallback only for optional session-control columns.
-      // The account status and tenant columns remain mandatory.
-      const fallback = await admin
-        .from('users')
-        .select('is_active, tenant_id')
-        .eq('id', user.id)
-        .maybeSingle();
-      if (fallback.error || !fallback.data) return validationUnavailable(request);
-      profile = {
-        ...fallback.data,
-        force_logout_at: null,
-        require_reauth: false,
-        require_reauth_at: null,
-      };
-    } else if (primary.error) {
-      return validationUnavailable(request);
-    } else {
-      profile = primary.data;
+    if (primary.error || !primary.data) return validationUnavailable(request, response);
+
+    let forceLogoutAt: string | null = null;
+    let requireReauth = false;
+    let requireReauthAt: string | null = null;
+    const controls = await admin
+      .from('users')
+      .select('force_logout_at, require_reauth, require_reauth_at')
+      .eq('id', user.id)
+      .maybeSingle();
+    if (!controls.error && controls.data) {
+      forceLogoutAt = controls.data.force_logout_at ?? null;
+      requireReauth = Boolean(controls.data.require_reauth);
+      requireReauthAt = controls.data.require_reauth_at ?? null;
     }
 
-    if (!profile || profile.is_active !== true) {
+    const profile = primary.data;
+    if (profile.is_active !== true) {
       const denied = NextResponse.json({ error: 'Account is inactive' }, { status: 401 });
       clearAuthCookies(denied, request);
       return denied;
@@ -71,7 +71,11 @@ export async function proxy(request: NextRequest) {
     let tokenIssuedAt = 0;
     try {
       const payload = accessToken?.split('.')[1];
-      tokenIssuedAt = payload ? Number(JSON.parse(atob(payload)).iat) * 1000 : 0;
+      if (payload) {
+        const normalized = payload.replace(/-/g, '+').replace(/_/g, '/');
+        const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4);
+        tokenIssuedAt = Number(JSON.parse(atob(padded)).iat) * 1000;
+      }
     } catch {
       tokenIssuedAt = 0;
     }
@@ -83,16 +87,16 @@ export async function proxy(request: NextRequest) {
         .select('settings')
         .eq('id', profile.tenant_id)
         .maybeSingle();
-      if (tenantError) return validationUnavailable(request);
+      if (tenantError) return validationUnavailable(request, response);
       const settings = tenant?.settings as { security?: { forceLoginAfterMinutes?: unknown } } | null;
       const configured = Number(settings?.security?.forceLoginAfterMinutes ?? 0);
       if (Number.isInteger(configured) && configured > 0) forceLoginAfterMinutes = configured;
     }
 
     const state = getSessionControlState({
-      forceLogoutAt: profile.force_logout_at ?? null,
-      requireReauth: Boolean(profile.require_reauth),
-      requireReauthAt: profile.require_reauth_at ?? null,
+      forceLogoutAt,
+      requireReauth,
+      requireReauthAt,
       lastCredentialCheckAt: user.last_sign_in_at ?? null,
       forceLoginAfterMinutes,
       isActive: profile.is_active,
@@ -123,8 +127,8 @@ export async function proxy(request: NextRequest) {
     clearAuthCookies(redirect, request);
     return redirect;
   } catch {
-    // Fail closed: never serve protected content when session validation fails.
-    return validationUnavailable(request);
+    // Keep refreshed auth cookies even when the extra session checks fail.
+    return validationUnavailable(request, response);
   }
 }
 

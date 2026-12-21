@@ -3,6 +3,8 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import type { User } from '@supabase/supabase-js'
 
+import { AUTH_COOKIE_OPTIONS } from '@/lib/supabase/cookie-options'
+
 export async function updateSession(request: NextRequest): Promise<{ response: NextResponse; user: User | null; accessToken: string | null }> {
   let supabaseResponse = NextResponse.next({
     request,
@@ -12,18 +14,24 @@ export async function updateSession(request: NextRequest): Promise<{ response: N
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      cookieOptions: AUTH_COOKIE_OPTIONS,
       cookies: {
         getAll() {
           return request.cookies.getAll()
         },
-        setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
-          cookiesToSet.forEach(({ name, value, options }) => request.cookies.set(name, value))
+        setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[], headers?: Record<string, string>) {
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
           supabaseResponse = NextResponse.next({
             request,
           })
           cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options)
+            supabaseResponse.cookies.set(name, value, { ...AUTH_COOKIE_OPTIONS, ...options })
           )
+          if (headers) {
+            Object.entries(headers).forEach(([key, value]) => {
+              supabaseResponse.headers.set(key, value)
+            })
+          }
         },
       },
     }
@@ -39,17 +47,6 @@ export async function updateSession(request: NextRequest): Promise<{ response: N
     data: { user },
   } = await supabase.auth.getUser()
   const { data: { session } } = await supabase.auth.getSession()
-
-  // if (
-  //   !user &&
-  //   !request.nextUrl.pathname.startsWith('/login') &&
-  //   !request.nextUrl.pathname.startsWith('/auth')
-  // ) {
-  //   // no user, potentially respond by redirecting the user to the login page
-  //   const url = request.nextUrl.clone()
-  //   url.pathname = '/login'
-  //   return NextResponse.redirect(url)
-  // }
 
   // IMPORTANT: You *must* return the supabaseResponse object as it is.
   // If you're creating a new response object with NextResponse.next() make sure to:

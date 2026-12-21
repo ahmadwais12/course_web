@@ -27,6 +27,7 @@ import BusinessCard from '@/components/landing/BusinessCard';
 import { marketingCssVars } from '@/components/landing/marketing-theme';
 import { marketingFontClass } from '@/components/landing/MarketingFonts';
 import { createClient } from '@/lib/supabase/client';
+import { restoreBrowserSession } from '@/lib/auth-session';
 import type { PublicBusinessOption, LandingBusinessOption } from '@/lib/public-business';
 import type { PublicDurationOption } from '@/lib/public-durations';
 import type { PublicPlan } from '@/lib/public-plans';
@@ -137,8 +138,8 @@ export default function LandingPageClient({
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!cancelled && user) router.replace('/dashboard');
+      const session = await restoreBrowserSession(supabase);
+      if (!cancelled && session?.user) router.replace('/portal');
     })();
     return () => { cancelled = true; };
   }, [supabase, router]);

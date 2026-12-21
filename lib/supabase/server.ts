@@ -2,6 +2,8 @@ import { cookies } from 'next/headers'
 
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
 
+import { AUTH_COOKIE_OPTIONS } from '@/lib/supabase/cookie-options'
+
 export async function createClient() {
   const cookieStore = await cookies()
 
@@ -9,6 +11,7 @@ export async function createClient() {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      cookieOptions: AUTH_COOKIE_OPTIONS,
       cookies: {
         getAll() {
           return cookieStore.getAll()
@@ -16,7 +19,7 @@ export async function createClient() {
         setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
           try {
             cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
+              cookieStore.set(name, value, { ...AUTH_COOKIE_OPTIONS, ...options })
             )
           } catch {
             // The `setAll` method was called from a Server Component.
