@@ -481,6 +481,22 @@ export function isPortalId(value: string): value is PortalId {
   return PORTAL_IDS.includes(value as PortalId);
 }
 
+/** Resolve which portal owns a pathname, if any. */
+export function portalFromPathname(pathname: string | null | undefined): PortalId | null {
+  if (!pathname) return null;
+  for (const id of PORTAL_IDS) {
+    const base = PORTALS[id].basePath;
+    if (pathname === base || pathname.startsWith(`${base}/`)) return id;
+  }
+  return null;
+}
+
+/** Staff / CEO see full workspace; students and guardians stay portal-only. */
+export function showWorkspaceNav(role: string | null | undefined) {
+  if (!role) return false;
+  return role !== 'guardian' && role !== 'parent' && role !== 'student';
+}
+
 export function portalNavItemActive(pathname: string, item: PortalNavItem) {
   if (item.href.split('/').length === 2) return pathname === item.href;
   return pathname === item.href || pathname.startsWith(`${item.href}/`);

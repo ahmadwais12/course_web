@@ -30,7 +30,12 @@ import {
   type SidebarSection,
 } from '@/lib/sidebar-nav';
 import { viewPermissionForHref } from '@/lib/route-permissions';
-import { PORTALS, portalsForNav } from '@/lib/portals';
+import {
+  PORTALS,
+  portalFromPathname,
+  portalsForNav,
+  showWorkspaceNav,
+} from '@/lib/portals';
 import { APP_NAME } from '@/lib/branding';
 import { createClient } from '@/lib/supabase/client';
 import { invalidateClientCache } from '@/lib/client-fetch-cache';
@@ -219,8 +224,10 @@ function SidebarNavBody({
   };
 
   const portalIds = portalsForNav(effectiveRole);
-  const showDashboard = canSeeItem(DASHBOARD_NAV_ITEM);
-  const showAssistant = canSeeItem(AI_ASSISTANT_NAV_ITEM);
+  const includeWorkspace = showWorkspaceNav(effectiveRole);
+  const activePortal = portalFromPathname(pathname);
+  const showDashboard = includeWorkspace && canSeeItem(DASHBOARD_NAV_ITEM);
+  const showAssistant = includeWorkspace && canSeeItem(AI_ASSISTANT_NAV_ITEM);
   const normalizedQuery = query.trim().toLowerCase();
   const searching = normalizedQuery.length > 0;
 
@@ -233,6 +240,29 @@ function SidebarNavBody({
     ];
     if (overviewItems.length) {
       list.push({ id: 'overview', label: 'Overview', pinned: true, items: overviewItems });
+    }
+
+    // Portal page tree while inside a portal — same chrome as /dashboard.
+    if (activePortal) {
+      for (const section of PORTALS[activePortal].nav) {
+        const items = section.items
+          .filter((item) => canSeeModuleItem(item))
+          .map(
+            (item) =>
+              ({
+                href: item.href,
+                icon: item.icon,
+                label: item.label,
+              }) satisfies SidebarItem
+          );
+        if (!items.length) continue;
+        list.push({
+          id: `portal/${activePortal}/${section.id}`,
+          label: section.label[lang],
+          icon: section.icon,
+          items,
+        });
+      }
     }
 
     if (portalIds.length) {
@@ -251,16 +281,18 @@ function SidebarNavBody({
       });
     }
 
-    for (const section of SIDEBAR_SECTIONS) {
-      for (const group of sectionBuckets(section)) {
-        const items = group.items.filter(canSeeItem);
-        if (!items.length) continue;
-        list.push({
-          id: `${section.id}/${group.id}`,
-          label: group.label[lang],
-          icon: group.icon || section.icon,
-          items,
-        });
+    if (includeWorkspace) {
+      for (const section of SIDEBAR_SECTIONS) {
+        for (const group of sectionBuckets(section)) {
+          const items = group.items.filter(canSeeItem);
+          if (!items.length) continue;
+          list.push({
+            id: `${section.id}/${group.id}`,
+            label: group.label[lang],
+            icon: group.icon || section.icon,
+            items,
+          });
+        }
       }
     }
 
@@ -275,6 +307,8 @@ function SidebarNavBody({
   }, [
     showDashboard,
     showAssistant,
+    activePortal,
+    includeWorkspace,
     portalIds.join(','),
     searching,
     normalizedQuery,
