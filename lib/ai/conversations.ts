@@ -136,7 +136,7 @@ export async function insertMessage(
       user_id: ctx.userId,
       role: input.role,
       content: input.content,
-      response_metadata: input.metadata ?? null,
+      response_metadata: input.metadata ?? {},
     })
     .select(MESSAGE_COLUMNS)
     .single();

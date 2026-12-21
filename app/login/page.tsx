@@ -18,6 +18,7 @@ import { createClient } from '@/lib/supabase/client';
 import { restoreBrowserSession } from '@/lib/auth-session';
 import { APP_NAME } from '@/lib/branding';
 import { useLanguage } from '@/context/LanguageContext';
+import { usePermissions } from '@/context/PermissionsContext';
 import { toast } from '@/components/ui/Toast';
 import { cn } from '@/lib/utils';
 import { PageLoader, Dropdown, ErrorBanner, InputField, PasswordField, PortButton } from '@/components/ports';
@@ -41,6 +42,7 @@ function validatePassword(password: string): string | null {
 export default function LoginPage() {
   const router = useRouter();
   const { lang, setLang } = useLanguage();
+  const { refresh: refreshPermissions } = usePermissions();
   const supabase = useMemo(() => createClient(), []);
 
   const [mode, setMode] = useState<AuthMode>('login');
@@ -112,6 +114,7 @@ export default function LoginPage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ record_login: true }),
     });
+    await refreshPermissions();
 
     router.replace(redirectAfterLogin ?? '/portal');
   };

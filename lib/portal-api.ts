@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { isPlatformRole } from '@/lib/platform-access';
 
 export type PortalRequestUser = {
   id: string;
@@ -49,7 +50,9 @@ export async function requirePortalUser(
   if (!role || (NON_PORTAL_ROLES.has(role) && !(options?.allowGuardian && guardianRole))) {
     return { ok: false, status: 403, error: 'Portal access required' };
   }
-  if (!allowed(role)) {
+  // CEO / Super Admin may open every portal API. Linked records still scope
+  // the payload; an unlinked admin account just gets an empty portal state.
+  if (!isPlatformRole(role) && !allowed(role)) {
     return { ok: false, status: 403, error: 'This portal is not available for your role' };
   }
 

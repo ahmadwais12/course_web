@@ -15,14 +15,14 @@ import {
  */
 export function useModulePermissions(moduleOrNull?: string | null) {
   const pathname = usePathname() || '/';
-  const { can, loading, abilities } = usePermissions();
+  const { can, loading } = usePermissions();
   const moduleKey = moduleOrNull ?? moduleForPath(pathname);
 
   return useMemo(() => {
     const perms = moduleKey ? crudPermissionsForModule(moduleKey) : null;
     const check = (action: CrudAction) => {
       if (!perms) return true;
-      if (loading || abilities.length === 0) return false;
+      if (loading) return false;
       return can(perms[action]);
     };
     return {
@@ -35,5 +35,5 @@ export function useModulePermissions(moduleOrNull?: string | null) {
       canDelete: check('delete'),
       can: check,
     };
-  }, [moduleKey, can, loading, abilities]);
+  }, [moduleKey, can, loading]);
 }

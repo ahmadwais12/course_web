@@ -35,6 +35,34 @@ function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** Gemini 3+ (e.g. gemini-3.5-flash-lite) rejects `thinkingBudget: 0` with 400. */
+export function isGemini3PlusModel(model: string) {
+  return /^gemini-([3-9]|\d{2,})\b/i.test(model);
+}
+
+/**
+ * Build thinkingConfig for generateContent.
+ * - Gemini 3+: use `thinkingLevel` (never send `thinkingBudget: 0` — Flash-Lite 400s).
+ * - Gemini 2.5 and earlier: keep `thinkingBudget`; Pro cannot disable thinking.
+ */
+export function buildThinkingConfig(
+  model: string,
+  budget: number | null | undefined
+): Record<string, unknown> | undefined {
+  if (budget === null || budget === undefined) return undefined;
+
+  if (isGemini3PlusModel(model)) {
+    if (budget <= 0) return { thinkingLevel: 'MINIMAL' };
+    if (budget <= 512) return { thinkingLevel: 'LOW' };
+    if (budget <= 2048) return { thinkingLevel: 'MEDIUM' };
+    return { thinkingLevel: 'HIGH' };
+  }
+
+  // Pro models cannot disable thinking via budget 0 — omit and let the model default.
+  if (budget === 0 && /pro/i.test(model)) return undefined;
+  return { thinkingBudget: budget };
+}
+
 function categorize(status: number, body: string): AIProviderError {
   const message = redactSecrets(body).slice(0, 300);
   if (status === 401 || status === 403 || /API_KEY_INVALID|API key not valid|PERMISSION_DENIED/i.test(body)) {
@@ -146,11 +174,8 @@ export class GeminiProvider implements AIProvider {
       temperature: request.temperature ?? 0.2,
       maxOutputTokens: request.maxOutputTokens ?? 1024,
     };
-    const budget = request.thinkingBudget;
-    // Pro models cannot disable thinking; only send a budget the model accepts.
-    if (typeof budget === 'number' && !(budget === 0 && /pro/i.test(request.model))) {
-      generationConfig.thinkingConfig = { thinkingBudget: budget };
-    }
+    const thinkingConfig = buildThinkingConfig(request.model, request.thinkingBudget);
+    if (thinkingConfig) generationConfig.thinkingConfig = thinkingConfig;
     const body: Record<string, unknown> = {
       systemInstruction: { parts: [{ text: request.system }] },
       contents: request.contents,

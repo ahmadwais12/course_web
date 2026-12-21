@@ -125,6 +125,7 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
         icon: LifeBuoy,
         items: [
           { href: '/leave', label: { en: 'Leave Portal', dr: 'پورتال رخصتی', ps: 'د رخصتۍ پورتال' }, icon: CalendarDays },
+          { href: '/student/leaves', label: { en: 'Leave Requests', dr: 'درخواست رخصتی', ps: 'د رخصتۍ غوښتنې' }, icon: CalendarCheck },
           { href: '/student/progress', label: { en: 'Progress', dr: 'پیشرفت درسی', ps: 'زده‌کړیز پرمختګ' }, icon: TrendingUp },
           { href: '/student/placement-tests', label: { en: 'Placement Tests', dr: 'امتحان تعیین سطح', ps: 'د کچې ټاکلو ازموینه' }, icon: Target },
           { href: '/student/library', label: { en: 'Library', dr: 'کتابخانه', ps: 'کتابخانه' }, icon: BookMarked },
@@ -334,6 +335,7 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
           { href: '/employee/attendance', label: { en: 'My Attendance', dr: 'حاضری من', ps: 'زما حاضري' }, icon: CalendarCheck },
           { href: '/employee/hours', label: { en: 'Working Hours', dr: 'ساعات کاری', ps: 'کاري ساعتونه' }, icon: Timer },
           { href: '/leave', label: { en: 'Leave Portal', dr: 'پورتال رخصتی', ps: 'د رخصتۍ پورتال' }, icon: ListChecks },
+          { href: '/employee/leaves', label: { en: 'Leave Requests', dr: 'درخواست رخصتی', ps: 'د رخصتۍ غوښتنې' }, icon: CalendarCheck },
           { href: '/employee/tasks', label: { en: 'Tasks & Schedule', dr: 'وظایف و برنامه', ps: 'دندې او مهالوېش' }, icon: ClipboardList },
           { href: '/employee/schedule', label: { en: 'My Schedule', dr: 'برنامه کاری', ps: 'زما مهالوېش' }, icon: CalendarDays },
           { href: '/employee/shifts', label: { en: 'My Shift', dr: 'شیفت من', ps: 'زما شفټ' }, icon: Clock },

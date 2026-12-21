@@ -8,6 +8,7 @@ import { DataRefreshProvider } from '@/context/DataRefreshContext';
 import PageLoader from '@/components/ports/PageLoader';
 import { useRouter } from 'next/navigation';
 import { invalidateClientCache } from '@/lib/client-fetch-cache';
+import { usePermissions } from '@/context/PermissionsContext';
 
 const ROLE_KEY = 'emis_role';
 const USER_KEY = 'emis_user';
@@ -33,8 +34,7 @@ function readCachedUser(): ShellUser | null {
 /** Survive layout remounts so the shell (sidebar/header) never flashes away. */
 let cachedUser: ShellUser | null = null;
 let cachedAuthed: boolean | null = null;
-let cachedRole =
-  (typeof window !== 'undefined' && window.localStorage.getItem(ROLE_KEY)) || 'user';
+let cachedRole = 'user';
 
 /**
  * Shared app shell — Sidebar + top bar stay mounted across route changes.
@@ -46,10 +46,13 @@ export default function DashboardAuthShell({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const { refresh: refreshPermissions } = usePermissions();
   const supabase = useMemo(() => createClient(), []);
-  const [role, setRole] = useState<string>(cachedRole);
-  const [authed, setAuthed] = useState<boolean | null>(cachedAuthed);
-  const [user, setUser] = useState(cachedUser);
+  // Start from SSR-stable defaults. Cached/localStorage values are applied after mount
+  // so the first client render matches the server HTML.
+  const [role, setRole] = useState<string>('user');
+  const [authed, setAuthed] = useState<boolean | null>(null);
+  const [user, setUser] = useState<ShellUser | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -75,15 +78,14 @@ export default function DashboardAuthShell({
       if (stored) {
         cachedUser = stored;
         cachedAuthed = true;
-        if (!cancelled) {
-          setUser(stored);
-          if (stored.role) {
-            cachedRole = stored.role;
-            setRole(stored.role);
-          }
-          setAuthed(true);
-        }
+        if (stored.role) cachedRole = stored.role;
       }
+    }
+    if (cachedUser && !cancelled) {
+      setUser(cachedUser);
+      if (cachedUser.role) setRole(cachedUser.role);
+      else if (cachedRole) setRole(cachedRole);
+      setAuthed(true);
     }
 
     (async () => {
@@ -114,6 +116,7 @@ export default function DashboardAuthShell({
 
       cachedAuthed = true;
       if (!cancelled) setAuthed(true);
+      void refreshPermissions();
 
       // Role and profile details are synchronized from the database profile.
       // Editable auth user_metadata is not an authorization source.
@@ -137,7 +140,7 @@ export default function DashboardAuthShell({
     return () => {
       cancelled = true;
     };
-  }, [supabase, router]);
+  }, [supabase, router, refreshPermissions]);
 
   if (authed === false) {
     return (

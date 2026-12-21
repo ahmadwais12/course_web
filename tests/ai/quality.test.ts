@@ -5,7 +5,7 @@ import { classifyIntent } from '@/lib/ai/intent';
 import { detectLanguage } from '@/lib/ai/language';
 import { ToolArgumentError, previousPeriod, resolvePeriod } from '@/lib/ai/period';
 import { AIProviderError } from '@/lib/ai/providers/types';
-import { parseGeminiResponse } from '@/lib/ai/providers/gemini';
+import { buildThinkingConfig, isGemini3PlusModel, parseGeminiResponse } from '@/lib/ai/providers/gemini';
 import { searchBuiltinDocs } from '@/lib/ai/platform-docs';
 
 test('language detection for English, Dari, and Pashto', () => {
@@ -89,6 +89,16 @@ test('Gemini blocked or empty responses raise categorized errors', () => {
     () => parseGeminiResponse({}, 'm'),
     (e: unknown) => e instanceof AIProviderError && e.category === 'invalid_response'
   );
+});
+
+test('Gemini 3+ thinking uses thinkingLevel — never thinkingBudget: 0', () => {
+  assert.equal(isGemini3PlusModel('gemini-3.5-flash-lite'), true);
+  assert.equal(isGemini3PlusModel('gemini-2.5-flash'), false);
+  assert.deepEqual(buildThinkingConfig('gemini-3.5-flash-lite', 0), { thinkingLevel: 'MINIMAL' });
+  assert.deepEqual(buildThinkingConfig('gemini-3.5-flash', 1024), { thinkingLevel: 'MEDIUM' });
+  assert.deepEqual(buildThinkingConfig('gemini-2.5-flash-lite', 0), { thinkingBudget: 0 });
+  assert.equal(buildThinkingConfig('gemini-2.5-pro', 0), undefined);
+  assert.equal(buildThinkingConfig('gemini-3.5-flash-lite', null), undefined);
 });
 
 test('built-in guides answer common how-to questions', () => {

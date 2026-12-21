@@ -11,7 +11,7 @@ export async function GET() {
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json([], { status: 200 });
+    if (!user) return NextResponse.json({ abilities: [], role: null }, { status: 200 });
 
     // Service role avoids RLS + huge `.in()` failures that emptied CEO menus.
     let db: SupabaseClient = supabase as unknown as SupabaseClient;
@@ -21,11 +21,11 @@ export async function GET() {
       /* fall back to user client */
     }
 
-    const { abilities, error } = await loadUserAbilities(db, user.id);
+    const { abilities, error, role } = await loadUserAbilities(db, user.id);
     if (error) {
-      return NextResponse.json([]);
+      return NextResponse.json({ abilities: [], role: role ?? null });
     }
-    return NextResponse.json(abilities);
+    return NextResponse.json({ abilities, role: role ?? null });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to load abilities';
     return NextResponse.json({ error: message }, { status: 500 });

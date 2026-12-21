@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import {
   Breadcrumb,
@@ -114,7 +114,11 @@ export default function AppBreadcrumb() {
   const pathname = usePathname() || '/dashboard';
   const parts = pathname.split('/').filter(Boolean);
   const portal = portalFromPathname(pathname);
-  const role = storedRole();
+  // Read role after mount so SSR HTML matches the first client paint.
+  const [role, setRole] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    setRole(storedRole());
+  }, []);
   const includeWorkspace = showWorkspaceNav(role);
 
   const crumbs = parts.map((segment, index) => {

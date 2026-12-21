@@ -13,11 +13,13 @@ export async function requirePlatformAdmin() {
   return { ctx, admin };
 }
 
-/** Organization-level AI settings — org admins for their own organization only. */
+/** Organization-level AI settings — org admins for their own organization; platform owners always. */
 export async function requireOrgAdmin() {
   const { ctx, admin } = await resolveAIContext();
-  if (!isOrgAdminRole(ctx.role)) throw new AIError('forbidden', 'Organization admin required');
-  if (!ctx.organizationId) throw new AIError('no_organization');
+  if (!isOrgAdminRole(ctx.role) && !isPlatformRole(ctx.role)) {
+    throw new AIError('forbidden', 'Organization admin required');
+  }
+  if (!ctx.organizationId && !isPlatformRole(ctx.role)) throw new AIError('no_organization');
   return { ctx, admin };
 }
 

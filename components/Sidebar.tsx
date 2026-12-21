@@ -30,7 +30,9 @@ import {
   type SidebarSection,
 } from '@/lib/sidebar-nav';
 import { viewPermissionForHref } from '@/lib/route-permissions';
+import { isPlatformRole } from '@/lib/platform-access';
 import {
+  PORTAL_IDS,
   PORTALS,
   portalFromPathname,
   portalsForNav,
@@ -61,18 +63,7 @@ type StoredUser = {
 };
 
 function storedRoleFallback(propRole?: string) {
-  if (propRole) return propRole;
-  if (typeof window === 'undefined') return undefined;
-  try {
-    const raw = window.localStorage.getItem('emis_user');
-    if (raw) {
-      const parsed = JSON.parse(raw) as { role?: string | null };
-      if (parsed.role) return parsed.role;
-    }
-  } catch {
-    /* ignore */
-  }
-  return window.localStorage.getItem('emis_role') || undefined;
+  return propRole;
 }
 
 function readStoredUser(): StoredUser | null {
@@ -112,6 +103,7 @@ function isItemActive(pathname: string, item: SidebarItem) {
     item.href.startsWith('/employee') ||
     item.href.startsWith('/leave')
   ) {
+    if (item.href.split('/').length === 2) return pathname === item.href;
     return pathname === item.href || pathname.startsWith(`${item.href}/`);
   }
   return isNavItemActive(pathname, item);
@@ -201,14 +193,26 @@ function SidebarNavBody({
   const pathname = usePathname() || '/dashboard';
   const router = useRouter();
   const { t, lang } = useLanguage();
-  const { can, loading: permsLoading } = usePermissions();
+  const { can, loading: permsLoading, role: abilitiesRole, abilities } = usePermissions();
   const effectiveRole = storedRoleFallback(role);
-  const storedUser = readStoredUser();
+  const [storedUser, setStoredUser] = useState<StoredUser | null>(null);
   const { status: aiStatus } = useAIStatus(lang);
   const { toggle } = useSidebarCollapsed();
   const [openBucketId, setOpenBucketId] = useState<string | null>(null);
+  const platformAccess =
+    isPlatformRole(effectiveRole) ||
+    isPlatformRole(storedUser?.role) ||
+    isPlatformRole(abilitiesRole);
+  const navRole =
+    [effectiveRole, storedUser?.role, abilitiesRole].find((value) => isPlatformRole(value)) ||
+    effectiveRole;
+
+  useEffect(() => {
+    setStoredUser(readStoredUser());
+  }, [role]);
 
   const canSeeModuleItem = (item: SidebarItem) => {
+    if (platformAccess) return true;
     const viewPerm = viewPermissionForHref(item.href);
     if (!viewPerm) return true;
     if (permsLoading) return false;
@@ -218,13 +222,16 @@ function SidebarNavBody({
   const canSeeItem = (item: SidebarItem) => {
     if (!canSeeModuleItem(item)) return false;
     if (!item.requires) return true;
+    if (platformAccess) return true;
     if (item.requires === 'aiPlatformAdmin') return Boolean(aiStatus?.isPlatformAdmin);
-    if (item.requires === 'aiOrgAdmin') return Boolean(aiStatus?.canManageOrganization);
+    if (item.requires === 'aiOrgAdmin') {
+      return Boolean(aiStatus?.canManageOrganization || aiStatus?.isPlatformAdmin);
+    }
     return Boolean(aiStatus?.available || aiStatus?.isPlatformAdmin);
   };
 
-  const portalIds = portalsForNav(effectiveRole);
-  const includeWorkspace = showWorkspaceNav(effectiveRole);
+  const portalIds = portalsForNav(navRole);
+  const includeWorkspace = showWorkspaceNav(navRole);
   const activePortal = portalFromPathname(pathname);
   const showDashboard = includeWorkspace && canSeeItem(DASHBOARD_NAV_ITEM);
   const showAssistant = includeWorkspace && canSeeItem(AI_ASSISTANT_NAV_ITEM);
@@ -242,9 +249,15 @@ function SidebarNavBody({
       list.push({ id: 'overview', label: 'Overview', pinned: true, items: overviewItems });
     }
 
-    // Portal page tree while inside a portal — same chrome as /dashboard.
-    if (activePortal) {
-      for (const section of PORTALS[activePortal].nav) {
+    // CEO / Super Admin always get every portal page. Other roles see the
+    // page tree only after they open that portal.
+    const portalTrees = platformAccess
+      ? PORTAL_IDS
+      : activePortal
+        ? [activePortal]
+        : [];
+    for (const portalId of portalTrees) {
+      for (const section of PORTALS[portalId].nav) {
         const items = section.items
           .filter((item) => canSeeModuleItem(item))
           .map(
@@ -257,8 +270,10 @@ function SidebarNavBody({
           );
         if (!items.length) continue;
         list.push({
-          id: `portal/${activePortal}/${section.id}`,
-          label: section.label[lang],
+          id: `portal/${portalId}/${section.id}`,
+          label: platformAccess
+            ? `${PORTALS[portalId].shortName[lang]} · ${section.label[lang]}`
+            : section.label[lang],
           icon: section.icon,
           items,
         });
@@ -316,17 +331,25 @@ function SidebarNavBody({
     t.portals,
     permsLoading,
     effectiveRole,
+    navRole,
+    platformAccess,
+    abilities.length,
+    aiStatus?.available,
+    aiStatus?.isPlatformAdmin,
+    aiStatus?.canManageOrganization,
   ]);
 
-  // Only follow the route — do not fight manual open/close when buckets rebuild.
+  const bucketKey = buckets.map((bucket) => bucket.id).join('|');
+
+  // Follow the route, including after portal groups appear for CEO / Super Admin.
   useEffect(() => {
     if (searching) return;
     const active = buckets.find(
       (bucket) => !bucket.pinned && bucketHasActive(pathname, bucket.items)
     );
     if (active) setOpenBucketId(active.id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- pathname-driven only
-  }, [pathname, searching]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reopen when the route or bucket list changes
+  }, [pathname, searching, bucketKey]);
 
   const displayName = storedUser?.name || storedUser?.email || APP_NAME;
   const displayRole = (storedUser?.role || effectiveRole || 'user').replace(/_/g, ' ');

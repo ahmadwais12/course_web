@@ -28,7 +28,8 @@ export async function GET(request: Request) {
       scope: ctx.scopeLabel,
       allowedModules: ctx.allowedModules,
       suggestions: blocker ? [] : getSuggestions(ctx.allowedModules, language),
-      canManageOrganization: isOrgAdminRole(ctx.role) && Boolean(ctx.organizationId),
+      canManageOrganization:
+        isPlatformRole(ctx.role) || (isOrgAdminRole(ctx.role) && Boolean(ctx.organizationId)),
       isPlatformAdmin: isPlatformRole(ctx.role),
       usage: {
         daily: usage.daily,
@@ -47,7 +48,8 @@ export async function GET(request: Request) {
       // Admins still need the management links (e.g. to see that the migration is missing).
       const roleFlags = await resolveAIContext()
         .then(({ ctx }) => ({
-          canManageOrganization: isOrgAdminRole(ctx.role) && Boolean(ctx.organizationId),
+          canManageOrganization:
+            isPlatformRole(ctx.role) || (isOrgAdminRole(ctx.role) && Boolean(ctx.organizationId)),
           isPlatformAdmin: isPlatformRole(ctx.role),
         }))
         .catch(() => ({}));

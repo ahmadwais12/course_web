@@ -8,6 +8,7 @@ import {
   portalHomeForRole,
   type PortalId,
 } from '@/lib/portals';
+import { isPlatformRole } from '@/lib/platform-access';
 import { createClient } from '@/lib/supabase/client';
 import { restoreBrowserSession, syncBrowserSession } from '@/lib/auth-session';
 
@@ -43,14 +44,14 @@ export default function PortalShell({
   const [allowed, setAllowed] = useState<boolean | null>(() => {
     const role = readStoredRole();
     if (!role) return null;
-    return canOpenPortal(role, portal);
+    return isPlatformRole(role) || canOpenPortal(role, portal);
   });
 
   useEffect(() => {
     let cancelled = false;
 
     const applyRole = (role: string) => {
-      if (!canOpenPortal(role, portal)) {
+      if (!isPlatformRole(role) && !canOpenPortal(role, portal)) {
         setAllowed(false);
         router.replace(portalHomeForRole(role));
         return;

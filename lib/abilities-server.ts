@@ -1,6 +1,26 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isPlatformRole } from '@/lib/platform-access';
 
+/** PostgREST caps a select at 1000 rows — page so CEO / Super Admin keep every name. */
+async function loadAllPermissionNames(db: SupabaseClient): Promise<string[] | null> {
+  const names = new Set<string>();
+  const pageSize = 1000;
+  for (let from = 0; from < 20_000; from += pageSize) {
+    const { data, error } = await db
+      .from('permissions')
+      .select('name')
+      .eq('guard_name', 'web')
+      .range(from, from + pageSize - 1);
+    if (error) return null;
+    const rows = (data ?? []) as { name: string }[];
+    for (const row of rows) {
+      if (row.name) names.add(row.name);
+    }
+    if (rows.length < pageSize) break;
+  }
+  return [...names];
+}
+
 async function chunkedIn<T>(
   ids: string[],
   fetchChunk: (chunk: string[]) => Promise<{ data: T[] | null; error: { message: string } | null }>
@@ -40,14 +60,8 @@ export async function loadUserAbilities(
   }
 
   if (isPlatformRole(profileRole)) {
-    const { data: all, error } = await db
-      .from('permissions')
-      .select('name')
-      .eq('guard_name', 'web');
-    if (error) return { abilities: [], error: true, role: profileRole };
-    const names = [
-      ...new Set(((all ?? []) as { name: string }[]).map((p) => p.name).filter(Boolean)),
-    ];
+    const names = await loadAllPermissionNames(db);
+    if (!names) return { abilities: [], error: true, role: profileRole };
     return { abilities: names, error: false, role: profileRole };
   }
 
@@ -89,14 +103,8 @@ export async function loadUserAbilities(
     .in('id', roleIds);
   const slugs = ((linkedRoles ?? []) as { slug: string }[]).map((r) => r.slug);
   if (slugs.some((s) => isPlatformRole(s))) {
-    const { data: all, error } = await db
-      .from('permissions')
-      .select('name')
-      .eq('guard_name', 'web');
-    if (error) return { abilities: [], error: true, role: profileRole };
-    const names = [
-      ...new Set(((all ?? []) as { name: string }[]).map((p) => p.name).filter(Boolean)),
-    ];
+    const names = await loadAllPermissionNames(db);
+    if (!names) return { abilities: [], error: true, role: profileRole };
     return { abilities: names, error: false, role: profileRole || slugs[0] };
   }
 

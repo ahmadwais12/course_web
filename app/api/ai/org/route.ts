@@ -14,28 +14,51 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request) {
   try {
     const { ctx, admin } = await requireOrgAdmin();
-    const orgId = ctx.organizationId as string;
+    const orgId = ctx.organizationId;
     const url = new URL(request.url);
     const { from, to } = parseRange(url);
     const [global, settings, plans, counts, report] = await Promise.all([
       loadGlobalSettings(admin),
-      loadTenantSettings(admin, orgId),
+      orgId ? loadTenantSettings(admin, orgId) : Promise.resolve(null),
       loadPlanLimits(admin),
       getUsageCounts(admin, orgId),
       buildUsageReport(admin, { from, to, organizationId: orgId }),
     ]);
     const limits = resolveEffectiveLimits(ctx.planSlug, plans, settings);
+    const platformSettings = {
+      enabled: global.enabled,
+      org_enabled: true,
+      org_admin_can_toggle: false,
+      allowed_modules: settings?.allowed_modules ?? [
+        'platform_support',
+        'academic',
+        'admissions',
+        'finance',
+        'payroll',
+        'hr',
+        'inventory',
+        'reports',
+      ],
+      allowed_roles: null as string[] | null,
+      warning_threshold: 0.8,
+    };
     return NextResponse.json({
-      organization: { id: orgId, name: ctx.organizationName, plan: ctx.planSlug },
-      platform_enabled: global.enabled,
-      settings: settings && {
-        enabled: settings.enabled,
-        org_enabled: settings.org_enabled,
-        org_admin_can_toggle: settings.org_admin_can_toggle,
-        allowed_modules: settings.allowed_modules,
-        allowed_roles: settings.allowed_roles,
-        warning_threshold: settings.warning_threshold,
+      organization: {
+        id: orgId ?? 'platform',
+        name: ctx.organizationName,
+        plan: ctx.planSlug,
       },
+      platform_enabled: global.enabled,
+      settings: settings
+        ? {
+            enabled: settings.enabled,
+            org_enabled: settings.org_enabled,
+            org_admin_can_toggle: settings.org_admin_can_toggle,
+            allowed_modules: settings.allowed_modules,
+            allowed_roles: settings.allowed_roles,
+            warning_threshold: settings.warning_threshold,
+          }
+        : platformSettings,
       limits,
       usage: counts,
       report: {
@@ -63,7 +86,10 @@ export async function PUT(request: Request) {
   try {
     const body = await readJson(request);
     const { ctx, admin } = await requireOrgAdmin();
-    const orgId = ctx.organizationId as string;
+    const orgId = ctx.organizationId;
+    if (!orgId) {
+      throw new AIError('forbidden', 'Platform AI settings are managed from AI Management');
+    }
     const before = await loadTenantSettings(admin, orgId);
     if (!before) throw new AIError('no_organization');
 
