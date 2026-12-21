@@ -14,37 +14,11 @@ import { usePortalExtras } from '@/components/portal/usePortalExtras';
 import { PortalError, PortalLoading, formatDate } from '@/components/portal/PortalUi';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 
-const ACCENTS: Record<PortalId, { text: string; soft: string; border: string; solid: string }> = {
-  student: {
-    text: 'text-sky-600 dark:text-sky-300',
-    soft: 'bg-sky-50 dark:bg-sky-950/40',
-    border: 'border-sky-200 dark:border-sky-900',
-    solid: 'bg-sky-600 hover:bg-sky-500',
-  },
-  guardian: {
-    text: 'text-rose-600 dark:text-rose-300',
-    soft: 'bg-rose-50 dark:bg-rose-950/40',
-    border: 'border-rose-200 dark:border-rose-900',
-    solid: 'bg-rose-600 hover:bg-rose-500',
-  },
-  teacher: {
-    text: 'text-emerald-600 dark:text-emerald-300',
-    soft: 'bg-emerald-50 dark:bg-emerald-950/40',
-    border: 'border-emerald-200 dark:border-emerald-900',
-    solid: 'bg-emerald-600 hover:bg-emerald-500',
-  },
-  employee: {
-    text: 'text-violet-600 dark:text-violet-300',
-    soft: 'bg-violet-50 dark:bg-violet-950/40',
-    border: 'border-violet-200 dark:border-violet-900',
-    solid: 'bg-violet-600 hover:bg-violet-500',
-  },
-  leave: {
-    text: 'text-amber-600 dark:text-amber-300',
-    soft: 'bg-amber-50 dark:bg-amber-950/40',
-    border: 'border-amber-200 dark:border-amber-900',
-    solid: 'bg-amber-600 hover:bg-amber-500',
-  },
+/** Shared Ports-aligned accents — same look across every portal. */
+const ACCENT = {
+  text: 'text-[color:var(--brand)]',
+  soft: 'bg-muted',
+  border: 'border-border',
 };
 
 const LANGUAGES: { code: Language; label: string; native: string }[] = [
@@ -75,7 +49,7 @@ export function PortalAnnouncementsScreen({
   const [audience, setAudience] = useState('students');
   const [saving, setSaving] = useState(false);
 
-  const accent = ACCENTS[scope];
+  const accent = ACCENT;
 
   const reset = () => {
     setOpen(false);
@@ -107,7 +81,7 @@ export function PortalAnnouncementsScreen({
   };
 
   return (
-    <div className="space-y-4 p-1">
+    <div className="space-y-4 animate-fade-up">
       <PageHeader
         title={title}
         description={description}
@@ -262,7 +236,7 @@ export function PortalSettingsScreen({ scope, portalName }: { scope: PortalId; p
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [saving, setSaving] = useState(false);
-  const accent = ACCENTS[scope];
+  const accent = ACCENT;
 
   const submitPassword = async () => {
     setSaving(true);
@@ -285,7 +259,7 @@ export function PortalSettingsScreen({ scope, portalName }: { scope: PortalId; p
   };
 
   return (
-    <div className="space-y-4 p-1">
+    <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Settings"
         description={`Personal preferences for your ${portalName.toLowerCase()}.`}

@@ -8,7 +8,7 @@ import { formatCurrencyAmount } from '@/lib/money';
 
 export function PortalLoading({ cards = 4 }: { cards?: number }) {
   return (
-    <div className="space-y-4 p-1">
+    <div className="space-y-4 animate-fade-up">
       <Skeleton className="h-8 w-56" />
       <Skeleton className="h-4 w-80 max-w-full" />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -74,7 +74,7 @@ export function InfoRow({
 export function ProgressBar({
   value,
   className,
-  tone = 'bg-sky-500',
+  tone = 'bg-[color:var(--brand)]',
 }: {
   value: number;
   className?: string;

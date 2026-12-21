@@ -107,7 +107,7 @@ export function EmployeeDocumentRequestsScreen() {
   ];
 
   return (
-    <div className="space-y-4 p-1">
+    <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Document Requests"
         description="Request employment letters and HR documents, then track their progress."

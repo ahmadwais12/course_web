@@ -50,7 +50,7 @@ export function TeacherSubjectsScreen() {
         const rows = [...byName.values()];
 
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader
               title="My Subjects"
               description="Subjects you teach and the classes where they are assigned."
@@ -67,7 +67,7 @@ export function TeacherSubjectsScreen() {
                   {subjects.map((row) => (
                     <article key={`${row.id}-${row.classId}`} className="rounded-2xl border border-border bg-card p-4">
                       <div className="flex items-start justify-between gap-2">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-200">
+                        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-foreground">
                           <FileCheck size={18} />
                         </span>
                         <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -109,7 +109,7 @@ export function TeacherAttendanceHistoryScreen() {
   ];
 
   return (
-    <div className="space-y-4 p-1">
+    <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Attendance History"
         description="Recorded attendance for students in your assigned classes."
@@ -180,7 +180,7 @@ export function TeacherAttendanceReportsScreen() {
     : 0;
 
   return (
-    <div className="space-y-4 p-1">
+    <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Attendance Reports"
         description="Attendance analysis by class, calculated from recorded student attendance."
@@ -296,7 +296,7 @@ export function TeacherSubmissionsScreen() {
             header: 'File',
             render: (row) =>
               row.submissionUrl ? (
-                <a href={row.submissionUrl} target="_blank" rel="noreferrer" className="text-xs font-semibold text-emerald-600 hover:underline dark:text-emerald-300">
+                <a href={row.submissionUrl} target="_blank" rel="noreferrer" className="text-xs font-semibold text-[color:var(--brand)] hover:underline">
                   Open
                 </a>
               ) : (
@@ -315,7 +315,7 @@ export function TeacherSubmissionsScreen() {
         ];
 
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader
               title="Student Submissions"
               description="Review submitted work, add feedback, and assign marks."
@@ -466,7 +466,7 @@ export function TeacherGradesScreen() {
         ];
 
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader
               title="Enter Marks"
               description="Record examination marks for students in your assigned classes."
@@ -606,7 +606,7 @@ export function TeacherResultsScreen() {
   ];
 
   return (
-    <div className="space-y-4 p-1">
+    <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Result History"
         description="Recorded examination results across your classes."

@@ -2,13 +2,10 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
-  ArrowUpRight,
-  Briefcase,
-  CalendarCheck,
   CalendarDays,
   CalendarOff,
-  CheckCircle2,
   Clock3,
   FileText,
   Mail,
@@ -100,7 +97,7 @@ function AttendanceBars({ data }: { data: PortalEmployeeData }) {
             <div key={month.month} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
               <div className="flex h-full w-full max-w-10 items-end overflow-hidden rounded-t-lg bg-muted">
                 <div
-                  className="w-full rounded-t-lg bg-gradient-to-t from-violet-600 to-violet-400"
+                  className="w-full rounded-t-lg bg-gradient-to-t from-[color:var(--brand)] to-[color:var(--brand)]/70"
                   style={{ height: `${Math.max(6, (month.total / max) * 100 * ratio)}%` }}
                   title={`${month.present} present of ${month.total}`}
                 />
@@ -120,6 +117,8 @@ function AttendanceBars({ data }: { data: PortalEmployeeData }) {
 }
 
 export function EmployeeDashboardScreen() {
+  const router = useRouter();
+
   return (
     <EmployeeGate>
       {(data) => {
@@ -130,47 +129,16 @@ export function EmployeeDashboardScreen() {
         const pendingTasks = data.tasks.filter((task) => (task.status || 'pending') !== 'completed');
 
         return (
-          <div className="space-y-4 p-1">
-            <article className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-violet-500 via-purple-600 to-fuchsia-600 p-5 text-white shadow-card sm:p-6">
-              <div className="pointer-events-none absolute -right-10 -top-12 h-44 w-44 rounded-full bg-white/10 blur-2xl" />
-              <div className="relative flex flex-wrap items-center gap-4">
-                <EmployeeAvatar name={employee.fullName} url={employee.photoUrl} />
-                <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/70">Employee self-service</p>
-                  <h1 className="truncate text-2xl font-bold leading-tight sm:text-3xl">{employee.fullName}</h1>
-                  <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white/80">
-                    <span className="inline-flex items-center gap-1">
-                      <Briefcase size={13} /> {employee.designation || employee.kind}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <CalendarCheck size={13} /> Joined {formatDate(employee.joinDate)}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <CheckCircle2 size={13} /> {employee.status || 'active'}
-                    </span>
-                  </p>
-                </div>
-                <Link
-                  href="/employee/leaves"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3.5 py-2 text-xs font-semibold text-white ring-1 ring-white/30 transition hover:bg-white/25"
-                >
-                  Apply for leave
-                </Link>
-              </div>
-              <div className="relative mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {[
-                  ['Employee code', employee.employeeCode],
-                  ['Department', employee.department || '—'],
-                  ['Contract', employee.contractType || '—'],
-                  ['Latest payslip', latestPayslip ? formatMonth(`${latestPayslip.year}-${String(latestPayslip.month).padStart(2, '0')}`) : '—'],
-                ].map(([label, value]) => (
-                  <div key={label} className="rounded-xl bg-white/10 px-3 py-2 ring-1 ring-white/15">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-white/65">{label}</p>
-                    <p className="truncate text-sm font-semibold">{value}</p>
-                  </div>
-                ))}
-              </div>
-            </article>
+          <div className="space-y-4 animate-fade-up">
+            <PageHeader
+              title={employee.fullName}
+              description={`${employee.designation || employee.kind} · ${employee.employeeCode}${employee.department ? ` · ${employee.department}` : ''} · Joined ${formatDate(employee.joinDate)}`}
+              actions={
+                <PortButton variant="primary" onClick={() => router.push('/employee/leaves')}>
+                  <CalendarOff size={15} /> Apply for leave
+                </PortButton>
+              }
+            />
 
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
               <StatCard label="Attendance" value={`${data.attendance.summary.percentage}%`} hint="Recorded days" accent="purple" />
@@ -182,7 +150,7 @@ export function EmployeeDashboardScreen() {
             </div>
 
             <div className="grid gap-4 xl:grid-cols-3">
-              <SectionPanel title="Attendance overview" headerRight={<Link href="/employee/attendance" className="text-xs font-semibold text-violet-600 hover:underline dark:text-violet-300">Details</Link>}>
+              <SectionPanel title="Attendance overview" headerRight={<Link href="/employee/attendance" className="text-xs font-semibold text-[color:var(--brand)] hover:underline">Details</Link>}>
                 <AttendanceBars data={data} />
               </SectionPanel>
 
@@ -209,12 +177,12 @@ export function EmployeeDashboardScreen() {
                 )}
               </SectionPanel>
 
-              <SectionPanel title="Leave requests" headerRight={<Link href="/employee/leaves" className="text-xs font-semibold text-violet-600 hover:underline dark:text-violet-300">All</Link>}>
+              <SectionPanel title="Leave requests" headerRight={<Link href="/employee/leaves" className="text-xs font-semibold text-[color:var(--brand)] hover:underline">All</Link>}>
                 {data.leaves.length ? (
                   <ul className="divide-y divide-border">
                     {data.leaves.slice(0, 5).map((leave) => (
                       <li key={leave.id} className="flex items-center gap-2 py-2.5 first:pt-0 last:pb-0">
-                        <CalendarOff size={15} className="shrink-0 text-violet-600 dark:text-violet-300" />
+                        <CalendarOff size={15} className="shrink-0 text-[color:var(--brand)]" />
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold capitalize">{leave.leaveType.replaceAll('_', ' ')}</p>
                           <p className="text-[11px] text-muted-foreground">
@@ -232,7 +200,7 @@ export function EmployeeDashboardScreen() {
             </div>
 
             <div className="grid gap-4 xl:grid-cols-2">
-              <SectionPanel title="Payroll summary" headerRight={<Link href="/employee/payslips" className="text-xs font-semibold text-violet-600 hover:underline dark:text-violet-300">Payslips</Link>}>
+              <SectionPanel title="Payroll summary" headerRight={<Link href="/employee/payslips" className="text-xs font-semibold text-[color:var(--brand)] hover:underline">Payslips</Link>}>
                 {latestPayslip ? (
                   <div className="space-y-3">
                     <div className="flex items-baseline justify-between">
@@ -256,7 +224,7 @@ export function EmployeeDashboardScreen() {
                       {latestPayslip.payslipUrl && (
                         <>
                           {' · '}
-                          <a href={latestPayslip.payslipUrl} target="_blank" rel="noreferrer" className="font-semibold text-violet-600 hover:underline dark:text-violet-300">
+                          <a href={latestPayslip.payslipUrl} target="_blank" rel="noreferrer" className="font-semibold text-[color:var(--brand)] hover:underline">
                             Download payslip
                           </a>
                         </>
@@ -273,7 +241,7 @@ export function EmployeeDashboardScreen() {
                   <ul className="divide-y divide-border">
                     {data.tasks.slice(0, 6).map((task) => (
                       <li key={task.id} className="flex items-center gap-2 py-2.5 first:pt-0 last:pb-0">
-                        <Clock3 size={15} className="shrink-0 text-violet-600 dark:text-violet-300" />
+                        <Clock3 size={15} className="shrink-0 text-[color:var(--brand)]" />
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold">{task.title}</p>
                           {task.detail && <p className="truncate text-[11px] text-muted-foreground">{task.detail}</p>}
@@ -299,9 +267,9 @@ export function EmployeeDashboardScreen() {
                   <Link
                     key={link.href}
                     href={link.href}
-                    className="flex flex-col items-center gap-2 rounded-xl border border-border bg-background px-2 py-4 text-center text-xs font-semibold text-foreground transition hover:border-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40"
+                    className="flex flex-col items-center gap-2 rounded-xl border border-border bg-background px-2 py-4 text-center text-xs font-semibold text-foreground transition hover:border-border hover:bg-muted"
                   >
-                    <link.icon size={18} className="text-violet-600 dark:text-violet-300" />
+                    <link.icon size={18} className="text-[color:var(--brand)]" />
                     {link.label}
                   </Link>
                 ))}
@@ -320,7 +288,7 @@ export function EmployeeProfileScreen() {
       {(data) => {
         const employee = data.employee!;
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader title="Employment Profile" description="Your employment record, department, and contact details." />
             <div className="grid gap-4 lg:grid-cols-2">
               <SectionPanel title="Employment">
@@ -384,7 +352,7 @@ export function EmployeeAttendanceScreen() {
           { key: 'remarks', header: 'Remarks', render: (row) => row.remarks || '—' },
         ];
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader
               title="My Attendance"
               description="Attendance recorded for your employment. Check-in and check-out are captured by the HR attendance system."
@@ -475,7 +443,7 @@ export function EmployeeLeavesScreen() {
           }, 0);
 
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader
               title="Leave"
               description="Apply for leave and follow approval by your department manager."
@@ -585,7 +553,7 @@ export function EmployeePayslipsScreen() {
             header: 'Payslip',
             render: (row) =>
               row.payslipUrl ? (
-                <a href={row.payslipUrl} target="_blank" rel="noreferrer" className="text-xs font-semibold text-violet-600 hover:underline dark:text-violet-300">
+                <a href={row.payslipUrl} target="_blank" rel="noreferrer" className="text-xs font-semibold text-[color:var(--brand)] hover:underline">
                   Download
                 </a>
               ) : (
@@ -595,7 +563,7 @@ export function EmployeePayslipsScreen() {
         ];
 
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader title="Payslips" description="Your salary history with allowances, deductions, and payment status." />
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <StatCard label="Payslips" value={data.payslips.length} accent="purple" />
@@ -658,7 +626,7 @@ export function EmployeeDocumentsScreen() {
   return (
     <EmployeeGate>
       {(data) => (
-        <div className="space-y-4 p-1">
+        <div className="space-y-4 animate-fade-up">
           <PageHeader title="My Documents" description="Employment contracts, certificates, and HR documents." />
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Documents" value={data.documents.length} accent="purple" />
@@ -672,7 +640,7 @@ export function EmployeeDocumentsScreen() {
                 {data.documents.map((doc) => (
                   <article key={doc.id} className="flex flex-col rounded-xl border border-border bg-background p-3.5">
                     <div className="flex items-start justify-between gap-2">
-                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-50 text-violet-700 dark:bg-violet-950/60 dark:text-violet-200">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-foreground">
                         <Receipt size={18} />
                       </span>
                       <StatusChip label={doc.isVerified ? 'verified' : 'unverified'} tone={doc.isVerified ? 'green' : 'gold'} />
@@ -684,7 +652,7 @@ export function EmployeeDocumentsScreen() {
                       {doc.expiryDate && <p>Expires {formatDate(doc.expiryDate)}</p>}
                       {doc.issuedBy && <p>By {doc.issuedBy}</p>}
                     </div>
-                    <a href={doc.url} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-violet-600 hover:underline dark:text-violet-300">
+                    <a href={doc.url} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[color:var(--brand)] hover:underline">
                       Open document <ArrowUpRight size={13} />
                     </a>
                   </article>
@@ -698,7 +666,7 @@ export function EmployeeDocumentsScreen() {
             <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               <Mail size={15} />
               Contact HR through
-              <Link href="/messaging" className="font-semibold text-violet-600 hover:underline dark:text-violet-300">
+              <Link href="/messaging" className="font-semibold text-[color:var(--brand)] hover:underline">
                 Messages
               </Link>
               for employment letters or certificates.
@@ -743,7 +711,7 @@ export function EmployeeTasksScreen() {
         ];
 
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader
               title="Tasks & Schedule"
               description="Work assigned to you and your weekly timetable."
@@ -775,7 +743,7 @@ export function EmployeeTasksScreen() {
                       <div
                         key={day}
                         className={`rounded-xl border p-3 ${
-                          day === today ? 'border-violet-300 bg-violet-50/60 dark:border-violet-800 dark:bg-violet-950/30' : 'border-border'
+                          day === today ? 'border-[color:var(--brand)]/40 bg-[color:var(--brand)]/10' : 'border-border'
                         }`}
                       >
                         <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -908,7 +876,7 @@ export function EmployeeExpensesScreen() {
         ];
 
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader
               title="Expense Claims"
               description="Submit reimbursable expenses and follow their approval."
@@ -1016,7 +984,7 @@ export function EmployeePerformanceScreen() {
         const rejectedLeave = data.leaves.filter((leave) => leave.status === 'rejected');
 
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader
               title="Performance"
               description="Your appraisal rating, attendance, and review schedule."
@@ -1045,7 +1013,7 @@ export function EmployeePerformanceScreen() {
                     <InfoRow label="Department" value={data.employee?.department || '—'} />
                   </div>
                   <p className="flex items-start gap-2 rounded-xl bg-muted/60 p-2.5 text-[11px] text-muted-foreground">
-                    <TrendingUp size={14} className="mt-0.5 shrink-0 text-violet-600 dark:text-violet-300" />
+                    <TrendingUp size={14} className="mt-0.5 shrink-0 text-[color:var(--brand)]" />
                     Ratings and review dates are maintained by HR. Contact your manager if an evaluation is missing.
                   </p>
                 </div>
@@ -1110,9 +1078,9 @@ export function EmployeePerformanceScreen() {
                     <Link
                       key={link.href}
                       href={link.href}
-                      className="flex flex-col items-center gap-1.5 rounded-xl border border-border bg-background px-2 py-3 text-center text-[11px] font-semibold transition hover:border-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40"
+                      className="flex flex-col items-center gap-1.5 rounded-xl border border-border bg-background px-2 py-3 text-center text-[11px] font-semibold transition hover:border-border hover:bg-muted"
                     >
-                      <link.icon size={16} className="text-violet-600 dark:text-violet-300" />
+                      <link.icon size={16} className="text-[color:var(--brand)]" />
                       {link.label}
                     </Link>
                   ))}

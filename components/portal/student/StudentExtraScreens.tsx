@@ -93,7 +93,7 @@ export function StudentSubmissionsScreen() {
         ];
 
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader
               title="My Submissions"
               description="Everything you have submitted, with marks and teacher feedback."
@@ -168,7 +168,7 @@ export function StudentResultsScreen() {
         ];
 
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader
               title="Grades & Marks"
               description="Results recorded against your examinations, plus the upcoming exam schedule."
@@ -234,7 +234,7 @@ export function StudentTranscriptScreen() {
           : 0;
 
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader
               title="Academic Transcript"
               description="A subject-by-subject summary of recorded results across the academic year."
@@ -305,7 +305,7 @@ export function StudentCalendarScreen() {
   }, {});
 
   return (
-    <div className="space-y-4 p-1">
+    <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Academic Calendar"
         description="Upcoming academic events, examinations, and holidays."
@@ -327,7 +327,7 @@ export function StudentCalendarScreen() {
                   <ul className="divide-y divide-border">
                     {rows.map((row) => (
                       <li key={row.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
-                        <span className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-200">
+                        <span className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl bg-muted text-foreground">
                           <span className="text-[10px] font-semibold uppercase">
                             {formatShortDate(row.startDate).split(' ')[0].slice(0, 3)}
                           </span>
@@ -366,7 +366,7 @@ export function StudentMaterialsScreen() {
   const { data, loading, error, refresh } = usePortalExtras<PortalStudentExtras>('student');
 
   return (
-    <div className="space-y-4 p-1">
+    <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Learning Materials"
         description="Lesson notes and resources shared by your teachers."
@@ -385,7 +385,7 @@ export function StudentMaterialsScreen() {
             {data.materials.map((row: PortalMaterial) => (
               <article key={row.id} className="rounded-2xl border border-border bg-card p-4">
                 <div className="flex items-start justify-between gap-2">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-200">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-foreground">
                     <BookOpen size={18} />
                   </span>
                   <StatusChip label={row.status || 'material'} tone={statusToneFromValue(row.status || '')} />
@@ -437,7 +437,7 @@ export function StudentInvoicesScreen() {
             header: 'Receipt',
             render: (row) =>
               row.receiptUrl ? (
-                <a href={row.receiptUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-sky-600 hover:underline dark:text-sky-300">
+                <a href={row.receiptUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-[color:var(--brand)] hover:underline">
                   <Download size={12} /> Receipt
                 </a>
               ) : (
@@ -447,7 +447,7 @@ export function StudentInvoicesScreen() {
         ];
 
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader
               title="Invoices & Payments"
               description="Your invoices, payment history, outstanding balance, and receipts."
@@ -493,7 +493,7 @@ export function StudentFeeStructureScreen() {
   ];
 
   return (
-    <div className="space-y-4 p-1">
+    <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Fee Structure"
         description="The fees configured for your class and program."
@@ -581,7 +581,7 @@ export function StudentSupportScreen() {
   ];
 
   return (
-    <div className="space-y-4 p-1">
+    <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Support & Complaints"
         description="Raise an academic or account issue and follow its resolution."
@@ -606,7 +606,7 @@ export function StudentSupportScreen() {
           </SectionPanel>
           <SectionPanel title="Need help?" description="Academic records are handled by the academic office.">
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <LifeBuoy size={16} className="text-sky-600 dark:text-sky-300" />
+              <LifeBuoy size={16} className="text-[color:var(--brand)]" />
               Raise a request above or send a message to the administration through the shared messaging centre.
             </div>
           </SectionPanel>

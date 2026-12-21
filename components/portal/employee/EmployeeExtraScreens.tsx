@@ -98,7 +98,7 @@ export function EmployeeCheckInScreen() {
         };
 
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader
               title="Check In / Check Out"
               description="Record your daily attendance from the portal."
@@ -214,7 +214,7 @@ export function EmployeeHoursScreen() {
   ];
 
   return (
-    <div className="space-y-4 p-1">
+    <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Working Hours"
         description="Hours calculated from your recorded check-in and check-out times."
@@ -251,7 +251,7 @@ export function EmployeeHolidaysScreen() {
   const past = holidays.filter((row) => row.date < today);
 
   return (
-    <div className="space-y-4 p-1">
+    <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Holidays"
         description="School holidays and public holidays published for your workplace."
@@ -296,7 +296,7 @@ function HolidayCard({ row, muted = false }: { row: PortalHoliday; muted?: boole
   return (
     <article className={`rounded-2xl border border-border p-4 ${muted ? 'bg-muted/40' : 'bg-card'}`}>
       <div className="flex items-start justify-between gap-2">
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-200">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-foreground">
           <CalendarDays size={18} />
         </span>
         {row.isRecurring ? (
@@ -323,7 +323,7 @@ export function EmployeeShiftsScreen() {
   const weeklyMinutes = (data?.schedule ?? []).reduce((sum, slot) => sum + minutesBetween(slot.startTime, slot.endTime), 0);
 
   return (
-    <div className="space-y-4 p-1">
+    <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="My Shift"
         description="Your assigned shift, contract details, and weekly schedule."
@@ -483,7 +483,7 @@ export function EmployeeRequestsScreen() {
   ];
 
   return (
-    <div className="space-y-4 p-1">
+    <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="HR Requests"
         description="Raise HR and workplace requests and follow up on their status."
@@ -562,7 +562,7 @@ export function EmployeeScheduleScreen() {
   const totalMinutes = (data?.schedule ?? []).reduce((sum, slot) => sum + minutesBetween(slot.startTime, slot.endTime), 0);
 
   return (
-    <div className="space-y-4 p-1">
+    <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="My Schedule"
         description="Your weekly timetable and teaching or duty slots."

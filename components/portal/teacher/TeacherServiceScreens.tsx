@@ -57,10 +57,10 @@ export function TeacherWorkloadScreen() {
         <span
           className={
             row.attendanceAverage >= 85
-              ? 'font-semibold text-emerald-600 dark:text-emerald-300'
+              ? 'font-semibold text-[color:var(--brand)]'
               : row.attendanceAverage >= 70
-                ? 'font-semibold text-amber-600 dark:text-amber-300'
-                : 'font-semibold text-rose-600 dark:text-rose-300'
+                ? 'font-semibold text-[color:var(--brand)]'
+                : 'font-semibold text-[color:var(--brand)]'
           }
         >
           {row.attendanceAverage}%
@@ -70,7 +70,7 @@ export function TeacherWorkloadScreen() {
   ];
 
   return (
-    <div className="space-y-4 p-1">
+    <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Teaching Workload"
         description="Your assigned hours, utilisation, and the load carried by each class."
@@ -99,10 +99,10 @@ export function TeacherWorkloadScreen() {
                   value={percentage}
                   tone={
                     percentage > 100
-                      ? 'bg-rose-500'
+                      ? 'bg-destructive'
                       : percentage >= 85
-                        ? 'bg-amber-500'
-                        : 'bg-emerald-500'
+                        ? 'bg-muted-foreground'
+                        : 'bg-[color:var(--brand)]'
                   }
                 />
                 <div className="grid gap-3 pt-2 sm:grid-cols-3">
@@ -224,7 +224,7 @@ export function TeacherLeaveRequestsScreen() {
   ];
 
   return (
-    <div className="space-y-4 p-1">
+    <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Student Leave Requests"
         description="Leave requested by students in your classes, with the academic office decision."

@@ -158,7 +158,7 @@ export function StudentLeavesScreen() {
         ];
 
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader
               title="Leave Requests"
               description="Request leave from class and track the academic office's decision."
@@ -350,7 +350,7 @@ export function StudentProgressScreen() {
   ];
 
   return (
-    <div className="space-y-4 p-1">
+    <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Academic Progress"
         description="Your performance trend across examinations, subjects, and tracked progress."
@@ -480,7 +480,7 @@ export function StudentPlacementTestsScreen() {
   ];
 
   return (
-    <div className="space-y-4 p-1">
+    <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Placement Tests"
         description="Tests used to measure your level and place you in the right class."
@@ -512,7 +512,7 @@ export function StudentPlacementTestsScreen() {
                     className="rounded-xl border border-border bg-background p-4"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-200">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-foreground">
                         <Target size={18} />
                       </span>
                       <StatusChip
@@ -613,7 +613,7 @@ export function StudentLibraryScreen() {
         <span
           className={
             row.availableQuantity > 0
-              ? 'font-semibold text-emerald-600 dark:text-emerald-300'
+              ? 'font-semibold text-[color:var(--brand)]'
               : 'text-muted-foreground'
           }
         >
@@ -625,7 +625,7 @@ export function StudentLibraryScreen() {
   ];
 
   return (
-    <div className="space-y-4 p-1">
+    <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Library"
         description="Books you have borrowed, the library catalogue, and digital resources."
@@ -668,7 +668,7 @@ export function StudentLibraryScreen() {
                     className="rounded-xl border border-border bg-background p-4"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-200">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-foreground">
                         <BookMarked size={18} />
                       </span>
                       <StatusChip label={row.type || 'resource'} tone="blue" />
@@ -682,7 +682,7 @@ export function StudentLibraryScreen() {
                         href={row.fileUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-sky-600 hover:underline dark:text-sky-300"
+                        className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[color:var(--brand)] hover:underline"
                       >
                         <Download size={12} /> Open resource
                       </a>
@@ -790,7 +790,7 @@ export function StudentFeedbackScreen() {
           '—'
         ) : (
           <span className="inline-flex items-center gap-1 text-xs font-semibold">
-            <Star size={12} className="text-amber-500" /> {row.rating}/5
+            <Star size={12} className="text-[color:var(--brand)]" /> {row.rating}/5
           </span>
         ),
     },
@@ -817,7 +817,7 @@ export function StudentFeedbackScreen() {
   ];
 
   return (
-    <div className="space-y-4 p-1">
+    <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Feedback"
         description="Share suggestions about your courses, teachers, facilities, and services."

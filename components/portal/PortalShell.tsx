@@ -2,13 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import PageLoader from '@/components/ports/PageLoader';
-import DashboardLayout from '@/components/DashboardLayout';
-import type { NavUser } from '@/components/NavUserMenu';
 import { PortalDataProvider } from '@/components/portal/PortalDataContext';
-import { DataRefreshProvider } from '@/context/DataRefreshContext';
 import {
-  PORTALS,
   canOpenPortal,
   portalHomeForRole,
   type PortalId,
@@ -16,33 +11,26 @@ import {
 import { createClient } from '@/lib/supabase/client';
 import { restoreBrowserSession, syncBrowserSession } from '@/lib/auth-session';
 
-type Session = { role: string; user: NavUser };
-
-/** Survive layout remounts so portal navigation never flashes the loader. */
-let cachedSession: Session | null = null;
-
 const USER_KEY = 'emis_user';
+const ROLE_KEY = 'emis_role';
 
-/** Last known profile — lets the portal paint before the network answers. */
-function readStoredSession(): Session | null {
+function readStoredRole(): string | null {
   if (typeof window === 'undefined') return null;
   try {
     const raw = window.localStorage.getItem(USER_KEY);
-    if (!raw) return null;
-    const stored = JSON.parse(raw) as NavUser;
-    if (!stored?.role) return null;
-    return {
-      role: stored.role,
-      user: stored,
-    };
+    if (raw) {
+      const stored = JSON.parse(raw) as { role?: string | null };
+      if (stored.role) return stored.role;
+    }
   } catch {
-    return null;
+    /* ignore */
   }
+  return window.localStorage.getItem(ROLE_KEY);
 }
 
 /**
- * Portal routes reuse the same DashboardLayout + Sidebar chrome as /dashboard.
- * Only auth gating + PortalDataProvider are portal-specific.
+ * Portal segment wrapper — chrome comes from the shared DashboardAuthShell.
+ * This only gates portal access and provides portal page data.
  */
 export default function PortalShell({
   portal,
@@ -52,74 +40,54 @@ export default function PortalShell({
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  const [session, setSession] = useState<Session | null>(cachedSession);
+  const [allowed, setAllowed] = useState<boolean | null>(() => {
+    const role = readStoredRole();
+    if (!role) return null;
+    return canOpenPortal(role, portal);
+  });
 
   useEffect(() => {
-    if (session) return;
-    const stored = readStoredSession();
-    if (stored && canOpenPortal(stored.role, portal)) {
-      setSession(stored);
-      return;
-    }
     let cancelled = false;
-    (async () => {
-      const authSession = await restoreBrowserSession(createClient());
-      const userMeta = authSession?.user?.user_metadata ?? {};
-      const role = typeof userMeta.role === 'string' ? userMeta.role : '';
-      if (cancelled || !role || !canOpenPortal(role, portal)) return;
-      setSession({
-        role,
-        user: {
-          id: authSession?.user.id,
-          name: userMeta.full_name || authSession?.user.email,
-          email: authSession?.user.email,
-          role,
-          avatarUrl: userMeta.avatar_url ?? null,
-        },
-      });
-    })();
-    return () => {
-      cancelled = true;
+
+    const applyRole = (role: string) => {
+      if (!canOpenPortal(role, portal)) {
+        setAllowed(false);
+        router.replace(portalHomeForRole(role));
+        return;
+      }
+      setAllowed(true);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- hydrate once on mount
-  }, []);
 
-  useEffect(() => {
-    let cancelled = false;
+    const stored = readStoredRole();
+    if (stored) applyRole(stored);
 
     (async () => {
       try {
         const synced = await syncBrowserSession();
-        if (!synced.ok) {
-          if (synced.unauthorized) throw new Error('unauthenticated');
-          const existing = await restoreBrowserSession(createClient());
-          if (!existing?.user) throw new Error('unauthenticated');
-          return;
-        }
-        const body = synced.body;
-
-        const role = String(body.role ?? '');
-        cachedSession = {
-          role,
-          user: {
-            id: typeof body.id === 'string' ? body.id : undefined,
-            name: typeof body.name === 'string' ? body.name : null,
-            email: typeof body.email === 'string' ? body.email : null,
-            role,
-            avatarUrl: typeof body.avatarUrl === 'string' ? body.avatarUrl : null,
-          },
-        };
-        if (!cancelled) window.localStorage.setItem(USER_KEY, JSON.stringify(cachedSession.user));
-
         if (cancelled) return;
-
-        if (!canOpenPortal(role, portal)) {
-          router.replace(portalHomeForRole(role));
+        if (synced.ok) {
+          const role = String(synced.body.role ?? '');
+          if (role) {
+            window.localStorage.setItem(ROLE_KEY, role);
+            applyRole(role);
+            return;
+          }
+        }
+        if (synced.unauthorized) {
+          router.replace('/login');
           return;
         }
-        setSession(cachedSession);
+        const existing = await restoreBrowserSession(createClient());
+        const role =
+          typeof existing?.user?.user_metadata?.role === 'string'
+            ? existing.user.user_metadata.role
+            : readStoredRole();
+        if (!role) {
+          router.replace('/login');
+          return;
+        }
+        applyRole(role);
       } catch {
-        cachedSession = null;
         if (!cancelled) router.replace('/login');
       }
     })();
@@ -129,21 +97,8 @@ export default function PortalShell({
     };
   }, [portal, router]);
 
-  if (!session) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <PageLoader label={`Opening ${PORTALS[portal].name}…`} />
-      </div>
-    );
-  }
+  // Keep the shared dashboard chrome visible while access is resolving.
+  if (allowed === false) return null;
 
-  return (
-    <DataRefreshProvider>
-      <PortalDataProvider portal={portal}>
-        <DashboardLayout role={session.role} user={session.user}>
-          {children}
-        </DashboardLayout>
-      </PortalDataProvider>
-    </DataRefreshProvider>
-  );
+  return <PortalDataProvider portal={portal}>{children}</PortalDataProvider>;
 }

@@ -12,6 +12,12 @@ import {
 } from '@/components/ui/breadcrumb';
 import { PRIVATE_APP_PAGES } from '@/lib/seo-pages';
 import { NAV_GROUP_PREFIXES, findNavItem } from '@/lib/sidebar-nav';
+import {
+  PORTALS,
+  portalFromPathname,
+  portalPageLabel,
+  showWorkspaceNav,
+} from '@/lib/portals';
 
 const GROUP_PREFIXES = new Set<string>(NAV_GROUP_PREFIXES);
 
@@ -59,9 +65,36 @@ const SEGMENT_LABELS: Record<string, string> = {
   feedback: 'Feedback',
   leaves: 'Leaves',
   compliance: 'Compliance',
+  student: 'Student Portal',
+  guardian: 'Guardian Portal',
+  teacher: 'Teacher Portal',
+  employee: 'Employee Portal',
+  leave: 'Leave Portal',
 };
 
+function storedRole(): string | undefined {
+  if (typeof window === 'undefined') return undefined;
+  try {
+    const raw = window.localStorage.getItem('emis_user');
+    if (raw) {
+      const parsed = JSON.parse(raw) as { role?: string | null };
+      if (parsed.role) return parsed.role;
+    }
+  } catch {
+    /* ignore */
+  }
+  return window.localStorage.getItem('emis_role') || undefined;
+}
+
 function labelFor(path: string, segment: string) {
+  const portal = portalFromPathname(path);
+  if (portal && path === PORTALS[portal].basePath) {
+    return PORTALS[portal].name;
+  }
+  if (portal && path.startsWith(`${PORTALS[portal].basePath}/`)) {
+    const page = portalPageLabel(portal, path);
+    if (page && page !== PORTALS[portal].name) return page;
+  }
   if (SEGMENT_LABELS[segment]) return SEGMENT_LABELS[segment];
   const page = PRIVATE_APP_PAGES.find((item) => item.path === path);
   if (page) return page.title;
@@ -80,6 +113,9 @@ function labelFor(path: string, segment: string) {
 export default function AppBreadcrumb() {
   const pathname = usePathname() || '/dashboard';
   const parts = pathname.split('/').filter(Boolean);
+  const portal = portalFromPathname(pathname);
+  const role = storedRole();
+  const includeWorkspace = showWorkspaceNav(role);
 
   const crumbs = parts.map((segment, index) => {
     const href = `/${parts.slice(0, index + 1).join('/')}`;
@@ -90,7 +126,12 @@ export default function AppBreadcrumb() {
     };
   });
 
-  if (parts[0] !== 'dashboard') {
+  // Portal-only roles stay rooted in their portal; staff keep Dashboard as home.
+  if (portal) {
+    if (includeWorkspace && parts[0] !== 'dashboard') {
+      crumbs.unshift({ href: '/dashboard', label: 'Dashboard', current: false });
+    }
+  } else if (parts[0] !== 'dashboard') {
     crumbs.unshift({ href: '/dashboard', label: 'Dashboard', current: false });
   }
 

@@ -146,7 +146,7 @@ export function LeaveDashboardScreen() {
         ];
 
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader
               title="Leave Portal"
               description={
@@ -189,7 +189,7 @@ export function LeaveDashboardScreen() {
               >
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-start gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-300">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted text-[color:var(--brand)]">
                       <ClipboardCheck size={18} />
                     </span>
                     <div>
@@ -232,7 +232,7 @@ export function LeaveDashboardScreen() {
                         key={holiday.id}
                         className="flex items-start gap-3 rounded-xl border border-border px-3 py-2"
                       >
-                        <CalendarDays size={16} className="mt-0.5 shrink-0 text-amber-600" />
+                        <CalendarDays size={16} className="mt-0.5 shrink-0 text-[color:var(--brand)]" />
                         <div className="min-w-0">
                           <p className="truncate text-sm font-medium text-foreground">
                             {holiday.name}
@@ -801,7 +801,7 @@ export function LeaveApprovalsScreen() {
   ];
 
   return (
-    <div className="space-y-4 p-1">
+    <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Leave Approvals"
         description="Requests from your students or department awaiting your decision."
@@ -942,7 +942,7 @@ export function LeaveHolidaysScreen() {
         ];
 
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader
               title="Holidays"
               description="Published holidays that apply to your leave planning."

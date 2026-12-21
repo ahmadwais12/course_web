@@ -2,17 +2,15 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
-  ArrowUpRight,
   Award,
   BookOpen,
   ClipboardList,
   FileText,
-  GraduationCap,
   Mail,
   MessageSquare,
   Receipt,
-  ShieldCheck,
   UserRound,
 } from 'lucide-react';
 import { StatusChip, statusToneFromValue } from '@/components/ports';
@@ -100,6 +98,8 @@ function todayDayNumber() {
 }
 
 export function StudentDashboardScreen() {
+  const router = useRouter();
+
   return (
     <StudentGate>
       {(data) => {
@@ -118,52 +118,16 @@ export function StudentDashboardScreen() {
         const latestGrade = latestResult?.grade || (student.averageGrade ? student.averageGrade.toFixed(1) : '—');
 
         return (
-          <div className="space-y-4 p-1">
-            <article className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-700 p-5 text-white shadow-card sm:p-6">
-              <div className="pointer-events-none absolute -right-8 -top-10 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
-              <div className="pointer-events-none absolute -bottom-16 right-16 h-40 w-40 rounded-full bg-indigo-300/20 blur-3xl" />
-              <div className="relative flex flex-wrap items-center gap-4">
-                <Avatar name={student.fullName} url={student.photoUrl} />
-                <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/70">
-                    Welcome back
-                  </p>
-                  <h1 className="truncate text-2xl font-bold leading-tight sm:text-3xl">
-                    {student.fullName}
-                  </h1>
-                  <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white/80">
-                    <span className="inline-flex items-center gap-1">
-                      <GraduationCap size={13} /> {student.studentCode}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <BookOpen size={13} /> {student.class.name || 'No class'}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <ShieldCheck size={13} /> {student.status || 'active'}
-                    </span>
-                  </p>
-                </div>
-                <Link
-                  href="/student/profile"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3.5 py-2 text-xs font-semibold text-white ring-1 ring-white/30 transition hover:bg-white/25"
-                >
-                  My profile <ArrowUpRight size={14} />
-                </Link>
-              </div>
-              <div className="relative mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {[
-                  ['Class', student.class.name || '—'],
-                  ['Program', student.class.programName || '—'],
-                  ['Enrolled', formatDate(student.enrollmentDate)],
-                  ['Average grade', student.averageGrade ? student.averageGrade.toFixed(1) : '—'],
-                ].map(([label, value]) => (
-                  <div key={label} className="rounded-xl bg-white/10 px-3 py-2 ring-1 ring-white/15">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-white/65">{label}</p>
-                    <p className="truncate text-sm font-semibold">{value}</p>
-                  </div>
-                ))}
-              </div>
-            </article>
+          <div className="space-y-4 animate-fade-up">
+            <PageHeader
+              title={student.fullName}
+              description={`${student.studentCode} · ${student.class.name || 'No class'}${student.class.programName ? ` · ${student.class.programName}` : ''} · ${student.status || 'active'}`}
+              actions={
+                <PortButton variant="primary" onClick={() => router.push('/student/profile')}>
+                  <UserRound size={15} /> My profile
+                </PortButton>
+              }
+            />
 
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
               <StatCard label="Courses" value={data.subjects.length} hint="Active subjects" accent="blue" />
@@ -189,7 +153,7 @@ export function StudentDashboardScreen() {
                 title="Today's timetable"
                 description={DAY_NAMES[todayDayNumber() - 1]}
                 headerRight={
-                  <Link href="/student/timetable" className="text-xs font-semibold text-sky-600 hover:underline dark:text-sky-300">
+                  <Link href="/student/timetable" className="text-xs font-semibold text-[color:var(--brand)] hover:underline">
                     Full week
                   </Link>
                 }
@@ -201,7 +165,7 @@ export function StudentDashboardScreen() {
                         key={slot.id}
                         className="flex items-center gap-3 rounded-xl border border-border bg-background px-3 py-2.5"
                       >
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-200">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
                           <BookOpen size={16} />
                         </span>
                         <div className="min-w-0 flex-1">
@@ -226,7 +190,7 @@ export function StudentDashboardScreen() {
                 title="Attendance overview"
                 description="Recent monthly attendance"
                 headerRight={
-                  <Link href="/student/attendance" className="text-xs font-semibold text-sky-600 hover:underline dark:text-sky-300">
+                  <Link href="/student/attendance" className="text-xs font-semibold text-[color:var(--brand)] hover:underline">
                     Details
                   </Link>
                 }
@@ -238,7 +202,7 @@ export function StudentDashboardScreen() {
                 title="Fee summary"
                 description={`Billed ${formatMoney(data.finance.totals.billed, data.finance.baseCurrencyCode)}`}
                 headerRight={
-                  <Link href="/student/finance" className="text-xs font-semibold text-sky-600 hover:underline dark:text-sky-300">
+                  <Link href="/student/finance" className="text-xs font-semibold text-[color:var(--brand)] hover:underline">
                     Invoices
                   </Link>
                 }
@@ -254,7 +218,7 @@ export function StudentDashboardScreen() {
                         ? (data.finance.totals.paid / data.finance.totals.billed) * 100
                         : 0
                     }
-                    tone="bg-emerald-500"
+                    tone="bg-[color:var(--brand)]"
                   />
                   <div className="grid grid-cols-2 gap-2 pt-1">
                     <div className="rounded-xl bg-muted/60 p-2.5">
@@ -278,7 +242,7 @@ export function StudentDashboardScreen() {
               <SectionPanel
                 title="Upcoming examinations"
                 headerRight={
-                  <Link href="/student/exams" className="text-xs font-semibold text-sky-600 hover:underline dark:text-sky-300">
+                  <Link href="/student/exams" className="text-xs font-semibold text-[color:var(--brand)] hover:underline">
                     All exams
                   </Link>
                 }
@@ -309,7 +273,7 @@ export function StudentDashboardScreen() {
               <SectionPanel
                 title="Assignment deadlines"
                 headerRight={
-                  <Link href="/student/assignments" className="text-xs font-semibold text-sky-600 hover:underline dark:text-sky-300">
+                  <Link href="/student/assignments" className="text-xs font-semibold text-[color:var(--brand)] hover:underline">
                     All assignments
                   </Link>
                 }
@@ -318,7 +282,7 @@ export function StudentDashboardScreen() {
                   <ul className="divide-y divide-border">
                     {pendingAssignments.map((item) => (
                       <li key={item.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-200">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
                           <ClipboardList size={16} />
                         </span>
                         <div className="min-w-0 flex-1">
@@ -338,12 +302,12 @@ export function StudentDashboardScreen() {
             </div>
 
             <div className="grid gap-4 xl:grid-cols-2">
-              <SectionPanel title="Latest results" headerRight={<Link href="/student/exams" className="text-xs font-semibold text-sky-600 hover:underline dark:text-sky-300">All results</Link>}>
+              <SectionPanel title="Latest results" headerRight={<Link href="/student/exams" className="text-xs font-semibold text-[color:var(--brand)] hover:underline">All results</Link>}>
                 {data.results.length ? (
                   <ul className="divide-y divide-border">
                     {data.results.slice(0, 5).map((result) => (
                       <li key={result.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-                        <Award size={16} className="shrink-0 text-sky-600 dark:text-sky-300" />
+                        <Award size={16} className="shrink-0 text-[color:var(--brand)]" />
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold">{result.examName || result.subject || 'Exam'}</p>
                           <p className="text-[11px] text-muted-foreground">{result.subject || '—'}</p>
@@ -372,9 +336,9 @@ export function StudentDashboardScreen() {
                     <Link
                       key={link.href}
                       href={link.href}
-                      className="flex flex-col items-center gap-2 rounded-xl border border-border bg-background px-2 py-4 text-center text-xs font-semibold text-foreground transition hover:border-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/40"
+                      className="flex flex-col items-center gap-2 rounded-xl border border-border bg-background px-2 py-4 text-center text-xs font-semibold text-foreground transition hover:border-border hover:bg-muted"
                     >
-                      <link.icon size={18} className="text-sky-600 dark:text-sky-300" />
+                      <link.icon size={18} className="text-[color:var(--brand)]" />
                       {link.label}
                     </Link>
                   ))}
@@ -401,7 +365,7 @@ function AttendanceBars({ data }: { data: PortalStudentData }) {
             <div key={month.month} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
               <div className="flex h-full w-full max-w-10 items-end overflow-hidden rounded-t-lg bg-muted">
                 <div
-                  className="w-full rounded-t-lg bg-gradient-to-t from-sky-600 to-sky-400"
+                  className="w-full rounded-t-lg bg-gradient-to-t from-[color:var(--brand)] to-[color:var(--brand)]/70"
                   style={{ height: `${Math.max(6, (month.total / max) * 100 * ratio)}%` }}
                   title={`${month.present} present of ${month.total}`}
                 />
@@ -426,7 +390,7 @@ export function StudentProfileScreen() {
       {(data) => {
         const student = data.student!;
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader
               title="My Profile"
               description="Your personal, guardian, and academic information on record."
@@ -438,7 +402,7 @@ export function StudentProfileScreen() {
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={student.photoUrl} alt={student.fullName} className="h-16 w-16 rounded-2xl object-cover" />
                   ) : (
-                    <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-sky-100 text-xl font-bold text-sky-700 dark:bg-sky-950 dark:text-sky-200">
+                    <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-muted text-xl font-bold text-foreground">
                       {initials(student.fullName)}
                     </span>
                   )}
@@ -507,7 +471,7 @@ export function StudentAcademicsScreen() {
       {(data) => {
         const student = data.student!;
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader
               title="Courses & Subjects"
               description={`Enrolled in ${student.class.name || 'no class'}${student.class.programName ? ` · ${student.class.programName}` : ''}.`}
@@ -530,7 +494,7 @@ export function StudentAcademicsScreen() {
                             {subject.code}
                           </p>
                         </div>
-                        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-200">
+                        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted text-foreground">
                           <BookOpen size={16} />
                         </span>
                       </div>
@@ -571,7 +535,7 @@ export function StudentTimetableScreen() {
       {(data) => {
         const days = groupByDay(data.timetable);
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader title="My Timetable" description="Weekly class schedule with subjects, teachers, and rooms." />
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <StatCard label="Weekly slots" value={data.timetable.length} accent="blue" />
@@ -639,7 +603,7 @@ export function StudentAttendanceScreen() {
           { key: 'remarks', header: 'Remarks', render: (row) => row.remarks || '—' },
         ];
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader title="My Attendance" description="Daily attendance history recorded by your teachers." />
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
               <StatCard label="Attendance" value={`${data.attendance.summary.percentage}%`} accent="green" />
@@ -754,7 +718,7 @@ export function StudentAssignmentsScreen() {
                   href={row.attachmentUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-xs font-semibold text-sky-600 hover:underline dark:text-sky-300"
+                  className="text-xs font-semibold text-[color:var(--brand)] hover:underline"
                 >
                   Open
                 </a>
@@ -778,7 +742,7 @@ export function StudentAssignmentsScreen() {
         const pending = data.assignments.filter((item) => !item.submittedAt).length;
         const graded = data.assignments.filter((item) => item.marksObtained != null).length;
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader
               title="Assignments"
               description="Homework set for your class, with deadlines, marks, and teacher feedback."
@@ -907,7 +871,7 @@ export function StudentExamsScreen() {
           { key: 'remarks', header: 'Remarks', render: (row) => row.remarks || '—' },
         ];
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader title="Exams & Results" description="Examination schedule and graded results for your class." />
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <StatCard label="Exams" value={data.exams.length} accent="purple" />
@@ -943,7 +907,7 @@ export function StudentFinanceScreen() {
             header: 'Outstanding',
             align: 'right',
             render: (row) => (
-              <span className={row.outstandingAmount > 0 ? 'font-semibold text-amber-700 dark:text-amber-300' : ''}>
+              <span className={row.outstandingAmount > 0 ? 'font-semibold text-[color:var(--brand)]' : ''}>
                 {formatMoney(row.outstandingAmount, row.currencyCode)}
               </span>
             ),
@@ -970,7 +934,7 @@ export function StudentFinanceScreen() {
             header: 'Receipt',
             render: (row) =>
               row.receiptUrl ? (
-                <a href={row.receiptUrl} target="_blank" rel="noreferrer" className="text-xs font-semibold text-sky-600 hover:underline dark:text-sky-300">
+                <a href={row.receiptUrl} target="_blank" rel="noreferrer" className="text-xs font-semibold text-[color:var(--brand)] hover:underline">
                   Download
                 </a>
               ) : (
@@ -979,7 +943,7 @@ export function StudentFinanceScreen() {
           },
         ];
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader
               title="Fees & Invoices"
               description="Your fee balance, invoices, and payment history. Finance records are read-only in the portal."
@@ -1009,7 +973,7 @@ export function StudentDocumentsScreen() {
       {(data) => {
         const documents: PortalDocument[] = data.documents;
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader
               title="My Documents"
               description="Academic records, certificates, and transcripts shared with you."
@@ -1026,7 +990,7 @@ export function StudentDocumentsScreen() {
                   {documents.map((doc) => (
                     <article key={doc.id} className="flex flex-col rounded-xl border border-border bg-background p-3.5">
                       <div className="flex items-start justify-between gap-2">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-200">
+                        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-foreground">
                           <FileText size={18} />
                         </span>
                         <StatusChip label={doc.isVerified ? 'verified' : 'unverified'} tone={doc.isVerified ? 'green' : 'gold'} />
@@ -1042,7 +1006,7 @@ export function StudentDocumentsScreen() {
                         href={doc.url}
                         target="_blank"
                         rel="noreferrer"
-                        className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-sky-600 hover:underline dark:text-sky-300"
+                        className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[color:var(--brand)] hover:underline"
                       >
                         Open document <ArrowUpRight size={13} />
                       </a>
@@ -1057,11 +1021,11 @@ export function StudentDocumentsScreen() {
               <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                 <Mail size={15} />
                 Open
-                <Link href="/student/certificates" className="font-semibold text-sky-600 hover:underline dark:text-sky-300">
+                <Link href="/student/certificates" className="font-semibold text-[color:var(--brand)] hover:underline">
                   Certificates
                 </Link>
                 to request one, or message the academic office through
-                <Link href="/messaging" className="font-semibold text-sky-600 hover:underline dark:text-sky-300">
+                <Link href="/messaging" className="font-semibold text-[color:var(--brand)] hover:underline">
                   Messages
                 </Link>
                 .
@@ -1117,7 +1081,7 @@ export function StudentEnrollmentScreen() {
         ];
 
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader
               title="Enrollment"
               description="Your current placement and complete enrollment history at the institute."
@@ -1246,7 +1210,7 @@ export function StudentCertificatesScreen() {
                   href={row.certificateUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-sky-600 hover:underline dark:text-sky-300"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[color:var(--brand)] hover:underline"
                 >
                   Open <ArrowUpRight size={13} />
                 </a>
@@ -1257,7 +1221,7 @@ export function StudentCertificatesScreen() {
         ];
 
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader
               title="Certificates"
               description="Issued certificates and requests waiting for the academic office."

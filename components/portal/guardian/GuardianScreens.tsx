@@ -2,8 +2,8 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
-  ArrowUpRight,
   Award,
   BadgeCheck,
   CalendarCheck,
@@ -19,6 +19,7 @@ import {
   DataTable,
   EmptyState,
   PageHeader,
+  PortButton,
   SectionPanel,
   SegmentedControl,
   StatCard,
@@ -60,7 +61,7 @@ export function GuardianGate({
 
   if (!data.guardian) {
     return (
-      <div className="space-y-4 p-1">
+      <div className="space-y-4 animate-fade-up">
         <PageHeader
           title="Guardian Portal"
           description="Your guardian profile is not linked yet."
@@ -72,7 +73,7 @@ export function GuardianGate({
 
   if (!data.children.length) {
     return (
-      <div className="space-y-4 p-1">
+      <div className="space-y-4 animate-fade-up">
         <PageHeader
           title="Guardian Portal"
           description="No students linked to your guardian account yet."
@@ -102,7 +103,7 @@ function ChildAvatar({ child, size = 'md' }: { child: PortalGuardianChild; size?
   }
   return (
     <span
-      className={`${className} flex shrink-0 items-center justify-center bg-rose-50 font-bold text-rose-700 ring-2 ring-rose-100 dark:bg-rose-950/60 dark:text-rose-200 dark:ring-rose-900`}
+      className={`${className} flex shrink-0 items-center justify-center bg-muted font-bold text-foreground ring-2 ring-border`}
     >
       {initials(child.fullName)}
     </span>
@@ -141,64 +142,21 @@ function visibleChildren(data: PortalGuardianData, selected: string) {
 }
 
 export function GuardianDashboardScreen() {
+  const router = useRouter();
+
   return (
     <GuardianGate>
       {(data) => (
-        <div className="space-y-4 p-1">
-          <article className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-rose-500 via-pink-600 to-fuchsia-700 p-5 text-white shadow-card sm:p-6">
-            <div className="pointer-events-none absolute -right-8 -top-10 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
-            <div className="pointer-events-none absolute -bottom-16 right-16 h-40 w-40 rounded-full bg-pink-300/20 blur-3xl" />
-            <div className="relative flex flex-wrap items-center gap-4">
-              <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/15 text-lg font-bold ring-2 ring-white/40">
-                {initials(data.guardian?.fullName || data.profile.name)}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/70">
-                  Guardian portal
-                </p>
-                <h1 className="truncate text-2xl font-bold leading-tight sm:text-3xl">
-                  {data.guardian?.fullName || data.profile.name}
-                </h1>
-                <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white/80">
-                  <span className="inline-flex items-center gap-1">
-                    <Users size={13} /> {data.children.length} linked{' '}
-                    {data.children.length === 1 ? 'child' : 'children'}
-                  </span>
-                  {data.guardian?.phone && (
-                    <span className="inline-flex items-center gap-1">
-                      <Phone size={13} /> {data.guardian.phone}
-                    </span>
-                  )}
-                  {data.guardian?.email && (
-                    <span className="inline-flex items-center gap-1">
-                      <Mail size={13} /> {data.guardian.email}
-                    </span>
-                  )}
-                </p>
-              </div>
-              <Link
-                href="/guardian/profile"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3.5 py-2 text-xs font-semibold text-white ring-1 ring-white/30 transition hover:bg-white/25"
-              >
-                My profile <ArrowUpRight size={14} />
-              </Link>
-            </div>
-            <div className="relative mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {[
-                ['Children', String(data.children.length)],
-                ['Avg attendance', `${data.summary.averageAttendance}%`],
-                ['Avg grade', String(data.summary.averageGrade)],
-                ['Outstanding', formatMoney(data.summary.outstanding, data.baseCurrencyCode)],
-              ].map(([label, value]) => (
-                <div key={label} className="rounded-xl bg-white/10 px-3 py-2 ring-1 ring-white/15">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-white/65">
-                    {label}
-                  </p>
-                  <p className="truncate text-sm font-semibold">{value}</p>
-                </div>
-              ))}
-            </div>
-          </article>
+        <div className="space-y-4 animate-fade-up">
+          <PageHeader
+            title={data.guardian?.fullName || data.profile.name || 'Guardian'}
+            description={`${data.children.length} linked ${data.children.length === 1 ? 'child' : 'children'}${data.guardian?.phone ? ` · ${data.guardian.phone}` : ''}${data.guardian?.email ? ` · ${data.guardian.email}` : ''}`}
+            actions={
+              <PortButton variant="primary" onClick={() => router.push('/guardian/profile')}>
+                <Users size={15} /> My profile
+              </PortButton>
+            }
+          />
 
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard
@@ -240,7 +198,7 @@ export function GuardianDashboardScreen() {
                 headerRight={
                   <Link
                     href="/guardian/results"
-                    className="text-xs font-semibold text-rose-600 hover:underline dark:text-rose-300"
+                    className="text-xs font-semibold text-[color:var(--brand)] hover:underline"
                   >
                     Results
                   </Link>
@@ -269,7 +227,7 @@ export function GuardianDashboardScreen() {
                         {child.attendance.summary.percentage}%
                       </span>
                     </div>
-                    <ProgressBar value={child.attendance.summary.percentage} tone="bg-rose-500" />
+                    <ProgressBar value={child.attendance.summary.percentage} tone="bg-[color:var(--brand)]" />
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div className="rounded-xl bg-muted/60 p-2.5">
@@ -300,7 +258,7 @@ export function GuardianDashboardScreen() {
             headerRight={
               <Link
                 href="/guardian/announcements"
-                className="text-xs font-semibold text-rose-600 hover:underline dark:text-rose-300"
+                className="text-xs font-semibold text-[color:var(--brand)] hover:underline"
               >
                 All announcements
               </Link>
@@ -310,7 +268,7 @@ export function GuardianDashboardScreen() {
               <ul className="divide-y divide-border">
                 {data.announcements.slice(0, 5).map((item) => (
                   <li key={item.id} className="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-200">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
                       <Megaphone size={16} />
                     </span>
                     <div className="min-w-0 flex-1">
@@ -398,7 +356,7 @@ export function GuardianChildrenScreen() {
             render: (row) => (
               <span
                 className={
-                  row.outstandingBalance > 0 ? 'font-semibold text-rose-600 dark:text-rose-300' : 'font-semibold'
+                  row.outstandingBalance > 0 ? 'font-semibold text-[color:var(--brand)]' : 'font-semibold'
                 }
               >
                 {formatMoney(row.outstandingBalance, data.baseCurrencyCode)}
@@ -415,7 +373,7 @@ export function GuardianChildrenScreen() {
         ];
 
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader
               title="My Children"
               description="Students linked to your guardian account"
@@ -469,7 +427,7 @@ export function GuardianAttendanceScreen() {
       {(data) => {
         const children = visibleChildren(data, selected);
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader
               title="Attendance"
               description="Daily and monthly attendance for your children"
@@ -559,7 +517,7 @@ export function GuardianAttendanceScreen() {
                       </div>
                       <ProgressBar
                         value={summary.percentage}
-                        tone={summary.percentage >= 75 ? 'bg-emerald-500' : 'bg-amber-500'}
+                        tone={summary.percentage >= 75 ? 'bg-[color:var(--brand)]' : 'bg-muted-foreground'}
                       />
                       <div className="grid grid-cols-2 gap-2">
                         {[
@@ -595,7 +553,7 @@ export function GuardianAttendanceScreen() {
                                   {month.present}/{month.total} present · {pct}%
                                 </span>
                               </div>
-                              <ProgressBar value={pct} tone="bg-rose-500" />
+                              <ProgressBar value={pct} tone="bg-[color:var(--brand)]" />
                             </div>
                           );
                         })}
@@ -689,7 +647,7 @@ export function GuardianResultsScreen() {
         ];
 
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader
               title="Results"
               description="Recorded assessment results for your children"
@@ -792,7 +750,7 @@ export function GuardianFinanceScreen() {
               <span
                 className={
                   row.outstandingAmount > 0
-                    ? 'font-semibold text-rose-600 dark:text-rose-300'
+                    ? 'font-semibold text-[color:var(--brand)]'
                     : 'font-semibold'
                 }
               >
@@ -858,7 +816,7 @@ export function GuardianFinanceScreen() {
                   href={row.receiptUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-xs font-semibold text-rose-600 hover:underline dark:text-rose-300"
+                  className="text-xs font-semibold text-[color:var(--brand)] hover:underline"
                 >
                   View
                 </a>
@@ -869,7 +827,7 @@ export function GuardianFinanceScreen() {
         ];
 
         return (
-          <div className="space-y-4 p-1">
+          <div className="space-y-4 animate-fade-up">
             <PageHeader
               title="Fees & Invoices"
               description="Billing, payments, and balances for your children"
@@ -975,7 +933,7 @@ export function GuardianAnnouncementsScreen() {
   return (
     <GuardianGate>
       {(data) => (
-        <div className="space-y-4 p-1">
+        <div className="space-y-4 animate-fade-up">
           <PageHeader
             title="Announcements"
             description="School updates published for guardians"
@@ -1013,7 +971,7 @@ export function GuardianAnnouncementsScreen() {
                       href={item.attachmentUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 hover:underline dark:text-rose-300"
+                      className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[color:var(--brand)] hover:underline"
                     >
                       <FileText size={14} /> {item.attachmentName || 'Attachment'}
                     </a>
@@ -1034,7 +992,7 @@ export function GuardianProfileScreen() {
   return (
     <GuardianGate>
       {(data) => (
-        <div className="space-y-4 p-1">
+        <div className="space-y-4 animate-fade-up">
           <PageHeader title="My Profile" description="Guardian account and contact details" />
           <div className="grid gap-4 xl:grid-cols-3">
             <SectionPanel title="Guardian details" className="xl:col-span-1">
