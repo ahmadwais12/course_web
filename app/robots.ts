@@ -9,6 +9,7 @@ export default function robots(): MetadataRoute.Robots {
     // Prefix entries cover nested private routes (e.g. /business/[id])
     '/business/',
     '/users/',
+    '/id-cards/',
     '/support/',
     '/messaging/',
     '/observers/',

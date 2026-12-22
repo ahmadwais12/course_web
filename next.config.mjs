@@ -9,6 +9,9 @@ const nextConfig = {
 			dynamic: 30,
 			static: 300,
 		},
+		// Next 16.4 Turbopack can treat a restored dev-cache HMR event as a
+		// restart, which full-reloads the tab in a loop and repaints the splash.
+		turbopackFileSystemCacheForDev: false,
 	},
 	webpack: (config, { dev }) => {
 		if (dev) {

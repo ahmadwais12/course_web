@@ -128,6 +128,7 @@ export const PERMISSION_MODULES: readonly PermissionModuleDef[] = [
 
   // Users & security
   { value: 'users', label: 'Users' },
+  { value: 'id_cards', label: 'ID Cards' },
   { value: 'roles', label: 'Roles' },
   { value: 'permissions', label: 'Permissions' },
   { value: 'logs', label: 'Activity Logs' },

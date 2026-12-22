@@ -360,6 +360,11 @@ export const PRIVATE_APP_PAGES = [
     description: 'Manage system users, roles assignment, and account status.',
   },
   {
+    path: '/id-cards',
+    title: 'ID Cards',
+    description: 'Issue and print CR80 ID cards with QR verification for students, teachers, employees, guardians, and users.',
+  },
+  {
     path: '/users/create',
     title: 'Create User',
     description: 'Create a new Pouyan user account and assign a role.',

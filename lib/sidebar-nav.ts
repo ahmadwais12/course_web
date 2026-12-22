@@ -1202,6 +1202,12 @@ const usersSecurityGroups: SidebarGroup[] = [
         exact: true,
       },
       {
+        href: '/id-cards',
+        icon: IdCard,
+        label: { en: 'ID Cards', dr: 'کارت هویت', ps: 'پېژند کارتونه' },
+        description: 'Print CR80 ID cards with QR verification for every student, employee, and user.',
+      },
+      {
         href: '/users/roles',
         icon: Shield,
         label: { en: 'Roles', dr: 'نقش‌ها', ps: 'رولونه' },

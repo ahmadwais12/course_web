@@ -33,6 +33,7 @@ const PREFIX_ROUTE_MODULE: Array<{ prefix: string; module: string }> = [
   { prefix: '/users/login-history', module: 'login_history' },
   { prefix: '/users/deletion-requests', module: 'deletion_requests' },
   { prefix: '/users', module: 'users' },
+  { prefix: '/id-cards', module: 'id_cards' },
   { prefix: '/logs', module: 'logs' },
   { prefix: '/trash', module: 'trash' },
   { prefix: '/observers/directory', module: 'visitors' },
