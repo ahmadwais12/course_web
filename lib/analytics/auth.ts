@@ -1,6 +1,9 @@
-import { createClient } from '@/lib/supabase/server';
 import { createClient as createServiceClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
+import { loadUserAbilities } from '@/lib/abilities-server';
+import { requireDashboardUser } from '@/lib/dashboard-api';
+import { isPlatformRole } from '@/lib/platform-access';
+import { createClient } from '@/lib/supabase/server';
 
 /** Service-role client for analytics writes/reads (bypasses RLS). */
 export function createAnalyticsAdminClient() {
@@ -16,7 +19,24 @@ export function createAnalyticsAdminClient() {
   });
 }
 
-/** Require signed-in user with Team or Reports ability (or bootstrap empty abilities). */
+const ANALYTICS_VIEW_PERMISSIONS = [
+  'observers.view',
+  'visitors.view',
+  'analytics.view',
+  'reports.view',
+  // Older KMS-style names still assigned on some roles
+  'Team',
+  'Reports',
+  'Dashboard',
+  'User Management',
+] as const;
+
+/**
+ * Signed-in staff with System Viewer / Visitors / Reports access.
+ * CEO and Super Admin always pass. Uses the same ability loader as the sidebar
+ * so `{module}.view` names are recognized (legacy Team/Reports checks alone
+ * returned Forbidden for current roles).
+ */
 export async function requireAnalyticsAccess() {
   const supabase = await createClient();
   const {
@@ -26,41 +46,30 @@ export async function requireAnalyticsAccess() {
     return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
   }
 
-  const { data: roleLinks } = await supabase
-    .from('model_has_roles')
-    .select('role_id')
-    .eq('model_id', user.id)
-    .eq('model_type', 'user');
+  const auth = await requireDashboardUser();
+  if (!auth.ok) return { error: auth.response };
 
-  const roleIds = (roleLinks ?? []).map((r: { role_id: string }) => r.role_id);
-  if (roleIds.length === 0) {
-    // Bootstrap: allow signed-in admins when RBAC pivot empty
-    return { user, supabase };
+  if (isPlatformRole(auth.session.role)) {
+    return { user: { id: auth.session.userId }, supabase: auth.session.admin };
   }
 
-  const { data: pivots } = await supabase
-    .from('role_has_permissions')
-    .select('permission_id')
-    .in('role_id', roleIds);
+  const { abilities, error } = await loadUserAbilities(
+    auth.session.admin,
+    auth.session.userId
+  );
+  if (error) {
+    return {
+      error: NextResponse.json(
+        { error: 'Unable to verify analytics access' },
+        { status: 503 }
+      ),
+    };
+  }
 
-  const permIds = [...new Set((pivots ?? []).map((p: { permission_id: string }) => p.permission_id))];
-  if (permIds.length === 0) return { user, supabase };
-
-  const { data: permissions } = await supabase
-    .from('permissions')
-    .select('name')
-    .in('id', permIds);
-
-  const names = new Set((permissions ?? []).map((p: { name: string }) => p.name));
-  const allowed =
-    names.has('Team') ||
-    names.has('Reports') ||
-    names.has('Dashboard') ||
-    names.has('User Management');
-
+  const allowed = ANALYTICS_VIEW_PERMISSIONS.some((name) => abilities.includes(name));
   if (!allowed) {
     return { error: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) };
   }
 
-  return { user, supabase };
+  return { user: { id: auth.session.userId }, supabase: auth.session.admin };
 }
