@@ -377,30 +377,28 @@ export default function RolesPage() {
           {
             key: 'actions',
             header: 'Actions',
-            align: 'right',
+            align: 'center',
             render: (role) => (
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                {canEdit && (
-                  <PortButton
-                    type="button"
-                    variant="primary"
-                    className="h-9 gap-1.5 px-3 text-xs"
-                    onClick={() => openAssign(role)}
-                  >
-                    <KeyRound size={14} />
-                    Assign Permissions
-                  </PortButton>
-                )}
-                <PortButton
-                  type="button"
-                  variant="secondary"
-                  className="h-9 gap-1.5 px-3 text-xs"
-                  onClick={() => openAllPermissions(role)}
-                >
-                  <Eye size={14} />
-                  View Permissions
-                </PortButton>
+              <div className="flex justify-center">
                 <RowActions
+                  items={[
+                    ...(canEdit
+                      ? [
+                          {
+                            key: 'assign',
+                            label: 'Assign Permissions',
+                            icon: <KeyRound size={16} />,
+                            onClick: () => openAssign(role),
+                          },
+                        ]
+                      : []),
+                    {
+                      key: 'view',
+                      label: 'View Permissions',
+                      icon: <Eye size={16} />,
+                      onClick: () => openAllPermissions(role),
+                    },
+                  ]}
                   onEdit={canEdit ? () => openEdit(role) : undefined}
                   onDelete={canDelete ? () => handleDelete(role) : undefined}
                 />

@@ -5,12 +5,49 @@ import { toRoleSlug } from '@/lib/roles';
 import { requireDashboardUser } from '@/lib/dashboard-api';
 import { loadUserAbilities } from '@/lib/abilities-server';
 
+async function loadAllRolePermissionLinks(
+  admin: { from: (table: string) => any },
+  roleIds: string[]
+) {
+  const rows: { role_id: string; permission_id: string }[] = [];
+  const pageSize = 1000;
+  for (let from = 0; from < 50_000; from += pageSize) {
+    const { data, error } = await admin
+      .from('role_has_permissions')
+      .select('role_id, permission_id')
+      .in('role_id', roleIds)
+      .range(from, from + pageSize - 1);
+    if (error) throw new Error(error.message);
+    const page = (data ?? []) as { role_id: string; permission_id: string }[];
+    rows.push(...page);
+    if (page.length < pageSize) break;
+  }
+  return rows;
+}
+
+async function loadPermissionsById(
+  admin: { from: (table: string) => any },
+  permissionIds: string[]
+) {
+  const permById = new Map<string, { id: string; name: string; guard_name: string }>();
+  const size = 80;
+  for (let i = 0; i < permissionIds.length; i += size) {
+    const chunk = permissionIds.slice(i, i + size);
+    const { data, error } = await admin.from('permissions').select('*').in('id', chunk);
+    if (error) throw new Error(error.message);
+    for (const row of data ?? []) {
+      permById.set(String(row.id), row);
+    }
+  }
+  return permById;
+}
+
 export async function GET() {
   try {
     const auth = await requireDashboardUser();
     if (!auth.ok) return auth.response;
-    const supabase = await createClient();
-    let { data: roles, error } = await supabase
+    const admin = auth.session.admin;
+    let { data: roles, error } = await admin
       .from('roles')
       .select('*')
       .eq('guard_name', GUARD_NAME)
@@ -18,7 +55,7 @@ export async function GET() {
       .order('name');
 
     if (error && /deleted_at/i.test(error.message)) {
-      const retry = await supabase
+      const retry = await admin
         .from('roles')
         .select('*')
         .eq('guard_name', GUARD_NAME)
@@ -32,22 +69,16 @@ export async function GET() {
     const roleIds = (roles ?? []).map((r) => r.id);
     if (roleIds.length === 0) return NextResponse.json([]);
 
-    const { data: pivots } = await supabase
-      .from('role_has_permissions')
-      .select('role_id, permission_id')
-      .in('role_id', roleIds);
-
-    const permissionIds = [...new Set((pivots ?? []).map((p) => p.permission_id))];
-    const { data: permissions } = permissionIds.length
-      ? await supabase.from('permissions').select('*').in('id', permissionIds)
-      : { data: [] as { id: string; name: string; guard_name: string }[] };
-
-    const permById = new Map((permissions ?? []).map((p) => [p.id, p]));
+    const pivots = await loadAllRolePermissionLinks(admin, roleIds);
+    const permissionIds = [...new Set(pivots.map((p) => p.permission_id))];
+    const permById = permissionIds.length
+      ? await loadPermissionsById(admin, permissionIds)
+      : new Map<string, { id: string; name: string; guard_name: string }>();
 
     const result = (roles ?? []).map((role) => ({
       ...role,
       slug: role.slug || toRoleSlug(role.name),
-      permissions: (pivots ?? [])
+      permissions: pivots
         .filter((p) => p.role_id === role.id)
         .map((p) => permById.get(p.permission_id))
         .filter(Boolean),
