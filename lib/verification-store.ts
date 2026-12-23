@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { randomUUID } from 'crypto';
+import { newId } from '@/lib/id';
 import { InventoryError } from '@/lib/inventory-store';
 import { listAssets, saveAsset } from '@/lib/asset-store';
 import {
@@ -301,7 +301,7 @@ function log(
   ids: { campaign_id?: string | null; session_id?: string | null; asset_id?: string | null } = {}
 ) {
   db.activity.push({
-    id: randomUUID(),
+    id: newId(),
     campaign_id: ids.campaign_id ?? null,
     session_id: ids.session_id ?? null,
     asset_id: ids.asset_id ?? null,
@@ -452,7 +452,7 @@ function createSessionsForCampaign(
       branchMatches(asset, branch, campaign.branches.length === 1)
     );
     const session: VerificationSession = {
-      id: randomUUID(),
+      id: newId(),
       code: nextCode(db, 'VS'),
       campaign_id: campaign.id,
       campaign_name: campaign.name,
@@ -477,7 +477,7 @@ function createSessionsForCampaign(
 
     for (const asset of branchAssets) {
       db.items.push({
-        id: randomUUID(),
+        id: newId(),
         session_id: session.id,
         asset_id: asset.id,
         asset_code: asset.tag_number || asset.id.slice(0, 8),
@@ -541,7 +541,7 @@ export async function createCampaign(input: CampaignInput, actor: VerificationAc
   return withDb((db) => {
     const now = new Date().toISOString();
     const campaign: VerificationCampaign = {
-      id: randomUUID(),
+      id: newId(),
       code: nextCode(db, 'VC'),
       name,
       description: text(input.description),
@@ -1007,7 +1007,7 @@ export function verifyItem(sessionId: string, input: VerifyInput, actor: Verific
         discrepancy = open;
       } else {
         discrepancy = {
-          id: randomUUID(),
+          id: newId(),
           code: nextCode(db, 'VD'),
           session_id: session.id,
           branch_name: session.branch_name,
@@ -1093,7 +1093,7 @@ export function createDiscovery(sessionId: string, input: DiscoveryInput, actor:
     const value = input.estimated_value == null || input.estimated_value === '' ? null : Number(input.estimated_value);
     const now = new Date().toISOString();
     const discovery: VerificationDiscovery = {
-      id: randomUUID(),
+      id: newId(),
       code: nextCode(db, 'VF'),
       session_id: session.id,
       campaign_id: session.campaign_id,
@@ -1372,7 +1372,7 @@ export function saveEvidence(
     const session = sessionOrThrow(db, sessionId);
     if (!canAccessSession(actor, session)) throw new InventoryError('You do not have access to this session.', 403);
     const row: VerificationEvidence = {
-      id: randomUUID(),
+      id: newId(),
       session_id: session.id,
       verification_item_id: links.verification_item_id ? String(links.verification_item_id) : null,
       discrepancy_id: links.discrepancy_id ? String(links.discrepancy_id) : null,

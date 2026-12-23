@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import {
-  DataTable,
+  PageSkeleton,  DataTable,
   ErrorBanner,
   FormDialog,
   FormDialogFooter,
@@ -159,6 +159,7 @@ export default function PlansPricingTab({ onChanged }: { onChanged?: () => void 
     },
   ];
 
+  if (loading && plans.length === 0) return <PageSkeleton />;
   return (
     <div className="space-y-4">
       {error && <ErrorBanner message={error} />}

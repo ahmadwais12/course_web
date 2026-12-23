@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Loader2, ShieldCheck } from 'lucide-react';
-import { ErrorBanner, PageHeader, PortButton, SectionPanel } from '@/components/ports';
+import { ErrorBanner, PageHeader, PageSkeleton, PortButton, SectionPanel } from '@/components/ports';
 import { toast } from '@/components/ui/Toast';
 import CampaignForm, {
   EMPTY_CAMPAIGN,
@@ -74,9 +74,7 @@ export default function VerificationCampaignNewPage() {
 
       <SectionPanel title="Campaign details" description="Everything here is visible to branch officers in their workspace.">
         {loading ? (
-          <div className="flex min-h-[240px] items-center justify-center">
-            <Loader2 size={22} className="animate-spin text-muted-foreground" />
-          </div>
+          <PageSkeleton />
         ) : (
           <div className="p-4 sm:p-5">
             <CampaignForm draft={draft} onChange={setDraft} options={options} />

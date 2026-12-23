@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { randomUUID } from 'crypto';
+import { newId } from '@/lib/id';
 import { requireVerificationUser, verificationError } from '@/lib/verification-api';
 import { saveEvidence } from '@/lib/verification-store';
 
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
     }
 
     const ext = (file.name.split('.').pop() || 'bin').replace(/[^a-z0-9]/gi, '').slice(0, 8) || 'bin';
-    const path = `verification/${sessionId}/${randomUUID()}.${ext}`;
+    const path = `verification/${sessionId}/${newId()}.${ext}`;
     const bytes = Buffer.from(await file.arrayBuffer());
     const admin = access.access.admin;
 

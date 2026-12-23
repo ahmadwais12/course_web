@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, FileText } from 'lucide-react';
 import {
-  DataTable,
+  PageSkeleton,  DataTable,
   ErrorBanner,
   InputField,
   PageHeader,
@@ -122,6 +122,7 @@ export default function MonthlyReportsPage() {
   const bounds = monthBounds(month);
   const exportParams = new URLSearchParams({ from: bounds.from, to: bounds.to });
 
+  if (loading) return <PageSkeleton />;
   return (
     <div className="space-y-4">
       <PageHeader

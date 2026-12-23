@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Bot, Check, Copy, ExternalLink, Loader2, RotateCcw, Send, Sparkles, ThumbsDown, ThumbsUp } from 'lucide-react';
-import { ErrorBanner, PortButton, TextAreaField } from '@/components/ports';
+import { ErrorBanner, PortButton, Skeleton, TextAreaField } from '@/components/ports';
 import { cn } from '@/lib/utils';
 import AIChart from '@/components/ai/AIChart';
 import AIMarkdown from '@/components/ai/AIMarkdown';
@@ -169,8 +169,10 @@ export default function AIChatPanel({
         )}
 
         {chat.loadingConversation && (
-          <div className="flex justify-center py-8 text-muted-foreground">
-            <Loader2 className="animate-spin" size={20} />
+          <div className="space-y-3 py-4">
+            <Skeleton className="h-10 w-2/3 rounded-2xl" />
+            <Skeleton className="ms-auto h-10 w-1/2 rounded-2xl" />
+            <Skeleton className="h-16 w-3/5 rounded-2xl" />
           </div>
         )}
 
@@ -215,9 +217,10 @@ export default function AIChatPanel({
         ))}
 
         {chat.sending && (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="animate-spin" size={15} />
-            {strings.thinking}
+          <div className="space-y-2">
+            <Skeleton className="h-3 w-40" />
+            <Skeleton className="h-10 w-2/3 rounded-2xl" />
+            <span className="sr-only">{strings.thinking}</span>
           </div>
         )}
 

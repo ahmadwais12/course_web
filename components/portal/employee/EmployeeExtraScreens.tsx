@@ -56,10 +56,6 @@ function formatHours(minutes: number) {
   return `${hours}h ${String(rest).padStart(2, '0')}m`;
 }
 
-function ExtrasLoading({ error, refresh }: { error: string | null; refresh: () => void }) {
-  if (error) return <PortalError message={error} onRetry={refresh} />;
-  return <PortalLoading />;
-}
 
 export function EmployeeCheckInScreen() {
   const { refresh } = usePortalData('employee');
@@ -213,16 +209,16 @@ export function EmployeeHoursScreen() {
     { key: 'status', header: 'Status', render: (row) => <StatusChip label={row.status || '—'} tone={statusToneFromValue(row.status || '')} /> },
   ];
 
+  if (loading) return <PortalLoading />;
+  if (error) return <PortalError message={error || 'Failed to load portal data'} onRetry={refresh} />;
+
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Working Hours"
         description="Hours calculated from your recorded check-in and check-out times."
       />
-      {loading || error ? (
-        <ExtrasLoading error={error} refresh={refresh} />
-      ) : (
-        <>
+              <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Total hours" value={formatHours(total)} accent="green" />
             <StatCard label="Average day" value={formatHours(average)} accent="blue" />
@@ -238,7 +234,7 @@ export function EmployeeHoursScreen() {
             />
           </SectionPanel>
         </>
-      )}
+
     </div>
   );
 }
@@ -250,16 +246,16 @@ export function EmployeeHolidaysScreen() {
   const upcoming = holidays.filter((row) => row.date >= today);
   const past = holidays.filter((row) => row.date < today);
 
+  if (loading) return <PortalLoading />;
+  if (error) return <PortalError message={error || 'Failed to load portal data'} onRetry={refresh} />;
+
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Holidays"
         description="School holidays and public holidays published for your workplace."
       />
-      {loading || error ? (
-        <ExtrasLoading error={error} refresh={refresh} />
-      ) : (
-        <>
+              <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Upcoming" value={upcoming.length} accent="green" />
             <StatCard label="Total holidays" value={holidays.length} accent="blue" />
@@ -287,7 +283,7 @@ export function EmployeeHolidaysScreen() {
             </SectionPanel>
           ) : null}
         </>
-      )}
+
     </div>
   );
 }
@@ -322,16 +318,16 @@ export function EmployeeShiftsScreen() {
   const scheduledDays = grouped.filter((day) => day.slots.length > 0);
   const weeklyMinutes = (data?.schedule ?? []).reduce((sum, slot) => sum + minutesBetween(slot.startTime, slot.endTime), 0);
 
+  if (loading || extras.loading) return <PortalLoading />;
+  if (error || extras.error) return <PortalError message={error || extras.error || 'Failed to load portal data'} onRetry={() => { refresh(); extras.refresh(); }} />;
+
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="My Shift"
         description="Your assigned shift, contract details, and weekly schedule."
       />
-      {loading || error ? (
-        <ExtrasLoading error={error} refresh={refresh} />
-      ) : (
-        <>
+              <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Shift" value={extras.data?.shift.shiftType || 'Not set'} accent="green" />
             <StatCard label="Contract" value={extras.data?.shift.contractType || '—'} accent="blue" />
@@ -397,7 +393,7 @@ export function EmployeeShiftsScreen() {
             </div>
           </div>
         </>
-      )}
+
     </div>
   );
 }
@@ -482,6 +478,9 @@ export function EmployeeRequestsScreen() {
     { key: 'resolved', header: 'Resolved', render: (row) => formatDate(row.resolvedAt) },
   ];
 
+  if (loading) return <PortalLoading />;
+  if (error) return <PortalError message={error || 'Failed to load portal data'} onRetry={refresh} />;
+
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader
@@ -493,10 +492,7 @@ export function EmployeeRequestsScreen() {
           </PortButton>
         }
       />
-      {loading || error ? (
-        <ExtrasLoading error={error} refresh={refresh} />
-      ) : (
-        <>
+              <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Requests" value={requests.length} accent="green" />
             <StatCard label="Open" value={requests.filter((row) => row.status === 'open').length} accent="gold" />
@@ -507,7 +503,7 @@ export function EmployeeRequestsScreen() {
             <DataTable columns={columns} rows={requests} rowKey={(row) => row.id} emptyMessage="No HR requests have been submitted." />
           </SectionPanel>
         </>
-      )}
+
 
       <FormDialog
         open={open}
@@ -561,16 +557,16 @@ export function EmployeeScheduleScreen() {
   const grouped = useMemo(() => groupByDay<PortalTimetableSlot>(data?.schedule ?? []), [data]);
   const totalMinutes = (data?.schedule ?? []).reduce((sum, slot) => sum + minutesBetween(slot.startTime, slot.endTime), 0);
 
+  if (loading) return <PortalLoading />;
+  if (error) return <PortalError message={error || 'Failed to load portal data'} onRetry={refresh} />;
+
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="My Schedule"
         description="Your weekly timetable and teaching or duty slots."
       />
-      {loading || error ? (
-        <ExtrasLoading error={error} refresh={refresh} />
-      ) : (
-        <>
+              <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Slots" value={data?.schedule.length ?? 0} accent="green" />
             <StatCard label="Active days" value={grouped.filter((day) => day.slots.length).length} accent="blue" />
@@ -624,7 +620,7 @@ export function EmployeeScheduleScreen() {
             </div>
           </SectionPanel>
         </>
-      )}
+
     </div>
   );
 }

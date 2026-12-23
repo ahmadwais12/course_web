@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { randomUUID } from 'crypto';
+import { newId } from '@/lib/id';
 import { InventoryError } from './inventory-store';
 
 /**
@@ -119,7 +119,7 @@ export function saveRecord(
 
     const now = new Date().toISOString();
     const row: OpsRecord = existing ?? {
-      id: randomUUID(),
+      id: newId(),
       created_at: now,
       updated_at: now,
     };

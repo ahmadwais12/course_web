@@ -32,12 +32,12 @@ export default function SectionPanel({
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-5">
           <div className="min-w-0">
             {title && (
-              <h2 className="m-0 text-[17px] font-semibold leading-snug tracking-tight text-foreground">
+              <h2 className="m-0 text-[17px] font-semibold leading-snug tracking-tight text-slate-950 dark:text-slate-50">
                 {title}
               </h2>
             )}
             {description && (
-              <p className="m-0 mt-0.5 text-xs text-muted-foreground">{description}</p>
+              <p className="m-0 mt-0.5 text-xs text-slate-600 dark:text-slate-300">{description}</p>
             )}
           </div>
           {headerRight}

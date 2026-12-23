@@ -3,7 +3,7 @@ import { privateAppPageMetadata } from '@/lib/seo';
 
 export const metadata: Metadata = privateAppPageMetadata(
   'ID Cards',
-  'Issue and print CR80 ID cards with QR verification for students, teachers, employees, guardians, and users.',
+  'Issue and print landscape, portrait, tall, and pillar ID cards with QR verification for students, teachers, employees, guardians, and users.',
   '/id-cards'
 );
 

@@ -43,10 +43,6 @@ import type {
 
 const CURRENCY = 'AFN';
 
-function ExtrasLoading({ error, refresh }: { error: string | null; refresh: () => void }) {
-  if (error) return <PortalError message={error} onRetry={refresh} />;
-  return <PortalLoading />;
-}
 
 function leaveDays(start: string, end: string | null) {
   const from = Date.parse(start);
@@ -349,15 +345,16 @@ export function StudentProgressScreen() {
     { key: 'updated', header: 'Updated', render: (row) => formatDate(row.updatedAt) },
   ];
 
+  if (loading) return <PortalLoading />;
+  if (error) return <PortalError message={error || 'Failed to load portal data'} onRetry={refresh} />;
+
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Academic Progress"
         description="Your performance trend across examinations, subjects, and tracked progress."
       />
-      {loading || error ? (
-        <ExtrasLoading error={error} refresh={refresh} />
-      ) : (
+      
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Overall average" value={`${overall}%`} accent="blue" />
@@ -430,7 +427,7 @@ export function StudentProgressScreen() {
             </SectionPanel>
           )}
         </>
-      )}
+
     </div>
   );
 }
@@ -479,15 +476,16 @@ export function StudentPlacementTestsScreen() {
     },
   ];
 
+  if (loading) return <PortalLoading />;
+  if (error) return <PortalError message={error || 'Failed to load portal data'} onRetry={refresh} />;
+
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Placement Tests"
         description="Tests used to measure your level and place you in the right class."
       />
-      {loading || error ? (
-        <ExtrasLoading error={error} refresh={refresh} />
-      ) : (
+      
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Available tests" value={tests.length} accent="blue" />
@@ -555,7 +553,7 @@ export function StudentPlacementTestsScreen() {
             />
           </SectionPanel>
         </>
-      )}
+
     </div>
   );
 }
@@ -624,15 +622,16 @@ export function StudentLibraryScreen() {
     { key: 'shelf', header: 'Shelf', render: (row) => row.location || '—' },
   ];
 
+  if (loading) return <PortalLoading />;
+  if (error) return <PortalError message={error || 'Failed to load portal data'} onRetry={refresh} />;
+
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Library"
         description="Books you have borrowed, the library catalogue, and digital resources."
       />
-      {loading || error ? (
-        <ExtrasLoading error={error} refresh={refresh} />
-      ) : (
+      
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Catalogue" value={library.books.length} accent="blue" />
@@ -693,7 +692,7 @@ export function StudentLibraryScreen() {
             </SectionPanel>
           )}
         </>
-      )}
+
     </div>
   );
 }
@@ -816,6 +815,9 @@ export function StudentFeedbackScreen() {
     },
   ];
 
+  if (loading) return <PortalLoading />;
+  if (error) return <PortalError message={error || 'Failed to load portal data'} onRetry={refresh} />;
+
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader
@@ -827,9 +829,7 @@ export function StudentFeedbackScreen() {
           </PortButton>
         }
       />
-      {loading || error ? (
-        <ExtrasLoading error={error} refresh={refresh} />
-      ) : (
+      
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Submitted" value={entries.length} accent="blue" />
@@ -857,7 +857,7 @@ export function StudentFeedbackScreen() {
             />
           </SectionPanel>
         </>
-      )}
+
 
       <FormDialog
         open={open}

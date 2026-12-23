@@ -149,6 +149,11 @@ export const PRIVATE_APP_PAGES = [
     description: 'Create and manage inventory items, bin cards, units, on-hand quantity, minimums, and prices.',
   },
   {
+    path: '/inventory/items/[id]',
+    title: 'Inventory Item',
+    description: 'Opens the stock movement history for one inventory item.',
+  },
+  {
     path: '/inventory/units',
     title: 'Units',
     description: 'Manage units of measure used by inventory items.',
@@ -330,9 +335,14 @@ export const PRIVATE_APP_PAGES = [
     description: 'Configure institute preferences, profile, and application settings.',
   },
   {
+    path: '/settings/backup',
+    title: 'Backup',
+    description: 'Download a full or custom database backup as SQL or JSON, and import a saved backup file.',
+  },
+  {
     path: '/profile',
     title: 'Profile',
-    description: 'View and update your Pouyan account profile.',
+    description: 'Manage your Pouyan photo, contact details, and password.',
   },
   {
     path: '/support',
@@ -362,7 +372,7 @@ export const PRIVATE_APP_PAGES = [
   {
     path: '/id-cards',
     title: 'ID Cards',
-    description: 'Issue and print CR80 ID cards with QR verification for students, teachers, employees, guardians, and users.',
+    description: 'Issue and print landscape, portrait, tall, and pillar ID cards with QR verification for students, teachers, employees, guardians, and users.',
   },
   {
     path: '/users/create',
@@ -873,6 +883,11 @@ export const PRIVATE_APP_PAGES = [
     path: '/finance/fiscal-year-closing',
     title: 'Fiscal Year Closing',
     description: 'Review fiscal year ledger totals and closing readiness.',
+  },
+  {
+    path: '/finance/exchange-rates',
+    title: 'Currencies & Exchange Rates',
+    description: 'Maintain dated exchange rates used by institute transactions and finance reports.',
   },
   {
     path: '/finance/reports',

@@ -15,6 +15,7 @@ import NotificationBell from './notifications/NotificationBell';
 import NetworkStatusBadge from './NetworkStatusBadge';
 import AIAssistantWidget from './ai/AIAssistantWidget';
 import { RoutePermissionGate } from '@/components/auth/PermissionGate';
+import { PageChromeProvider } from '@/components/ports/PageChrome';
 import {
   SidebarCollapseProvider,
   useSidebarCollapsed,
@@ -52,7 +53,6 @@ function DashboardLayoutInner({
   // data without remounting on every background change.
   const { tick } = useDataRefresh();
   const { shellPad } = useSidebarCollapsed();
-
   return (
     <div
       className={cn(
@@ -121,7 +121,9 @@ export default function DashboardLayout(props: {
 }) {
   return (
     <SidebarCollapseProvider>
-      <DashboardLayoutInner {...props} />
+      <PageChromeProvider>
+        <DashboardLayoutInner {...props} />
+      </PageChromeProvider>
     </SidebarCollapseProvider>
   );
 }

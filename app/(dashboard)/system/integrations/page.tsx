@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Copy, PauseCircle, PlayCircle, Plus, Trash2, Webhook } from 'lucide-react';
 import {
-  DataTable,
+  PageSkeleton,  DataTable,
   ErrorBanner,
   Filter,
   FormDialog,
@@ -215,6 +215,7 @@ export default function IntegrationsPage() {
     }
   };
 
+  if (loading) return <PageSkeleton />;
   return (
     <div className="min-w-0 space-y-4 animate-fade-up">
       <PageHeader

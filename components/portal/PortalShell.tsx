@@ -11,6 +11,7 @@ import {
 import { isPlatformRole } from '@/lib/platform-access';
 import { createClient } from '@/lib/supabase/client';
 import { persistSessionBackup, restoreBrowserSession, syncBrowserSession } from '@/lib/auth-session';
+import { PageSkeleton } from '@/components/ports';
 
 const USER_KEY = 'emis_user';
 const ROLE_KEY = 'emis_role';
@@ -117,7 +118,7 @@ export default function PortalShell({
   }, [portal, router]);
 
   // Keep the shared dashboard chrome visible while access is resolving.
-  if (allowed === false) return null;
+  if (allowed !== true) return <PageSkeleton />;
 
   return <PortalDataProvider portal={portal}>{children}</PortalDataProvider>;
 }

@@ -1,4 +1,5 @@
 import { toSlug } from '@/lib/business';
+import { newId } from '@/lib/id';
 
 export const DURATION_STATUSES = [
   { value: 'active', label: 'Active' },
@@ -72,7 +73,7 @@ export function hydrateDuration(
   );
   const months = Number(row.months);
   return {
-    id: String(row.id || crypto.randomUUID()),
+    id: String(row.id || newId()),
     name: String(row.name || '').trim(),
     slug: toSlug(String(row.slug || row.name || '')),
     months: Number.isFinite(months) && months > 0 ? months : 1,
@@ -97,7 +98,7 @@ export function normalizeDuration(
   );
   const now = new Date().toISOString();
   return {
-    id: existing?.id || crypto.randomUUID(),
+    id: existing?.id || newId(),
     name,
     slug: toSlug(String(body.slug ?? existing?.slug ?? name)),
     months: Number.isFinite(months) && months > 0 ? months : existing?.months || 1,

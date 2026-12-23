@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { PageSkeleton } from '@/components/ports';
 
 /** Ports is only a sidebar group — redirect to Grade page */
 export default function PortsPage() {
@@ -9,5 +10,5 @@ export default function PortsPage() {
   useEffect(() => {
     router.replace('/grades');
   }, [router]);
-  return null;
+  return <PageSkeleton />;
 }

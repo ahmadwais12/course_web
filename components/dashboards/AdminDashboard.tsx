@@ -9,6 +9,7 @@ import {
   DashboardPieChart,
 } from '@/components/dashboards/DashboardCharts';
 import DateFilterBar, { daysAgo } from '@/components/dashboards/DateFilterBar';
+import DashboardSkeleton from '@/components/dashboards/DashboardSkeleton';
 import type { ChartConfig } from '@/components/ui/chart';
 import {
   DataTable,
@@ -228,6 +229,8 @@ export default function AdminDashboard({ stats }: { stats: DashboardData | null 
     ? dash.filter_options.cities
     : locations.map((row) => row.name);
 
+  if (loading && !data) return <DashboardSkeleton />;
+
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader
@@ -250,7 +253,6 @@ export default function AdminDashboard({ stats }: { stats: DashboardData | null 
         }
       />
 
-      {loading && !data && <ErrorBanner message="Loading dashboard data…" />}
       {loadError && !data && <ErrorBanner message={loadError} />}
 
       {(data || !loading) && (

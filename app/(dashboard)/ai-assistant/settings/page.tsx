@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  PageSkeleton,
   DataTable,
   ErrorBanner,
   MultiSelectField,
@@ -99,6 +100,7 @@ export default function AIOrganizationSettingsPage() {
     { key: 'requests', header: 'Messages', align: 'right' },
   ];
 
+  if (!data && !error) return <PageSkeleton />;
   return (
     <div className="space-y-5">
       <PageHeader

@@ -34,7 +34,10 @@ import {
   InputField,
   PortButton,
   RowActions,
+  PageMoreMenu,
+  PageSkeleton,
   SearchBar,
+  Skeleton,
   SectionPanel,
   SegmentedControl,
   TextAreaField,
@@ -770,14 +773,17 @@ function MessagingWorkspace() {
         >
           <div className="flex items-center justify-between gap-2 px-4 py-3">
             <h1 className="m-0 text-[22px] font-bold tracking-tight text-foreground">Chats</h1>
-            <PortButton
-              variant="primary"
-              className="h-9 w-9 rounded-full px-0"
-              onClick={() => router.push('/messaging/new')}
-              aria-label="New conversation"
-            >
-              <Plus size={18} />
-            </PortButton>
+            <div className="flex items-center gap-2">
+              <PortButton
+                variant="primary"
+                className="h-9 w-9 rounded-full px-0"
+                onClick={() => router.push('/messaging/new')}
+                aria-label="New conversation"
+              >
+                <Plus size={18} />
+              </PortButton>
+              <PageMoreMenu />
+            </div>
           </div>
           <div className="space-y-2 px-3 pb-3">
             <SearchBar value={query} onChange={setQuery} placeholder="Search or start a new chat" />
@@ -806,7 +812,17 @@ function MessagingWorkspace() {
 
           <div className="min-h-0 flex-1 overflow-y-auto">
             {loading ? (
-              <p className="p-4 text-sm text-muted-foreground">Loading conversations…</p>
+              <div className="space-y-2 p-3">
+                {Array.from({ length: 8 }).map((_, index) => (
+                  <div key={index} className="flex items-center gap-3 rounded-xl px-2 py-2">
+                    <Skeleton className="h-10 w-10 rounded-full" />
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <Skeleton className="h-3 w-32" />
+                      <Skeleton className="h-3 w-48" />
+                    </div>
+                  </div>
+                ))}
+              </div>
             ) : visibleConversations.length === 0 ? (
               <EmptyState
                 message={
@@ -1212,7 +1228,12 @@ function MessagingWorkspace() {
                   </div>
                 )}
                 {messagesLoading ? (
-                  <p className="text-center text-sm text-muted-foreground">Loading messages…</p>
+                  <div className="space-y-3 px-2 py-4">
+                    <Skeleton className="ms-auto h-10 w-2/3 rounded-2xl" />
+                    <Skeleton className="h-10 w-1/2 rounded-2xl" />
+                    <Skeleton className="ms-auto h-16 w-3/5 rounded-2xl" />
+                    <Skeleton className="h-12 w-2/5 rounded-2xl" />
+                  </div>
                 ) : messagesError ? (
                   <div className="mx-auto max-w-md">
                     <ErrorBanner message={messagesError} />
@@ -1807,7 +1828,7 @@ function MessagingWorkspace() {
 export default function MessagingPage() {
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading messaging…</div>}>
+      <Suspense fallback={<div className="p-4"><PageSkeleton /></div>}>
         <MessagingWorkspace />
       </Suspense>
     </div>

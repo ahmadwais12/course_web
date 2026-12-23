@@ -2,8 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Loader2 } from 'lucide-react';
-import { EmptyState, ErrorBanner, PageHeader, PortButton, SectionPanel, StatusChip, statusToneFromValue } from '@/components/ports';
+import { ArrowRight } from 'lucide-react';
+import { EmptyState, ErrorBanner, PageHeader, PortButton, SectionPanel, StatusChip, TableSkeleton, statusToneFromValue } from '@/components/ports';
 import { SESSION_STATUSES, labelFrom } from '@/lib/verification';
 import { ProgressBar, VerificationTabs, shortDate } from './shared';
 
@@ -59,9 +59,7 @@ export default function VerificationWorkspaceLandingPage() {
         description="Sessions you are assigned to that are still in draft, assigned, in progress, or awaiting review."
       >
         {loading ? (
-          <div className="flex min-h-[200px] items-center justify-center">
-            <Loader2 size={22} className="animate-spin text-muted-foreground" />
-          </div>
+          <TableSkeleton rows={4} cols={3} />
         ) : open.length === 0 ? (
           <EmptyState message="No open sessions. Head office has not assigned an active verification session to you yet." />
         ) : (

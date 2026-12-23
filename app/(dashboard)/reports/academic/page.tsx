@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import type { ChartConfig } from '@/components/ui/chart';
 import { DashboardBarChart, DashboardPieChart } from '@/components/dashboards/DashboardCharts';
 import {
-  DataTable,
+  PageSkeleton,  DataTable,
   ErrorBanner,
   PageHeader,
   SectionPanel,
@@ -84,6 +84,7 @@ export default function AcademicReportPage() {
 
   const summary = data?.summary;
 
+  if (loading && !data) return <PageSkeleton />;
   return (
     <div className="min-w-0 space-y-4 animate-fade-up">
       <PageHeader

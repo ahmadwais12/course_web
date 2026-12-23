@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { KeyRound, Pencil, Star, Unlink, UserPlus, Users } from 'lucide-react';
 import {
-  DataTable,
+  PageSkeleton,  DataTable,
   Dropdown,
   EmptyState,
   ErrorBanner,
@@ -564,6 +564,7 @@ export default function StudentDetailsPage() {
       ? 'live'
       : 'neutral';
 
+  if (loading && !payload) return <PageSkeleton />;
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader

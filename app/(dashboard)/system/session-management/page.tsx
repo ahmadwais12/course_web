@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Clock3, ShieldCheck } from 'lucide-react';
-import { ErrorBanner, InputField, PageHeader, PortButton, SectionPanel, Skeleton, Dropdown } from '@/components/ports';
+import { PageSkeleton, ErrorBanner, InputField, PageHeader, PortButton, SectionPanel, Skeleton, Dropdown } from '@/components/ports';
 import { toast } from '@/components/ui/Toast';
 
 type Unit = 'minutes' | 'hours' | 'days';
@@ -73,6 +73,7 @@ export default function SessionManagementPage() {
     }
   };
 
+  if (loading) return <PageSkeleton />;
   return (
     <div className="min-w-0 space-y-4 animate-fade-up">
       <PageHeader

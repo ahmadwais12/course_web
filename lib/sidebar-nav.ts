@@ -147,6 +147,12 @@ export const AI_ASSISTANT_NAV_ITEM: SidebarItem = {
   requires: 'ai',
 };
 
+export const ID_CARDS_NAV_ITEM: SidebarItem = {
+  href: '/id-cards',
+  icon: IdCard,
+  label: { en: 'ID Cards', dr: 'کارت هویت', ps: 'پېژند کارتونه' },
+};
+
 /** Section segments that group modules but have no index page of their own. */
 export const NAV_GROUP_PREFIXES = [
   '/organization',
@@ -186,6 +192,19 @@ const inventoryReports: SidebarItem = {
 };
 
 const inventoryGroups: SidebarGroup[] = [
+  {
+    id: 'dashboard',
+    icon: LayoutDashboard,
+    label: { en: 'Dashboard', dr: 'داشبورد', ps: 'ډشبورډ' },
+    items: [
+      {
+        href: '/inventory',
+        icon: Gauge,
+        label: { en: 'Inventory Dashboard', dr: 'داشبورد انبار', ps: 'د ګدام داشبورډ' },
+        exact: true,
+      },
+    ],
+  },
   {
     id: 'assets',
     icon: Archive,
@@ -236,6 +255,12 @@ const inventoryGroups: SidebarGroup[] = [
           dr: 'کارت شناسایی دارایی',
           ps: 'د شتمنۍ پېژندنې کارت',
         },
+      },
+      {
+        href: '/finance/assets-inventory',
+        icon: Boxes,
+        label: { en: 'Assets & Inventory Valuation', dr: 'ارزش‌گذاری دارایی‌ها و انبار', ps: 'د شتمنیو او ګدام ارزونه' },
+        description: 'Fixed-asset book value, depreciation, stock valuation, and purchase commitments.',
       },
     ],
   },
@@ -319,6 +344,12 @@ const inventoryGroups: SidebarGroup[] = [
         label: { en: 'Adjustments', dr: 'تعدیلات', ps: 'سمونې' },
         description: 'Correct stock quantities after counts, damage, or loss.',
       },
+      {
+        href: '/inventory/movements',
+        icon: ArrowLeftRight,
+        label: { en: 'Movements', dr: 'حرکت‌ها', ps: 'حرکتونه' },
+        description: 'Review stock in and stock out activity for any date range.',
+      },
     ],
   },
   {
@@ -348,7 +379,7 @@ const inventoryGroups: SidebarGroup[] = [
   {
     id: 'stock',
     icon: Boxes,
-    label: { en: 'Inventory Management', dr: 'مدیریت انبار', ps: 'د توکو مدیریت' },
+    label: { en: 'Inventory', dr: 'انبار', ps: 'ګدام' },
     items: [
       {
         href: '/inventory/overview',
@@ -568,19 +599,6 @@ const inventoryGroups: SidebarGroup[] = [
     ],
   },
   {
-    id: 'dashboard',
-    icon: LayoutDashboard,
-    label: { en: 'Dashboard', dr: 'داشبورد', ps: 'ډشبورډ' },
-    items: [
-      {
-        href: '/inventory',
-        icon: Gauge,
-        label: { en: 'Inventory Dashboard', dr: 'داشبورد انبار', ps: 'د ګدام داشبورډ' },
-        exact: true,
-      },
-    ],
-  },
-  {
     id: 'reports',
     icon: BarChart3,
     label: { en: 'Reports', dr: 'گزارش‌ها', ps: 'راپورونه' },
@@ -657,6 +675,17 @@ const settingsGroups: SidebarGroup[] = [
         href: '/settings',
         icon: Settings,
         label: { en: 'Settings', dr: 'تنظیمات', ps: 'ترتیبات' },
+      },
+      {
+        href: '/settings/backup',
+        icon: Database,
+        label: { en: 'Backup', dr: 'پشتیبان‌گیری', ps: 'بیک اپ' },
+        description: 'Download a full or custom database backup as SQL or JSON, and import a saved backup file.',
+      },
+      {
+        href: '/profile',
+        icon: Contact,
+        label: { en: 'Profile', dr: 'پروفایل', ps: 'پروفایل' },
       },
       {
         href: '/ai-assistant/settings',
@@ -1071,6 +1100,13 @@ const communicationGroups: SidebarGroup[] = [
         href: '/messaging',
         icon: MessagesSquare,
         label: { en: 'Messages', dr: 'پیام‌ها', ps: 'پیغامونه' },
+        exact: true,
+      },
+      {
+        href: '/messaging/new',
+        icon: MessageSquarePlus,
+        label: { en: 'New Conversation', dr: 'گفتگوی جدید', ps: 'نوې خبرې اترې' },
+        description: 'Start a direct chat or create a group conversation.',
       },
       {
         href: '/ports/messaging-types',
@@ -1138,6 +1174,18 @@ const reportsGroups: SidebarGroup[] = [
         description: 'Student enrollment, profile, and progress reports.',
       },
       {
+        href: '/reports/guardians',
+        icon: Contact,
+        label: { en: 'Guardian Reports', dr: 'گزارشات سرپرست', ps: 'د سرپرست راپورونه' },
+        description: 'Guardian coverage, linked students, and portal access status.',
+      },
+      {
+        href: '/reports/enrollment',
+        icon: UserPlus,
+        label: { en: 'Enrollment Reports', dr: 'گزارشات ثبت‌نام', ps: 'د نوم‌لیکنې راپورونه' },
+        description: 'Enrollment status trends, monthly counts, and period changes.',
+      },
+      {
         href: '/reports/attendance',
         icon: CalendarCheck,
         label: { en: 'Attendance Reports', dr: 'گزارشات حاضری', ps: 'د حاضرۍ راپورونه' },
@@ -1161,6 +1209,12 @@ const reportsGroups: SidebarGroup[] = [
         icon: Activity,
         label: { en: 'Branch Analytics', dr: 'تحلیل شعبه‌ها', ps: 'د څانګو تحلیل' },
         description: 'Branch KPIs, enrollment trends, book stats, and comparisons.',
+      },
+      {
+        href: '/reports/branches',
+        icon: GitBranch,
+        label: { en: 'Branch Reports', dr: 'گزارشات شعبه‌ها', ps: 'د څانګو راپورونه' },
+        description: 'Branch-level students, enrollments, and financial performance.',
       },
       financeReports,
       hrReports,
@@ -1205,7 +1259,6 @@ const usersSecurityGroups: SidebarGroup[] = [
         href: '/id-cards',
         icon: IdCard,
         label: { en: 'ID Cards', dr: 'کارت هویت', ps: 'پېژند کارتونه' },
-        description: 'Print CR80 ID cards with QR verification for every student, employee, and user.',
       },
       {
         href: '/users/roles',
@@ -1384,7 +1437,7 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
   {
     id: 'inventory',
     icon: Boxes,
-    label: { en: 'Inventory Management', dr: 'مدیریت انبار', ps: 'د ګدام مدیریت' },
+    label: { en: 'Asset & Inventory', dr: 'دارایی و انبار', ps: 'شتمنۍ او ګدام' },
     items: inventoryGroups.flatMap((group) => group.items),
     groups: inventoryGroups,
   },

@@ -8,7 +8,7 @@ import {
   DashboardPieChart,
 } from '@/components/dashboards/DashboardCharts';
 import type { ChartConfig } from '@/components/ui/chart';
-import { ErrorBanner, Filter, PageHeader, PortButton, StatCard } from '@/components/ports';
+import { PageSkeleton, ErrorBanner, Filter, PageHeader, PortButton, StatCard } from '@/components/ports';
 import { Download, FileSpreadsheet, FileText, RefreshCw } from 'lucide-react';
 import { downloadFile } from '@/lib/download';
 import type { SelectOption } from '@/components/ports';
@@ -191,6 +191,7 @@ export default function InventoryDashboardPage() {
   const h = data?.headlines;
   const value = (n: number | undefined) => (n == null ? '—' : n.toLocaleString());
 
+  if (loading && !data) return <PageSkeleton />;
   return (
     <div className="min-w-0 space-y-4 animate-fade-up">
       <PageHeader

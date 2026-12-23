@@ -212,6 +212,8 @@ export default function SystemViewerAnalyticsPage() {
     );
   }, [overview]);
 
+  if (loading && !overview) return <DashboardSkeleton />;
+
   const ranges = [
     { value: 'today', label: 'Today' },
     { value: '7d', label: '7 days' },

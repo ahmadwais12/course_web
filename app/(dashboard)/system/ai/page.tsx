@@ -2,7 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { ErrorBanner, PageHeader, SegmentedControl } from '@/components/ports';
+import { ErrorBanner, PageHeader, PageSkeleton, SegmentedControl } from '@/components/ports';
 import AIKnowledgeManager from '@/components/ai/AIKnowledgeManager';
 import ProviderSettingsTab from '@/components/ai/admin/ProviderSettingsTab';
 import UsageTab from '@/components/ai/admin/UsageTab';
@@ -88,7 +88,7 @@ function AIManagementContent() {
 
 export default function AIManagementPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<PageSkeleton />}>
       <AIManagementContent />
     </Suspense>
   );

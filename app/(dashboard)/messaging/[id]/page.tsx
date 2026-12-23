@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { SectionPanel } from '@/components/ports';
+import { PageMoreMenu, SectionPanel } from '@/components/ports';
 import ContactInfoPanel from '@/components/messaging/ContactInfoPanel';
 
 export default function MessagingProfilePage() {
@@ -20,6 +20,9 @@ export default function MessagingProfilePage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      <div className="flex justify-end px-3 py-2">
+        <PageMoreMenu />
+      </div>
       <SectionPanel bodyClassName="h-full min-h-0 p-0" className="h-full overflow-hidden">
         <ContactInfoPanel
           conversationId={conversationId}

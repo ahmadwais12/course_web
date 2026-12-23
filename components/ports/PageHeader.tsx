@@ -2,6 +2,8 @@
 
 import React from 'react';
 import { cn } from '@/lib/utils';
+import PageMoreMenu from './PageMoreMenu';
+import { usePageChrome, useRegisterHeaderMenu } from './PageChrome';
 
 type PageHeaderProps = {
   title: string;
@@ -10,6 +12,8 @@ type PageHeaderProps = {
   pillTone?: 'live' | 'offline' | 'neutral';
   actions?: React.ReactNode;
   className?: string;
+  /** Show the three-dot menu at the end of the header. Hidden when a Filters toolbar already shows it. */
+  moreMenu?: boolean;
 };
 
 const pillTones = {
@@ -26,7 +30,12 @@ export default function PageHeader({
   pillTone = 'live',
   actions,
   className,
+  moreMenu = true,
 }: PageHeaderProps) {
+  const chrome = usePageChrome();
+  useRegisterHeaderMenu();
+  const showMoreMenu = moreMenu && (!chrome || (chrome.ready && chrome.filterMenus === 0));
+
   return (
     <header
       className={cn(
@@ -35,17 +44,17 @@ export default function PageHeader({
       )}
     >
       <div className="min-w-0">
-        <h1 className="m-0 mb-1 text-[27px] font-bold leading-tight tracking-tight text-foreground sm:text-[30px]">
+        <h1 className="m-0 mb-1 text-[27px] font-bold leading-tight tracking-tight text-slate-950 dark:text-slate-50 sm:text-[30px]">
           {title}
         </h1>
         {description && (
-          <p className="m-0 mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+          <p className="m-0 mt-1 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
             {description}
           </p>
         )}
       </div>
 
-      {(pill || actions) && (
+      {(pill || actions || showMoreMenu) && (
         <div className="flex flex-wrap items-center gap-2">
           {pill && (
             <span
@@ -58,6 +67,7 @@ export default function PageHeader({
             </span>
           )}
           {actions}
+          {showMoreMenu ? <PageMoreMenu /> : null}
         </div>
       )}
     </header>

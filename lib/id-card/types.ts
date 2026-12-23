@@ -57,7 +57,85 @@ export type IdCardPublicView = {
   issueDate: string;
 };
 
-export type IdCardPreset = 'professional-blue' | 'minimal-white' | 'premium-dark';
+export const ID_CARD_PRESET_IDS = [
+  'professional-blue',
+  'minimal-white',
+  'premium-dark',
+  'emerald-campus',
+  'royal-navy',
+  'crimson-institute',
+  'gold-crest',
+  'teal-horizon',
+  'violet-academy',
+  'slate-modern',
+  'coral-warm',
+  'forest-green',
+  'ocean-cyan',
+  'midnight-indigo',
+  'sandstone',
+  'rose-quartz',
+  'graphite',
+  'amber-scholar',
+  'ice-blue',
+  'burgundy',
+  'olive-classic',
+  'copper-line',
+  'skyline',
+  'charcoal-gold',
+  'mint-fresh',
+  'plum-night',
+  'steel-blue',
+  'cherry',
+  'deep-teal',
+  'ivory-navy',
+  'sunset',
+  'arctic',
+  'maroon-classic',
+  'lime-edge',
+] as const;
+
+export type IdCardPreset = (typeof ID_CARD_PRESET_IDS)[number];
+
+export const ID_CARD_LAYOUT_IDS = [
+  'classic',
+  'banner',
+  'split',
+  'centered',
+  'stripe',
+  'footer',
+  'diagonal',
+  'compact',
+  'badge',
+  'frame',
+  'p-classic',
+  'p-banner',
+  'p-split',
+  'p-centered',
+  'p-badge',
+  'p-footer',
+  'p-frame',
+  'p-stripe',
+  'tall',
+  'pillar',
+] as const;
+
+export const ID_CARD_PORTRAIT_LAYOUT_IDS = [
+  'p-classic',
+  'p-banner',
+  'p-split',
+  'p-centered',
+  'p-badge',
+  'p-footer',
+  'p-frame',
+  'p-stripe',
+  'tall',
+  'pillar',
+] as const;
+
+export type IdCardLayout = (typeof ID_CARD_LAYOUT_IDS)[number];
+
+export const ID_CARD_FONT_IDS = ['inter', 'segoe', 'arial', 'georgia', 'times', 'naskh', 'courier'] as const;
+export type IdCardFontId = (typeof ID_CARD_FONT_IDS)[number];
 
 export type IdCardFieldKey =
   | 'fullName'
@@ -81,6 +159,7 @@ export type IdCardFieldKey =
 
 export type IdCardTemplate = {
   preset: IdCardPreset;
+  layout: IdCardLayout;
   widthMm: number;
   heightMm: number;
   primary: string;
@@ -88,9 +167,29 @@ export type IdCardTemplate = {
   background: string;
   text: string;
   accent: string;
+  nameColor: string;
+  headerColor: string;
+  labelColor: string;
+  iconColor: string;
+  categoryColor: string;
+  statusTextColor: string;
+  footerTextColor: string;
+  photoBorderColor: string;
+  fontFamily: IdCardFontId;
+  nameFontMm: number;
+  bodyFontMm: number;
+  headerFontMm: number;
+  metaFontMm: number;
+  labelFontMm: number;
+  categoryFontMm: number;
+  statusFontMm: number;
+  iconSizeMm: number;
+  nameFontWeight: number;
+  bodyFontWeight: number;
   showPhoto: boolean;
   showQr: boolean;
   showStatus: boolean;
+  showIcons: boolean;
   frontFields: IdCardFieldKey[];
   backFields: IdCardFieldKey[];
   qrForeground: string;

@@ -11,18 +11,14 @@ import {
   Wallet,
 } from 'lucide-react';
 import AdminDashboard from '@/components/dashboards/AdminDashboard';
+import DashboardSkeleton from '@/components/dashboards/DashboardSkeleton';
 import BrandLogo from '@/components/BrandLogo';
 import { SegmentedControl } from '@/components/ports';
 import { toast } from '@/components/ui/Toast';
 import { cn } from '@/lib/utils';
 
 // Only the general view renders on load; the other dashboards load on demand.
-const viewLoading = () => (
-  <div
-    className="h-64 animate-pulse rounded-2xl border border-[color-mix(in_srgb,var(--brand)_16%,var(--border))] bg-[color-mix(in_srgb,var(--brand)_6%,var(--muted))]"
-    aria-hidden
-  />
-);
+const viewLoading = () => <DashboardSkeleton />;
 const FinancialDashboard = dynamic(() => import('@/components/dashboards/FinancialDashboard'), {
   loading: viewLoading,
 });

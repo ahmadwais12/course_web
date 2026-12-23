@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { PageSkeleton } from '@/components/ports';
 
 /** Create Users is merged into User Management (/users) like KMS Add User modal. */
 export default function CreateUsersRedirectPage() {
@@ -9,9 +10,5 @@ export default function CreateUsersRedirectPage() {
   useEffect(() => {
     router.replace('/users');
   }, [router]);
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-background text-foreground">
-      Redirecting to User Management...
-    </div>
-  );
+  return <PageSkeleton />;
 }

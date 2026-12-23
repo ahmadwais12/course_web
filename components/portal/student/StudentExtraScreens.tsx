@@ -42,10 +42,6 @@ function formatCurrencyTotals(rows: PortalFeeStructureRow[], frequency: string) 
   return [...totals.entries()].map(([currency, total]) => formatMoney(total, currency)).join(' · ') || '—';
 }
 
-function ExtrasLoading({ error, refresh }: { error: string | null; refresh: () => void }) {
-  if (error) return <PortalError message={error} onRetry={refresh} />;
-  return <PortalLoading />;
-}
 
 export function StudentSubmissionsScreen() {
   return (
@@ -304,16 +300,16 @@ export function StudentCalendarScreen() {
     return acc;
   }, {});
 
+  if (loading) return <PortalLoading />;
+  if (error) return <PortalError message={error || 'Failed to load portal data'} onRetry={refresh} />;
+
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Academic Calendar"
         description="Upcoming academic events, examinations, and holidays."
       />
-      {loading || error ? (
-        <ExtrasLoading error={error} refresh={refresh} />
-      ) : (
-        <>
+              <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Upcoming" value={entries.length} accent="blue" />
             <StatCard label="Events" value={entries.filter((row) => row.source === 'event').length} accent="purple" />
@@ -357,7 +353,7 @@ export function StudentCalendarScreen() {
             </SectionPanel>
           )}
         </>
-      )}
+
     </div>
   );
 }
@@ -365,15 +361,16 @@ export function StudentCalendarScreen() {
 export function StudentMaterialsScreen() {
   const { data, loading, error, refresh } = usePortalExtras<PortalStudentExtras>('student');
 
+  if (loading) return <PortalLoading />;
+  if (error) return <PortalError message={error || 'Failed to load portal data'} onRetry={refresh} />;
+
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Learning Materials"
         description="Lesson notes and resources shared by your teachers."
       />
-      {loading || error ? (
-        <ExtrasLoading error={error} refresh={refresh} />
-      ) : data?.materials.length ? (
+      {data?.materials.length ? (
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Materials" value={data.materials.length} accent="blue" />
@@ -492,16 +489,16 @@ export function StudentFeeStructureScreen() {
     { key: 'status', header: 'Status', render: (row) => <StatusChip label={row.isActive ? 'active' : 'inactive'} tone={row.isActive ? 'green' : 'gray'} /> },
   ];
 
+  if (loading) return <PortalLoading />;
+  if (error) return <PortalError message={error || 'Failed to load portal data'} onRetry={refresh} />;
+
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Fee Structure"
         description="The fees configured for your class and program."
       />
-      {loading || error ? (
-        <ExtrasLoading error={error} refresh={refresh} />
-      ) : (
-        <>
+              <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Fees" value={data?.feeStructure.length ?? 0} accent="blue" />
             <StatCard label="Active" value={data?.feeStructure.filter((row) => row.isActive).length ?? 0} accent="green" />
@@ -520,7 +517,7 @@ export function StudentFeeStructureScreen() {
             <DataTable columns={columns} rows={data?.feeStructure ?? []} rowKey={(row) => row.id} emptyMessage="No fee structure has been configured for your class." />
           </SectionPanel>
         </>
-      )}
+
     </div>
   );
 }
@@ -580,6 +577,9 @@ export function StudentSupportScreen() {
     { key: 'resolution', header: 'Resolution', render: (row) => <span className="block max-w-[220px] truncate" title={row.resolutionNotes || ''}>{row.resolutionNotes || '—'}</span> },
   ];
 
+  if (loading) return <PortalLoading />;
+  if (error) return <PortalError message={error || 'Failed to load portal data'} onRetry={refresh} />;
+
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader
@@ -591,10 +591,7 @@ export function StudentSupportScreen() {
           </PortButton>
         }
       />
-      {loading || error ? (
-        <ExtrasLoading error={error} refresh={refresh} />
-      ) : (
-        <>
+              <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Requests" value={data?.support.length ?? 0} accent="blue" />
             <StatCard label="Open" value={data?.support.filter((row) => (row.status || 'open') === 'open').length ?? 0} accent="gold" />
@@ -611,7 +608,7 @@ export function StudentSupportScreen() {
             </div>
           </SectionPanel>
         </>
-      )}
+
 
       <FormDialog
         open={open}

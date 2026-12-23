@@ -5,7 +5,7 @@ import DashboardLayout from '@/components/DashboardLayout';
 import { createClient } from '@/lib/supabase/client';
 import { persistSessionBackup, restoreBrowserSession } from '@/lib/auth-session';
 import { DataRefreshProvider } from '@/context/DataRefreshContext';
-import PageLoader from '@/components/ports/PageLoader';
+import { PageSkeleton } from '@/components/ports';
 import { useRouter } from 'next/navigation';
 import { invalidateClientCache } from '@/lib/client-fetch-cache';
 import { usePermissions } from '@/context/PermissionsContext';
@@ -150,8 +150,8 @@ export default function DashboardAuthShell({
 
   if (authed === false) {
     return (
-      <div className="emis-shell flex min-h-screen items-center justify-center bg-background">
-        <PageLoader className="animate-fade-in" label="Redirecting…" />
+      <div className="emis-shell min-h-screen bg-background p-4 sm:p-6">
+        <PageSkeleton />
       </div>
     );
   }

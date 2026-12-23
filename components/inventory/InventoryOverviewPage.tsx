@@ -22,7 +22,7 @@ import {
   Truck,
   Warehouse,
 } from 'lucide-react';
-import { ErrorBanner, PageHeader, PortButton, StatCard } from '@/components/ports';
+import { PageSkeleton, ErrorBanner, PageHeader, PortButton, StatCard } from '@/components/ports';
 import type { LucideIcon } from 'lucide-react';
 
 type Dashboard = {
@@ -87,6 +87,7 @@ export default function InventoryOverviewPage() {
 
   const value = (n: number | undefined) => (n == null ? '—' : n.toLocaleString());
 
+  if (loading && !headlines) return <PageSkeleton />;
   return (
     <div className="min-w-0 space-y-4 animate-fade-up">
       <PageHeader

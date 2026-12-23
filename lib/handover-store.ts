@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { randomUUID } from 'crypto';
+import { newId } from '@/lib/id';
 import { InventoryError, getItem, listItems, listWarehouses, saveTransaction } from '@/lib/inventory-store';
 import { listAssets, listHolders, listProjects, listProperties, saveAsset } from '@/lib/asset-store';
 import type { VerificationActor } from '@/lib/verification-store';
@@ -239,7 +239,7 @@ function handoverOrThrow(db: Db, id: string) {
 
 function log(db: Db, handover: Handover, actor: VerificationActor, action: string, detail: string) {
   handover.history.push({
-    id: randomUUID(),
+    id: newId(),
     action,
     detail,
     actor_id: actor.userId,
@@ -367,7 +367,7 @@ async function buildItems(inputItems: HandoverItemInput[] | undefined) {
       if (!asset) throw new InventoryError('Selected asset no longer exists.', 400, 'items');
       if (asset.status === 'Damaged') throw new InventoryError(`Asset ${asset.tag_number} is damaged and cannot be handed over.`, 400, 'items');
       const item: HandoverItem = {
-        id: randomUUID(),
+        id: newId(),
         kind: 'asset',
         ref_id: asset.id,
         code: asset.tag_number,
@@ -403,7 +403,7 @@ async function buildItems(inputItems: HandoverItemInput[] | undefined) {
       );
     }
     return {
-      id: randomUUID(),
+      id: newId(),
       kind: 'inventory' as const,
       ref_id: stock.id,
       code: stock.bin_card_number,
@@ -474,7 +474,7 @@ export async function createHandover(input: HandoverInput, actor: VerificationAc
     }
     const now = new Date().toISOString();
     const row: Handover = {
-      id: randomUUID(),
+      id: newId(),
       number: nextNumber(db),
       type,
       status: submit ? 'pending_approval' : 'draft',
@@ -712,7 +712,7 @@ export async function returnHandover(id: string, input: ReturnInput, actor: Veri
       if (line.condition) item.condition_return = line.condition;
     }
     const record: HandoverReturn = {
-      id: randomUUID(),
+      id: newId(),
       at: new Date().toISOString(),
       by_id: actor.userId,
       by_name: actor.name,

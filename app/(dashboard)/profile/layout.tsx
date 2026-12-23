@@ -3,7 +3,7 @@ import { privateAppPageMetadata } from '@/lib/seo';
 
 export const metadata: Metadata = privateAppPageMetadata(
   'Profile',
-  'View and update your Pouyan account profile.',
+  'Manage your Pouyan photo, contact details, and password.',
   '/profile'
 );
 

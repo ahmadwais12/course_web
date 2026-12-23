@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Shield } from 'lucide-react';
 import {
-  Dropdown,
+  PageSkeleton,  Dropdown,
   ErrorBanner,
   InputField,
   PageHeader,
@@ -87,6 +87,7 @@ export default function SecurityPage() {
     }
   };
 
+  if (loading && !settings) return <PageSkeleton />;
   return (
     <div className="space-y-4">
       <PageHeader

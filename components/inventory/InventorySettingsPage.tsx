@@ -15,6 +15,7 @@ import {
   Warehouse as WarehouseIcon,
 } from 'lucide-react';
 import {
+  PageSkeleton,
   Dropdown,
   ErrorBanner,
   InputField,
@@ -210,6 +211,7 @@ export default function InventorySettingsPage() {
     }
   };
 
+  if (!form) return <PageSkeleton />;
   return (
     <div className="mx-auto max-w-4xl space-y-4">
       <PageHeader

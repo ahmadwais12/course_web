@@ -1,5 +1,6 @@
 import type { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { MAX_CHAT_FILE_BYTES, messageTypeFromMime, type ChatMessageType } from '@/lib/messaging';
+import { newId } from '@/lib/id';
 
 type AdminClient = ReturnType<typeof createSupabaseAdminClient>;
 
@@ -14,7 +15,7 @@ export async function uploadChatFile(
   }
 
   const ext = (file.name.split('.').pop() || 'bin').replace(/[^a-z0-9]/gi, '').slice(0, 8) || 'bin';
-  const path = `chat/${conversationId}/${userId}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
+  const path = `chat/${conversationId}/${userId}/${Date.now()}-${newId().slice(0, 8)}.${ext}`;
   const bytes = Buffer.from(await file.arrayBuffer());
   const contentType = file.type || 'application/octet-stream';
 

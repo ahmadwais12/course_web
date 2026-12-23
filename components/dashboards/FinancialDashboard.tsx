@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { DashboardAreaChart, DashboardPieChart } from '@/components/dashboards/DashboardCharts';
 import type { ChartConfig } from '@/components/ui/chart';
 import { DataTable, PageHeader, PortButton, StatusChip, statusToneFromValue, StatCard } from '@/components/ports';
+import DashboardSkeleton from '@/components/dashboards/DashboardSkeleton';
 
 const TREND_CONFIG = {
   payments: { label: 'Payments', color: 'var(--chart-2)' },
@@ -38,6 +39,8 @@ export default function FinancialDashboard({ stats }: { stats?: any }) {
     { name: 'failed', value: Number(paymentStatuses.failed || 0), fill: 'var(--color-failed)' },
     { name: 'refunded', value: Number(paymentStatuses.refunded || 0), fill: 'var(--color-refunded)' },
   ].filter((row) => row.value > 0);
+
+  if (!stats) return <DashboardSkeleton />;
 
   return (
     <div className="space-y-4 animate-fade-up">

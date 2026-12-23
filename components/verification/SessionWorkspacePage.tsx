@@ -24,6 +24,7 @@ import {
   FormDialog,
   InputField,
   PageHeader,
+  PageSkeleton,
   PortButton,
   SearchBar,
   SectionPanel,
@@ -416,9 +417,7 @@ export default function SessionWorkspacePage({ sessionId }: { sessionId: string 
 
   if (loading && !data) {
     return (
-      <div className="flex min-h-[320px] items-center justify-center">
-        <Loader2 size={22} className="animate-spin text-muted-foreground" />
-      </div>
+      <PageSkeleton />
     );
   }
 

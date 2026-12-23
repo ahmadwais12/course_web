@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import {
   DataTable,
   ErrorBanner,
+  PageSkeleton,
   FormDialog,
   FormDialogFooter,
   InputField,
@@ -184,6 +185,8 @@ export default function OrganizationsTab({
     { key: 'modules', header: 'Modules', render: (r) => `${r.settings.allowed_modules.length} / ${AI_MODULES.length}` },
     { key: 'actions', header: '', align: 'right', render: (r) => <RowActions onEdit={() => open(r)} /> },
   ];
+
+  if (loading && rows.length === 0) return <PageSkeleton />;
 
   return (
     <>

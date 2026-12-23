@@ -1,4 +1,5 @@
 import { toSlug } from '@/lib/business';
+import { newId } from '@/lib/id';
 
 export const BUSINESS_TYPE_STATUSES = [
   { value: 'active', label: 'Active' },
@@ -47,7 +48,7 @@ export function hydrateBusinessType(
   );
   const createdAt = row.created_at || new Date().toISOString();
   return {
-    id: String(row.id || crypto.randomUUID()),
+    id: String(row.id || newId()),
     name: String(row.name || '').trim(),
     slug: toSlug(String(row.slug || row.name || '')),
     description: row.description ? String(row.description) : null,
@@ -75,7 +76,7 @@ export function normalizeBusinessType(body: Record<string, unknown>, existing?: 
   );
   const now = new Date().toISOString();
   return {
-    id: existing?.id || crypto.randomUUID(),
+    id: existing?.id || newId(),
     name,
     slug,
     description: body.description != null ? String(body.description).trim() || null : existing?.description ?? null,

@@ -603,7 +603,7 @@ function LeaveRequestsList({
 }
 
 export function LeaveApprovalsScreen() {
-  const { data, refresh } = usePortalData('leave');
+  const { data, loading: portalLoading, refresh } = usePortalData('leave');
   const [items, setItems] = useState<QueueItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -646,6 +646,8 @@ export function LeaveApprovalsScreen() {
     () => items.filter((item) => item.can_approve && (item.status ?? 'pending') !== 'pending').slice(0, 10),
     [items]
   );
+
+  if (loading || portalLoading) return <PortalLoading />;
 
   const review = async (item: QueueItem, action: 'approve' | 'reject') => {
     setBusyId(item.id);
@@ -838,7 +840,6 @@ export function LeaveApprovalsScreen() {
           columns={columns}
           rows={pending}
           rowKey={(row) => row.id}
-          loading={loading}
           emptyMessage="No requests are waiting for your approval."
         />
       </SectionPanel>

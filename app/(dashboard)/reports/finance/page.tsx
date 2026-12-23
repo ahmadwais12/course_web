@@ -7,6 +7,7 @@ import {
   DashboardPieChart,
 } from '@/components/dashboards/DashboardCharts';
 import {
+  PageSkeleton,
   DataTable,
   ErrorBanner,
   PageHeader,
@@ -105,6 +106,7 @@ export default function FinanceReportPage() {
 
   const summary = data?.summary;
 
+  if (loading && !data) return <PageSkeleton />;
   return (
     <div className="min-w-0 space-y-4 animate-fade-up">
       <PageHeader

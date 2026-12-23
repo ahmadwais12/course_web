@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { ThemeModeSwitch } from '@/components/ThemeToggle';
 import { useTheme } from '@/context/ThemeContext';
 import { PageHeader, SectionPanel } from '@/components/ports';
@@ -25,6 +26,13 @@ const settingsSections = [
   { id: 'security', title: 'Security & Privacy', desc: 'Update password and manage two-factor authentication.', icon: Shield },
   { id: 'billing', title: 'Billing & Subscription', desc: 'Manage institute billing and payment methods.', icon: CreditCard },
   { id: 'system', title: 'System Configuration', desc: 'Global settings for courses, levels, and departments.', icon: Database },
+  {
+    id: 'backup',
+    href: '/settings/backup',
+    title: 'Backup',
+    desc: 'Download a full or custom database backup as SQL or JSON, and import a saved backup file.',
+    icon: Database,
+  },
   { id: 'localization', title: 'Localization', desc: 'Set timezones, currency, and language preferences.', icon: Globe },
 ];
 
@@ -78,22 +86,35 @@ export default function SettingsPage() {
       </FadeIn>
 
       <div className="grid gap-3">
-        {settingsSections.map((section, index) => (
-          <FadeIn key={section.id} delay={index * 0.04}>
-            <SectionPanel bodyClassName="py-3">
-              <button type="button" className="flex w-full items-center gap-4 text-left">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                  <section.icon size={20} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-foreground">{section.title}</p>
-                  <p className="text-sm text-muted-foreground">{section.desc}</p>
-                </div>
-                <ChevronRight size={18} className="text-muted-foreground" />
-              </button>
-            </SectionPanel>
-          </FadeIn>
-        ))}
+        {settingsSections.map((section, index) => {
+          const content = (
+            <>
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                <section.icon size={20} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-foreground">{section.title}</p>
+                <p className="text-sm text-muted-foreground">{section.desc}</p>
+              </div>
+              <ChevronRight size={18} className="text-muted-foreground" />
+            </>
+          );
+          return (
+            <FadeIn key={section.id} delay={index * 0.04}>
+              <SectionPanel bodyClassName="py-3">
+                {'href' in section && section.href ? (
+                  <Link href={section.href} className="flex w-full items-center gap-4 text-left">
+                    {content}
+                  </Link>
+                ) : (
+                  <button type="button" className="flex w-full items-center gap-4 text-left">
+                    {content}
+                  </button>
+                )}
+              </SectionPanel>
+            </FadeIn>
+          );
+        })}
       </div>
     </div>
   );

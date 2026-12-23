@@ -1,13 +1,17 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { APP_NAME, LOCAL_LOGO } from '@/lib/branding';
+import { APP_NAME } from '@/lib/branding';
 
 const SESSION_KEY = 'emis_splash_shown';
 
+/** Static files served from /public/logo. */
+const SPLASH_ICON = '/logo/pouyan-icon.png';
+const SPLASH_LOGO = '/logo/pouyan-logo-dark.png';
+
 /**
  * Brand splash on the first hard load of a browser session.
- * Uses the static Pouyan lockup from /public/logo only.
+ * Uses the static Pouyan images from /public/logo only.
  */
 export default function SplashScreen() {
   const [fading, setFading] = useState(false);
@@ -50,11 +54,21 @@ export default function SplashScreen() {
         <div className="df-splash__mark">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={LOCAL_LOGO.light}
+            src={SPLASH_ICON}
+            alt=""
+            width={96}
+            height={96}
+            className="h-20 w-20 object-contain sm:h-24 sm:w-24"
+            decoding="async"
+            fetchPriority="high"
+          />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={SPLASH_LOGO}
             alt={APP_NAME}
             width={360}
-            height={100}
-            className="h-[5.5rem] w-auto max-w-[min(17rem,calc(100vw-5rem))] object-contain"
+            height={120}
+            className="h-[4.5rem] w-auto max-w-[min(22rem,calc(100vw-5rem))] object-contain sm:h-[5.25rem]"
             decoding="async"
             fetchPriority="high"
           />

@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { loadUserAbilities } from '@/lib/abilities-server';
+import { ensureIdCardPermissions } from '@/lib/id-card/access';
 
 /** KMS-style GET /abilities — flat permission name strings for the current user */
 export async function GET() {
@@ -19,6 +20,11 @@ export async function GET() {
       db = createSupabaseAdminClient() as unknown as SupabaseClient;
     } catch {
       /* fall back to user client */
+    }
+    try {
+      await ensureIdCardPermissions(db);
+    } catch {
+      /* sidebar still loads if ID card permission rows cannot be written */
     }
 
     const { abilities, error, role } = await loadUserAbilities(db, user.id);

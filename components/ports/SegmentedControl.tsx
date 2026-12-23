@@ -39,7 +39,7 @@ export default function SegmentedControl({
             'shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200',
             value === option.value
               ? 'bg-[#88b6ff] text-[#142033] shadow-sm'
-              : 'text-muted-foreground hover:bg-card hover:text-foreground'
+              : 'text-slate-600 hover:bg-card hover:text-slate-950 dark:text-slate-300 dark:hover:text-slate-50'
           )}
         >
           {option.label}

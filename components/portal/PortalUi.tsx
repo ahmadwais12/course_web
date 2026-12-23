@@ -2,26 +2,12 @@
 
 import React from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
-import { CardSkeleton, PortButton, Skeleton } from '@/components/ports';
+import { PageSkeleton, PortButton } from '@/components/ports';
 import { cn } from '@/lib/utils';
 import { formatCurrencyAmount } from '@/lib/money';
 
-export function PortalLoading({ cards = 4 }: { cards?: number }) {
-  return (
-    <div className="space-y-4 animate-fade-up">
-      <Skeleton className="h-8 w-56" />
-      <Skeleton className="h-4 w-80 max-w-full" />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {Array.from({ length: cards }).map((_, index) => (
-          <CardSkeleton key={index} />
-        ))}
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <CardSkeleton />
-        <CardSkeleton />
-      </div>
-    </div>
-  );
+export function PortalLoading({ cards: _cards = 4 }: { cards?: number }) {
+  return <PageSkeleton />;
 }
 
 export function PortalError({ message, onRetry }: { message: string; onRetry?: () => void }) {

@@ -3,8 +3,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, Printer, QrCode } from 'lucide-react';
 import {
-  ErrorBanner,
+  PageSkeleton,  ErrorBanner,
   InputField,
+  CardSkeleton,
   PageHeader,
   PortButton,
   SegmentedControl,
@@ -71,6 +72,7 @@ export default function QrPrintPage() {
       .filter((tag) => !query || `${tag.code} ${tag.name} ${tag.meta}`.toLowerCase().includes(query));
   }, [mode, assets, items, search]);
 
+  if (loading) return <PageSkeleton />;
   return (
     <div className="space-y-4">
       <div className="space-y-4 print:hidden">
@@ -116,7 +118,7 @@ export default function QrPrintPage() {
 
       <div className="flex items-center gap-2 print:hidden">
         <StatusChip tone="blue" label={`${tags.length} label(s)`} />
-        {loading && <span className="text-xs text-muted-foreground">Loading…</span>}
+        {loading && <span className="sr-only">Loading</span>}
         <span className="text-xs text-muted-foreground">Each label prints with its QR and code.</span>
       </div>
 
@@ -127,7 +129,9 @@ export default function QrPrintPage() {
       )}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 print:grid-cols-4 print:gap-2">
-        {tags.map((tag) => (
+        {loading
+          ? Array.from({ length: 8 }).map((_, index) => <CardSkeleton key={index} />)
+          : tags.map((tag) => (
           <article
             key={tag.id}
             className="break-inside-avoid rounded-xl border border-border bg-white p-3 text-center text-[#142033] print:border print:border-black/30"

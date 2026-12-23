@@ -21,7 +21,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import { usePermissions } from '@/context/PermissionsContext';
 import { toast } from '@/components/ui/Toast';
 import { cn } from '@/lib/utils';
-import { PageLoader, Dropdown, ErrorBanner, InputField, PasswordField, PortButton } from '@/components/ports';
+import { PageSkeleton, Dropdown, ErrorBanner, InputField, PasswordField, PortButton } from '@/components/ports';
 
 type AuthMode = 'login' | 'signup';
 type SignupRole = 'superadmin' | 'admin';
@@ -204,7 +204,9 @@ export default function LoginPage() {
         className="min-h-screen flex items-center justify-center bg-background text-foreground"
         suppressHydrationWarning
       >
-        <PageLoader label="Loading…" />
+        <div className="w-full max-w-3xl px-4">
+          <PageSkeleton />
+        </div>
       </div>
     );
   }

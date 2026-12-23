@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { DataTable, ErrorBanner, PageHeader, SectionPanel, StatCard } from '@/components/ports';
+import { PageSkeleton, DataTable, ErrorBanner, PageHeader, SectionPanel, StatCard } from '@/components/ports';
 import { reportDataUrl, useReportFilters } from '@/components/reports/ReportWorkspace';
 
 type Report = {
@@ -46,6 +46,7 @@ export default function InventoryReportPage({ embedded = false }: { embedded?: b
 
   const h = report?.headlines;
 
+  if (loading && !report) return <PageSkeleton />;
   return (
     <div className="space-y-4">
       {!embedded && <PageHeader

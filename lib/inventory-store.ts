@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { randomUUID } from 'crypto';
+import { newId } from '@/lib/id';
 import { recordChange } from '@/lib/change-log';
 
 /**
@@ -138,7 +138,7 @@ const filePath = () =>
 function emptyDb(): Db {
   const now = new Date().toISOString();
   return {
-    units: ['Piece', 'Box', 'KG'].map((name) => ({ id: randomUUID(), name, created_at: now })),
+    units: ['Piece', 'Box', 'KG'].map((name) => ({ id: newId(), name, created_at: now })),
     warehouses: [],
     items: [],
     transactions: [],
@@ -291,7 +291,7 @@ export function saveItem(input: Partial<InvItem> & { id?: string | null }) {
     const existing = input.id ? db.items.find((item) => item.id === input.id) : undefined;
     if (input.id && !existing) throw new InventoryError('Item not found.', 404);
     const item: InvItem = existing ?? {
-      id: randomUUID(),
+      id: newId(),
       bin_card_number: '',
       item_name: '',
       unit_id: null,
@@ -352,7 +352,7 @@ export function saveUnit(input: { id?: string | null; name?: string }) {
       existing.name = name;
       return existing;
     }
-    const unit: InvUnit = { id: randomUUID(), name, created_at: new Date().toISOString() };
+    const unit: InvUnit = { id: newId(), name, created_at: new Date().toISOString() };
     db.units.push(unit);
     return unit;
   });
@@ -387,7 +387,7 @@ export function saveWarehouse(input: { id?: string | null; name?: string }) {
       existing.name = name;
       return existing;
     }
-    const row: InvWarehouse = { id: randomUUID(), name, created_at: new Date().toISOString() };
+    const row: InvWarehouse = { id: newId(), name, created_at: new Date().toISOString() };
     db.warehouses.push(row);
     return row;
   });
@@ -502,7 +502,7 @@ export function saveTransaction(input: Partial<InvTransaction> & { id?: string |
       );
     }
     const tx: InvTransaction = existing ?? {
-      id: randomUUID(),
+      id: newId(),
       item_id: item.id,
       transaction_type: type,
       invoice_number: '',
@@ -686,7 +686,7 @@ export function saveSupplier(input: Partial<InvSupplier> & { id?: string | null 
     if (input.id && !existing) throw new InventoryError('Supplier not found.', 404);
     const now = new Date().toISOString();
     const supplier: InvSupplier = existing ?? {
-      id: randomUUID(),
+      id: newId(),
       name: '',
       contact_person: '',
       phone: '',
@@ -752,7 +752,7 @@ function receivePurchase(db: Db, purchase: InvPurchase) {
   if (!item) throw new InventoryError('Choose an item for this purchase.', 400, 'item_id');
   const now = new Date().toISOString();
   const tx: InvTransaction = {
-    id: randomUUID(),
+    id: newId(),
     item_id: item.id,
     transaction_type: 'in',
     invoice_number: purchase.reference,
@@ -836,7 +836,7 @@ export function savePurchase(input: Partial<InvPurchase> & { id?: string | null 
 
     const now = new Date().toISOString();
     const purchase: InvPurchase = existing ?? {
-      id: randomUUID(),
+      id: newId(),
       reference: nextPurchaseReference(db),
       supplier_id: null,
       item_id: item.id,
@@ -950,7 +950,7 @@ export function saveAdjustment(input: Partial<InvAdjustment> & { id?: string | n
 
     const now = new Date().toISOString();
     const adjustment: InvAdjustment = existing ?? {
-      id: randomUUID(),
+      id: newId(),
       item_id: item.id,
       quantity_change: 0,
       reason,

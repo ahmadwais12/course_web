@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
+import { newId } from '@/lib/id';
 
 const VISITOR_KEY = 'emis_aid';
 const SESSION_KEY = 'emis_sid';
@@ -10,12 +11,7 @@ const EXCLUDE_KEY = 'emis_analytics_exclude';
 const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
 
 function uuid() {
-  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    const v = c === 'x' ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
+  return newId();
 }
 
 function readUtm(search: string) {

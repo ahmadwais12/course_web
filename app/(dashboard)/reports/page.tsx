@@ -1,1 +1,5 @@
-export default function ReportsPage() { return null; }
+import { PageSkeleton } from '@/components/ports/Skeleton';
+
+export default function ReportsPage() {
+  return <PageSkeleton />;
+}

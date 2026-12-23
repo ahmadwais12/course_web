@@ -7,9 +7,9 @@ import {
   InputField,
   MultiSelectField,
   PageHeader,
+  PageSkeleton,
   PortButton,
   SectionPanel,
-  Skeleton,
   TextAreaField,
 } from '@/components/ports';
 import { toast } from '@/components/ui/Toast';
@@ -152,6 +152,10 @@ export default function SettingsForm({
     }
   };
 
+  if (loading) {
+    return <PageSkeleton />;
+  }
+
   return (
     <div className="min-w-0 space-y-4 animate-fade-up">
       <PageHeader
@@ -169,13 +173,6 @@ export default function SettingsForm({
       {error && <ErrorBanner message={error} />}
 
       <SectionPanel title={sectionTitle} description={sectionDescription}>
-        {loading ? (
-          <div className="space-y-3">
-            <Skeleton className="h-11 w-full" />
-            <Skeleton className="h-11 w-full" />
-            <Skeleton className="h-24 w-full" />
-          </div>
-        ) : (
           <div className="grid gap-4 sm:grid-cols-2">
             {fields.map((field) => {
               const value = form[field.key];
@@ -247,7 +244,6 @@ export default function SettingsForm({
               );
             })}
           </div>
-        )}
       </SectionPanel>
 
       {formError && <ErrorBanner message={formError} />}

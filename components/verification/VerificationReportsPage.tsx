@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Download, FileSpreadsheet, FileText, Loader2, Printer } from 'lucide-react';
+import { Download, FileSpreadsheet, FileText, Printer } from 'lucide-react';
 import {
-  DataTable,
+  PageSkeleton,  DataTable,
   Dropdown,
   ErrorBanner,
   Filter,
@@ -143,6 +143,7 @@ export default function VerificationReportsPage() {
     return `/api/inventory/verification/reports/export?${search.toString()}`;
   };
 
+  if (loading && !report) return <PageSkeleton />;
   return (
     <div className="min-w-0 space-y-4 animate-fade-up">
       <PageHeader
@@ -224,7 +225,7 @@ export default function VerificationReportsPage() {
         title={report?.title ?? 'Report'}
         description={loading ? 'Generating from live verification data…' : `${report?.rows.length ?? 0} row(s)`}
         headerRight={
-          loading ? <Loader2 size={16} className="animate-spin text-muted-foreground" /> : <FileText size={16} className="text-muted-foreground" />
+          <FileText size={16} className="text-muted-foreground" />
         }
         bodyClassName="pt-2"
       >

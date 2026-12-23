@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { inventoryError, requireInventoryUser } from '@/lib/inventory-api';
+import { newId } from '@/lib/id';
 
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Image must be 8MB or smaller' }, { status: 400 });
     }
 
-    const path = `inventory/items/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${extFromType(file.type)}`;
+    const path = `inventory/items/${Date.now()}-${newId().slice(0, 8)}.${extFromType(file.type)}`;
     const admin = createSupabaseAdminClient();
     const bytes = Buffer.from(await file.arrayBuffer());
     const { error } = await admin.storage.from('branding').upload(path, bytes, {

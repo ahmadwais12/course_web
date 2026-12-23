@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { FileSpreadsheet, FileText } from 'lucide-react';
 import {
-  DataTable,
+  PageSkeleton,  DataTable,
   ErrorBanner,
   PageHeader,
   PortButton,
@@ -76,6 +76,7 @@ export default function GuardiansReportPage() {
     window.location.assign(reportDataUrl(`/api/reports/guardians?format=${format}`, filters));
   };
 
+  if (loading && !data) return <PageSkeleton />;
   return (
     <div className="min-w-0 space-y-4 animate-fade-up">
       <PageHeader

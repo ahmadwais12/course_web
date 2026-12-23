@@ -12,6 +12,8 @@ export async function GET(request: Request) {
   const width = Math.min(1024, Math.max(120, Number(params.get('width')) || 320));
   const origin = new URL(request.url).origin;
   const verifyUrl = `${origin}/verify/${encodeURIComponent(token)}`;
+  const dark = hexColor(params.get('fg'), '#102B50');
+  const light = hexColor(params.get('bg'), '#FFFFFF');
 
   try {
     const png = await QRCode.toBuffer(verifyUrl, {
@@ -19,7 +21,7 @@ export async function GET(request: Request) {
       width,
       margin: 1,
       errorCorrectionLevel: 'M',
-      color: { dark: '#102B50', light: '#FFFFFF' },
+      color: { dark, light },
     });
     return new NextResponse(new Uint8Array(png), {
       headers: {
@@ -30,4 +32,9 @@ export async function GET(request: Request) {
   } catch {
     return NextResponse.json({ error: 'Could not build the QR image.' }, { status: 500 });
   }
+}
+
+function hexColor(value: string | null, fallback: string) {
+  const raw = String(value ?? '').trim();
+  return /^#([0-9a-fA-F]{6})$/.test(raw) ? raw : fallback;
 }

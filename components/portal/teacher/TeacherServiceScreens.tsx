@@ -69,16 +69,16 @@ export function TeacherWorkloadScreen() {
     },
   ];
 
+  if (loading) return <PortalLoading />;
+  if (error) return <PortalError message={error || 'Failed to load portal data'} onRetry={refresh} />;
+
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Teaching Workload"
         description="Your assigned hours, utilisation, and the load carried by each class."
       />
-      {loading || error ? (
-        error ? <PortalError message={error} onRetry={refresh} /> : <PortalLoading />
-      ) : (
-        <>
+              <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Assigned hours" value={data?.workloadHours ?? 0} accent="blue" />
             <StatCard label="Maximum hours" value={data?.maxWorkloadHours ?? 0} accent="purple" />
@@ -149,7 +149,7 @@ export function TeacherWorkloadScreen() {
             />
           </SectionPanel>
         </>
-      )}
+
     </div>
   );
 }
@@ -223,16 +223,16 @@ export function TeacherLeaveRequestsScreen() {
     },
   ];
 
+  if (loading) return <PortalLoading />;
+  if (error) return <PortalError message={error || 'Failed to load portal data'} onRetry={refresh} />;
+
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Student Leave Requests"
         description="Leave requested by students in your classes, with the academic office decision."
       />
-      {loading || error ? (
-        error ? <PortalError message={error} onRetry={refresh} /> : <PortalLoading />
-      ) : (
-        <>
+              <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Requests" value={requests.length} accent="blue" />
             <StatCard label="Pending" value={pending.length} accent="gold" />
@@ -261,7 +261,7 @@ export function TeacherLeaveRequestsScreen() {
             request needs to be reviewed urgently.
           </p>
         </>
-      )}
+
     </div>
   );
 }

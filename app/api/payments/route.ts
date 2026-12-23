@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireDashboardUser, dashboardError } from '@/lib/dashboard-api';
 import { notifyGuardiansForStudent } from '@/lib/guardian-notify';
 import { loadUserAbilities } from '@/lib/abilities-server';
-import { randomUUID } from 'crypto';
+import { newId } from '@/lib/id';
 import { DECIMAL_8_PATTERN, compareDecimal8, isPositiveDecimal8, multiplyDecimal8, normalizeDecimal8, subtractDecimal8 } from '@/lib/money';
 
 
@@ -97,7 +97,7 @@ export async function POST(request: Request) {
       if (!isPositiveDecimal8(invoiceOutstanding)) return NextResponse.json({ error: 'The selected invoice has no outstanding balance.' }, { status: 400 });
       if (compareDecimal8(baseAmount, invoiceOutstanding) > 0) return NextResponse.json({ error: 'Payment amount exceeds the invoice outstanding balance in the organization base currency.' }, { status: 400 });
     }
-    const paymentNumber = `PAY-${randomUUID().replace(/-/g, '').slice(0, 12).toUpperCase()}`;
+    const paymentNumber = `PAY-${newId().replace(/-/g, '').slice(0, 12).toUpperCase()}`;
     const method = String(body.payment_method ?? body.paymentMethod ?? 'cash').toLowerCase();
     if (!['cash', 'bank', 'hesabpay', 'card', 'transfer'].includes(method)) {
       return NextResponse.json({ error: 'Unsupported payment method' }, { status: 400 });

@@ -7,6 +7,7 @@ import {
   ErrorBanner,
   InputField,
   PortButton,
+  PageSkeleton,
   SectionPanel,
   SegmentedControl,
   StatusChip,
@@ -116,7 +117,7 @@ export default function ProviderSettingsTab() {
   };
 
   if (error) return <ErrorBanner message={error} />;
-  if (!form || !payload) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (!form || !payload) return <PageSkeleton />;
 
   return (
     <div className="space-y-4">

@@ -7,6 +7,7 @@ import {
   ErrorBanner,
   InputField,
   PageHeader,
+  PageSkeleton,
   PortButton,
   SectionPanel,
 } from '@/components/ports';
@@ -111,9 +112,7 @@ export default function VerificationSettingsPage() {
       {error && <ErrorBanner message={error} />}
 
       {loading ? (
-        <div className="flex min-h-[240px] items-center justify-center">
-          <Loader2 size={22} className="animate-spin text-muted-foreground" />
-        </div>
+        <PageSkeleton />
       ) : settings ? (
         <>
           {!manager && (

@@ -30,10 +30,6 @@ import type {
   PortalTeacherSubmission,
 } from '@/lib/portal-types';
 
-function ExtrasLoading({ error, refresh }: { error: string | null; refresh: () => void }) {
-  if (error) return <PortalError message={error} onRetry={refresh} />;
-  return <PortalLoading />;
-}
 
 export function TeacherSubjectsScreen() {
   return (
@@ -108,16 +104,16 @@ export function TeacherAttendanceHistoryScreen() {
     { key: 'remarks', header: 'Remarks', render: (row) => row.remarks || '—' },
   ];
 
+  if (loading) return <PortalLoading />;
+  if (error) return <PortalError message={error || 'Failed to load portal data'} onRetry={refresh} />;
+
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Attendance History"
         description="Recorded attendance for students in your assigned classes."
       />
-      {loading || error ? (
-        <ExtrasLoading error={error} refresh={refresh} />
-      ) : (
-        <>
+              <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Records" value={rows.length} accent="green" />
             <StatCard label="Present" value={rows.filter((row) => row.status === 'present').length} accent="blue" />
@@ -144,7 +140,7 @@ export function TeacherAttendanceHistoryScreen() {
             <DataTable columns={columns} rows={rows} rowKey={(row) => row.id} emptyMessage="No attendance has been recorded yet." />
           </SectionPanel>
         </>
-      )}
+
     </div>
   );
 }
@@ -179,16 +175,16 @@ export function TeacherAttendanceReportsScreen() {
       )
     : 0;
 
+  if (loading) return <PortalLoading />;
+  if (error) return <PortalError message={error || 'Failed to load portal data'} onRetry={refresh} />;
+
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Attendance Reports"
         description="Attendance analysis by class, calculated from recorded student attendance."
       />
-      {loading || error ? (
-        <ExtrasLoading error={error} refresh={refresh} />
-      ) : (
-        <>
+              <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Overall attendance" value={`${overall}%`} accent="green" />
             <StatCard label="Records" value={data?.attendance.length ?? 0} accent="blue" />
@@ -220,7 +216,7 @@ export function TeacherAttendanceReportsScreen() {
             )}
           </SectionPanel>
         </>
-      )}
+
     </div>
   );
 }
@@ -395,6 +391,9 @@ export function TeacherGradesScreen() {
     refreshExtras();
   };
 
+  if (loading) return <PortalLoading />;
+  if (error) return <PortalError message={error || 'Failed to load portal data'} onRetry={refreshExtras} />;
+
   return (
     <TeacherGate>
       {(portalData) => {
@@ -483,11 +482,8 @@ export function TeacherGradesScreen() {
               <StatCard label="Examinations" value={portalData.exams.length} accent="gold" />
             </div>
             <SectionPanel title="Marks recorded">
-              {loading || error ? (
-                <ExtrasLoading error={error} refresh={refreshExtras} />
-              ) : (
-                <DataTable columns={columns} rows={data?.grades ?? []} rowKey={(row) => row.id} emptyMessage="No marks have been entered yet." />
-              )}
+                              <DataTable columns={columns} rows={data?.grades ?? []} rowKey={(row) => row.id} emptyMessage="No marks have been entered yet." />
+
             </SectionPanel>
 
             <FormDialog
@@ -605,16 +601,16 @@ export function TeacherResultsScreen() {
     { key: 'date', header: 'Date', render: (row) => formatDate(row.examDate) },
   ];
 
+  if (loading) return <PortalLoading />;
+  if (error) return <PortalError message={error || 'Failed to load portal data'} onRetry={refresh} />;
+
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader
         title="Result History"
         description="Recorded examination results across your classes."
       />
-      {loading || error ? (
-        <ExtrasLoading error={error} refresh={refresh} />
-      ) : (
-        <>
+              <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Results" value={data?.grades.length ?? 0} accent="green" />
             <StatCard label="Examinations" value={byExam.length} accent="blue" />
@@ -647,7 +643,7 @@ export function TeacherResultsScreen() {
             <DataTable columns={columns} rows={data?.grades ?? []} rowKey={(row) => row.id} emptyMessage="No results recorded." />
           </SectionPanel>
         </>
-      )}
+
     </div>
   );
 }

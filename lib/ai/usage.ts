@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AIError, isMissingTableError } from '@/lib/ai/errors';
+import { newId } from '@/lib/id';
 import { estimateCost, type PricingRow, type QuotaLimits, type ReserveReason } from '@/lib/ai/quota';
 import type { AIRequestContext } from '@/lib/ai/types';
 
@@ -151,7 +152,7 @@ export async function logAuxUsage(
 ) {
   const cost = estimateCost(input.pricing, input.provider, input.model, input.inputTokens, input.outputTokens);
   const { error } = await admin.from('ai_usage_logs').insert({
-    request_id: `${input.requestType}-${crypto.randomUUID()}`,
+    request_id: `${input.requestType}-${newId()}`,
     tenant_id: input.tenantId,
     organization_id: input.organizationId,
     user_id: input.userId,

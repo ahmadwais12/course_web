@@ -13,7 +13,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { DataTable, EmptyState, ErrorBanner, Filter, PageHeader, SectionPanel, StatCard } from '@/components/ports';
+import { PageSkeleton, DataTable, EmptyState, ErrorBanner, Filter, PageHeader, SectionPanel, StatCard } from '@/components/ports';
 import { toast } from '@/components/ui/Toast';
 
 type BranchOption = {
@@ -190,6 +190,7 @@ export default function BranchAnalyticsPage() {
 
   const showEmpty = !loading && !error && (data?.general.totalStudents ?? 0) === 0;
 
+  if (loading && !data) return <PageSkeleton />;
   return (
     <div className="min-w-0 space-y-4 animate-fade-up">
       <PageHeader

@@ -80,6 +80,9 @@ export function PortalAnnouncementsScreen({
     }
   };
 
+  if (loading) return <PortalLoading />;
+  if (error) return <PortalError message={error || 'Failed to load portal data'} onRetry={refresh} />;
+
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader
@@ -94,11 +97,7 @@ export function PortalAnnouncementsScreen({
         }
       />
 
-      {loading ? (
-        <PortalLoading />
-      ) : error ? (
-        <PortalError message={error} onRetry={refresh} />
-      ) : (
+      
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Published" value={data?.announcements.length ?? 0} accent="blue" />
@@ -148,7 +147,7 @@ export function PortalAnnouncementsScreen({
             )}
           </SectionPanel>
         </>
-      )}
+
 
       {allowCreate && (
         <FormDialog

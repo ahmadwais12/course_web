@@ -1,4 +1,5 @@
 import { toSlug } from '@/lib/business';
+import { newId } from '@/lib/id';
 
 export const BUSINESS_PLAN_STATUSES = [
   { value: 'active', label: 'Active' },
@@ -113,7 +114,7 @@ export function hydrateBusinessPlan(
   );
   const createdAt = row.created_at || new Date().toISOString();
   return {
-    id: String(row.id || crypto.randomUUID()),
+    id: String(row.id || newId()),
     name: String(row.name || '').trim(),
     slug: toSlug(String(row.slug || row.name || '')),
     description: row.description ? String(row.description) : null,
@@ -231,7 +232,7 @@ export function normalizeBusinessPlan(
     'features' in body ? parsePlanFeatures(body.features) : existing?.features ?? [];
 
   return {
-    id: existing?.id || crypto.randomUUID(),
+    id: existing?.id || newId(),
     name,
     slug,
     description:

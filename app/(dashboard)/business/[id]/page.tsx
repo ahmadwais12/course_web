@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import {
-  Dropdown,
+  PageSkeleton,  Dropdown,
   ErrorBanner,
   FormDialog,
   FormDialogFooter,
@@ -226,6 +226,7 @@ export default function BusinessDetailPage() {
     }
   };
 
+  if (loading && !business) return <PageSkeleton />;
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader

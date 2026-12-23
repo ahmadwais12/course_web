@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { DashboardBarChart, DashboardPieChart } from '@/components/dashboards/DashboardCharts';
 import type { ChartConfig } from '@/components/ui/chart';
 import {
-  DataTable,
+  PageSkeleton,  DataTable,
   ErrorBanner,
   ImageThumbs,
   PageHeader,
@@ -74,6 +74,7 @@ export default function SuperAdminDashboard() {
     { name: 'inactive', value: statusCounts.inactive, fill: 'var(--color-inactive)' },
   ].filter((row) => row.value > 0);
 
+  if (loading && items.length === 0) return <PageSkeleton />;
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader

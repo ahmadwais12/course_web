@@ -5,6 +5,7 @@ import { Archive, ArrowLeft, Bell, BellOff, Link2, Lock, Share2, Star, UserMinus
 import {
   EmptyState,
   ErrorBanner,
+  PageSkeleton,
   PortButton,
   RowActions,
   SegmentedControl,
@@ -234,7 +235,9 @@ export default function ContactInfoPanel({
         )}
 
         {loading && !selected ? (
-          <p className="p-6 text-center text-sm text-muted-foreground">Loading profile…</p>
+          <div className="p-4">
+            <PageSkeleton />
+          </div>
         ) : !selected ? (
           <EmptyState message="This conversation was not found." />
         ) : (

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireStaff } from '@/lib/system-access';
+import { newId } from '@/lib/id';
 
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -48,7 +49,7 @@ export async function POST(request: Request, { params }: Params) {
       return NextResponse.json({ error: 'Image must be 5MB or smaller' }, { status: 400 });
     }
 
-    const path = `avatars/${id}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${extFromType(file.type)}`;
+    const path = `avatars/${id}/${Date.now()}-${newId().slice(0, 8)}.${extFromType(file.type)}`;
     const bytes = Buffer.from(await file.arrayBuffer());
 
     const { error: uploadError } = await access.admin.storage.from('branding').upload(path, bytes, {

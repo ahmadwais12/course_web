@@ -8,6 +8,7 @@ import {
   ErrorBanner,
   InputField,
   PortButton,
+  PageSkeleton,
   SectionPanel,
   StatusChip,
   TextAreaField,
@@ -164,7 +165,7 @@ export default function AccountDeletionPage() {
           )}
 
           {loading ? (
-            <p className="text-sm text-muted-foreground">Loading…</p>
+            <PageSkeleton />
           ) : pending ? (
             <p className="text-sm text-muted-foreground">
               Your request is waiting for review. We will finish it within {DELETION_SLA_DAYS} days.

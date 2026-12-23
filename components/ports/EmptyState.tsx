@@ -27,13 +27,13 @@ export default function EmptyState({
       </span>
       {title ? (
         <>
-          <p className="m-0 text-sm font-semibold text-foreground">{title}</p>
+          <p className="m-0 text-sm font-semibold text-slate-950 dark:text-slate-50">{title}</p>
           {description ? (
-            <p className="m-0 mt-1 text-sm text-muted-foreground">{description}</p>
+            <p className="m-0 mt-1 text-sm text-slate-600 dark:text-slate-300">{description}</p>
           ) : null}
         </>
       ) : (
-        <p className="m-0 text-sm text-muted-foreground">{message}</p>
+        <p className="m-0 text-sm text-slate-600 dark:text-slate-300">{message}</p>
       )}
       {children}
     </div>

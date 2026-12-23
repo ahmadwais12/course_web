@@ -3,12 +3,12 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 import EmptyState from './EmptyState';
-import PageLoader from './PageLoader';
 import Pagination from './Pagination';
+import { TableSkeleton } from './Skeleton';
 
 export type DataColumn<T> = {
   key: string;
-  header: string;
+  header: React.ReactNode;
   className?: string;
   align?: 'left' | 'right' | 'center';
   render?: (row: T, index: number) => React.ReactNode;
@@ -53,8 +53,8 @@ export default function DataTable<T>({
   return (
     <div className={cn('w-full min-w-0 max-w-full', className)}>
       {loading ? (
-        <div className="flex min-h-[240px] w-full items-center justify-center py-12">
-          <PageLoader label="Loading…" />
+        <div className="min-h-[240px] w-full py-2">
+          <TableSkeleton rows={6} cols={Math.max(columns.length, 1)} />
         </div>
       ) : (
         <>
@@ -66,7 +66,7 @@ export default function DataTable<T>({
                     <th
                       key={col.key}
                       className={cn(
-                        'whitespace-nowrap border-b border-border px-4 py-2.5 text-start text-[11px] font-semibold uppercase tracking-wide text-muted-foreground',
+                        'whitespace-nowrap border-b border-border px-4 py-2.5 text-start text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300',
                         col.align === 'right' && 'text-end',
                         col.align === 'center' && 'text-center',
                         col.className
@@ -87,7 +87,7 @@ export default function DataTable<T>({
                       <td
                         key={col.key}
                         className={cn(
-                          'whitespace-nowrap px-4 py-3 text-start text-sm text-foreground',
+                          'whitespace-nowrap px-4 py-3 text-start text-sm text-slate-950 dark:text-slate-50',
                           col.align === 'right' && 'text-end',
                           col.align === 'center' && 'text-center',
                           col.className

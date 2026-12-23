@@ -11,6 +11,7 @@ import {
   FormDialogFooter,
   InputField,
   PageHeader,
+  PageSkeleton,
   PortButton,
   RowActions,
   SearchBar,
@@ -113,6 +114,8 @@ function AIAssistantInner() {
   };
 
   const usage = status?.usage;
+
+  if (listLoading && conversations.length === 0 && !status) return <PageSkeleton />;
 
   return (
     <div className="flex h-full min-h-[560px] flex-col gap-4">
@@ -255,7 +258,7 @@ function AIAssistantInner() {
 
 export default function AIAssistantPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<PageSkeleton />}>
       <AIAssistantInner />
     </Suspense>
   );

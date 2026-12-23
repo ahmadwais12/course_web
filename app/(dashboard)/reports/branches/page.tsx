@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { FileSpreadsheet, FileText } from 'lucide-react';
-import { DataTable, ErrorBanner, PageHeader, PortButton, SectionPanel, StatCard } from '@/components/ports';
+import { PageSkeleton, DataTable, ErrorBanner, PageHeader, PortButton, SectionPanel, StatCard } from '@/components/ports';
 import { toast } from '@/components/ui/Toast';
 import { money } from '@/lib/display';
 import { reportDataUrl, useReportFilters } from '@/components/reports/ReportWorkspace';
@@ -75,6 +75,7 @@ export default function BranchReportPage() {
 
   const rows = useMemo(() => data?.rows ?? [], [data]);
 
+  if (loading && !data) return <PageSkeleton />;
   return (
     <div className="min-w-0 space-y-4 animate-fade-up">
       <PageHeader

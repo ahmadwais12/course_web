@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  PageSkeleton,
   DataTable,
   Dropdown,
   ErrorBanner,
@@ -107,6 +108,7 @@ export default function UsageTab({ organizations }: { organizations: { id: strin
     { key: 'duration_ms', header: 'ms', align: 'right', render: (r) => r.duration_ms ?? '—' },
   ];
 
+  if (loading && !report) return <PageSkeleton />;
   return (
     <div className="space-y-4">
       <SectionPanel title="Filters">

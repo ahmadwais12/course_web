@@ -5,8 +5,7 @@ import { useRouter } from 'next/navigation';
 import { ShieldOff } from 'lucide-react';
 import { usePermissions } from '@/context/PermissionsContext';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
-import { PortButton, EmptyState } from '@/components/ports';
-import PageLoader from '@/components/ports/PageLoader';
+import { EmptyState, PageSkeleton, PortButton } from '@/components/ports';
 import {
   permissionForPath,
   type CrudAction,
@@ -69,11 +68,7 @@ export default function PermissionGate({
     (module ? `${module}.${action}` : fromRoute.permissions?.[action] || null);
 
   if (loading || fromRoute.loading) {
-    return (
-      <div className="flex min-h-[40vh] items-center justify-center">
-        <PageLoader />
-      </div>
-    );
+    return <PageSkeleton />;
   }
   const allowed = required ? can(required) : fromRoute.canView;
   if (!allowed) {
@@ -89,11 +84,7 @@ export function RoutePermissionGate({ children }: { children: React.ReactNode })
   const { loading: permsLoading } = usePermissions();
 
   if (loading || permsLoading) {
-    return (
-      <div className="flex min-h-[40vh] items-center justify-center">
-        <PageLoader />
-      </div>
-    );
+    return <PageSkeleton />;
   }
   // Unmapped routes stay open (e.g. profile).
   if (!permissions) return <>{children}</>;

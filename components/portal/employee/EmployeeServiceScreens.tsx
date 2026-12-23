@@ -106,6 +106,9 @@ export function EmployeeDocumentRequestsScreen() {
     },
   ];
 
+  if (loading) return <PortalLoading />;
+  if (error) return <PortalError message={error || 'Failed to load portal data'} onRetry={refresh} />;
+
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader
@@ -117,10 +120,7 @@ export function EmployeeDocumentRequestsScreen() {
           </PortButton>
         }
       />
-      {loading || error ? (
-        error ? <PortalError message={error} onRetry={refresh} /> : <PortalLoading />
-      ) : (
-        <>
+              <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Requests" value={requests.length} accent="blue" />
             <StatCard label="Pending" value={pending} accent="gold" />
@@ -183,7 +183,7 @@ export function EmployeeDocumentRequestsScreen() {
             </form>
           </FormDialog>
         </>
-      )}
+
     </div>
   );
 }

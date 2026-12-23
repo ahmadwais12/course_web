@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   ChevronDown,
   Layers,
+  LayoutDashboard,
   LogOut,
   Menu,
   PanelLeftClose,
@@ -24,6 +25,7 @@ import { useAIStatus } from '@/components/ai/useAIChat';
 import {
   AI_ASSISTANT_NAV_ITEM,
   DASHBOARD_NAV_ITEM,
+  ID_CARDS_NAV_ITEM,
   SIDEBAR_SECTIONS,
   isNavItemActive,
   type SidebarGroup,
@@ -33,7 +35,6 @@ import {
 import { viewPermissionForHref } from '@/lib/route-permissions';
 import { isPlatformRole } from '@/lib/platform-access';
 import {
-  PORTAL_IDS,
   PORTALS,
   portalFromPathname,
   portalsForNav,
@@ -54,6 +55,13 @@ type NavBucket = {
   icon?: LucideIcon;
   pinned?: boolean;
   items: SidebarItem[];
+};
+
+type NavSection = {
+  id: string;
+  label: string;
+  icon?: LucideIcon;
+  groups: NavBucket[];
 };
 
 type StoredUser = {
@@ -143,7 +151,7 @@ function NavLink({
           'group relative flex items-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand)]/50',
           collapsed
             ? 'mx-auto size-10 justify-center rounded-lg'
-            : 'gap-2.5 rounded-lg py-2 pl-2 pr-2.5 text-[0.86rem]',
+            : 'gap-2.5 rounded-lg py-2 pl-2 pr-2.5 text-[0.92rem]',
           active
             ? 'bg-muted font-semibold text-foreground'
             : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
@@ -200,6 +208,9 @@ function SidebarNavBody({
   const { status: aiStatus } = useAIStatus(lang);
   const { toggle } = useSidebarCollapsed();
   const [openBucketId, setOpenBucketId] = useState<string | null>(null);
+  const [openSectionIds, setOpenSectionIds] = useState<Set<string>>(new Set());
+  const navRef = useRef<HTMLElement | null>(null);
+  const navScrollRef = useRef(0);
   const platformAccess =
     isPlatformRole(effectiveRole) ||
     isPlatformRole(storedUser?.role) ||
@@ -236,6 +247,7 @@ function SidebarNavBody({
   const activePortal = portalFromPathname(pathname);
   const showDashboard = includeWorkspace && canSeeItem(DASHBOARD_NAV_ITEM);
   const showAssistant = includeWorkspace && canSeeItem(AI_ASSISTANT_NAV_ITEM);
+  const showIdCards = includeWorkspace && canSeeItem(ID_CARDS_NAV_ITEM);
   const normalizedQuery = query.trim().toLowerCase();
   const searching = normalizedQuery.length > 0;
 
@@ -244,43 +256,15 @@ function SidebarNavBody({
 
     const overviewItems = [
       ...(showDashboard ? [DASHBOARD_NAV_ITEM] : []),
+      ...(showIdCards ? [ID_CARDS_NAV_ITEM] : []),
       ...(showAssistant ? [AI_ASSISTANT_NAV_ITEM] : []),
     ];
     if (overviewItems.length) {
       list.push({ id: 'overview', label: 'Overview', pinned: true, items: overviewItems });
     }
 
-    // CEO / Super Admin always get every portal page. Other roles see the
-    // page tree only after they open that portal.
-    const portalTrees = platformAccess
-      ? PORTAL_IDS
-      : activePortal
-        ? [activePortal]
-        : [];
-    for (const portalId of portalTrees) {
-      for (const section of PORTALS[portalId].nav) {
-        const items = section.items
-          .filter((item) => canSeeModuleItem(item))
-          .map(
-            (item) =>
-              ({
-                href: item.href,
-                icon: item.icon,
-                label: item.label,
-              }) satisfies SidebarItem
-          );
-        if (!items.length) continue;
-        list.push({
-          id: `portal/${portalId}/${section.id}`,
-          label: platformAccess
-            ? `${PORTALS[portalId].shortName[lang]} · ${section.label[lang]}`
-            : section.label[lang],
-          icon: section.icon,
-          items,
-        });
-      }
-    }
-
+    // Main sidebar lists portal homes only. Inner pages appear after that
+    // portal is opened, so the dashboard is not filled with Student · Overview.
     if (portalIds.length) {
       list.push({
         id: 'portals',
@@ -297,18 +281,25 @@ function SidebarNavBody({
       });
     }
 
-    if (includeWorkspace) {
-      for (const section of SIDEBAR_SECTIONS) {
-        for (const group of sectionBuckets(section)) {
-          const items = group.items.filter(canSeeItem);
-          if (!items.length) continue;
-          list.push({
-            id: `${section.id}/${group.id}`,
-            label: group.label[lang],
-            icon: group.icon || section.icon,
-            items,
-          });
-        }
+    if (activePortal && portalIds.includes(activePortal)) {
+      for (const section of PORTALS[activePortal].nav) {
+        const items = section.items
+          .filter((item) => canSeeModuleItem(item))
+          .map(
+            (item) =>
+              ({
+                href: item.href,
+                icon: item.icon,
+                label: item.label,
+              }) satisfies SidebarItem
+          );
+        if (!items.length) continue;
+        list.push({
+          id: `portal/${activePortal}/${section.id}`,
+          label: section.label[lang],
+          icon: section.icon,
+          items,
+        });
       }
     }
 
@@ -323,6 +314,7 @@ function SidebarNavBody({
   }, [
     showDashboard,
     showAssistant,
+    showIdCards,
     activePortal,
     includeWorkspace,
     portalIds.join(','),
@@ -340,17 +332,117 @@ function SidebarNavBody({
     aiStatus?.canManageOrganization,
   ]);
 
-  const bucketKey = buckets.map((bucket) => bucket.id).join('|');
+  const workspaceSections = useMemo(() => {
+    if (!includeWorkspace) return [] as NavSection[];
+    const sections: NavSection[] = [];
+    for (const section of SIDEBAR_SECTIONS) {
+      const groups: NavBucket[] = [];
+      for (const group of sectionBuckets(section)) {
+        const items = group.items
+          .filter(canSeeItem)
+          .filter((item) => itemMatchesQuery(item, normalizedQuery, lang));
+        if (!items.length) continue;
+        groups.push({
+          id: `${section.id}/${group.id}`,
+          label: group.label[lang],
+          icon: group.icon || section.icon,
+          items,
+        });
+      }
+      if (!groups.length) continue;
+      sections.push({
+        id: section.id,
+        label: section.label[lang],
+        icon: section.icon,
+        groups,
+      });
+    }
+    return sections;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    includeWorkspace,
+    searching,
+    normalizedQuery,
+    lang,
+    permsLoading,
+    effectiveRole,
+    navRole,
+    platformAccess,
+    abilities.length,
+    aiStatus?.available,
+    aiStatus?.isPlatformAdmin,
+    aiStatus?.canManageOrganization,
+  ]);
 
-  // Follow the route, including after portal groups appear for CEO / Super Admin.
+  const bucketKey = [
+    ...buckets.map((bucket) => bucket.id),
+    ...workspaceSections.flatMap((section) => section.groups.map((group) => group.id)),
+  ].join('|');
+
+  const rememberNavScroll = () => {
+    navScrollRef.current = navRef.current?.scrollTop ?? 0;
+  };
+
+  const toggleSection = (id: string) => {
+    rememberNavScroll();
+    setOpenSectionIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  useLayoutEffect(() => {
+    if (navRef.current) navRef.current.scrollTop = navScrollRef.current;
+  }, [openSectionIds, openBucketId]);
+
+  // Follow the route, including after a portal page tree appears.
+  // Add the active section without closing others, so opening a dropdown
+  // does not collapse a long list and jump the sidebar back to the top.
   useEffect(() => {
     if (searching) return;
-    const active = buckets.find(
-      (bucket) => !bucket.pinned && bucketHasActive(pathname, bucket.items)
+    const idsToOpen: string[] = [];
+    const overviewBucket = buckets.find((bucket) => bucket.id === 'overview');
+    if (overviewBucket && bucketHasActive(pathname, overviewBucket.items)) {
+      idsToOpen.push('overview');
+    }
+    const portalsBucket = buckets.find((bucket) => bucket.id === 'portals');
+    if (portalsBucket && (bucketHasActive(pathname, portalsBucket.items) || Boolean(activePortal))) {
+      idsToOpen.push('portals');
+    }
+    const activeBucket = buckets.find(
+      (bucket) =>
+        !bucket.pinned &&
+        bucket.id !== 'overview' &&
+        bucket.id !== 'portals' &&
+        bucketHasActive(pathname, bucket.items)
     );
-    if (active) setOpenBucketId(active.id);
+    if (activeBucket) {
+      setOpenBucketId(activeBucket.id);
+    }
+    for (const section of workspaceSections) {
+      const activeGroup = section.groups.find((group) => bucketHasActive(pathname, group.items));
+      if (activeGroup) {
+        idsToOpen.push(section.id);
+        setOpenBucketId(activeGroup.id);
+        break;
+      }
+    }
+    if (!idsToOpen.length) return;
+    setOpenSectionIds((prev) => {
+      let changed = false;
+      const next = new Set(prev);
+      for (const id of idsToOpen) {
+        if (!next.has(id)) {
+          next.add(id);
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reopen when the route or bucket list changes
-  }, [pathname, searching, bucketKey]);
+  }, [pathname, searching, bucketKey, activePortal]);
 
   const displayName = storedUser?.name || storedUser?.email || APP_NAME;
   const displayRole = (storedUser?.role || effectiveRole || 'user').replace(/_/g, ' ');
@@ -435,109 +527,250 @@ function SidebarNavBody({
       )}
 
       <nav
+        ref={navRef}
         aria-label="Main navigation"
         className={cn(
-          'flex-1 overflow-y-auto overflow-x-hidden py-3',
+          'flex-1 overflow-y-auto overflow-x-hidden py-3 [overflow-anchor:none]',
           collapsed ? 'px-2' : 'px-2.5'
         )}
+        onScroll={() => {
+          navScrollRef.current = navRef.current?.scrollTop ?? 0;
+        }}
       >
-        {buckets.length === 0 ? (
+        {buckets.length === 0 && workspaceSections.length === 0 ? (
           <p className="px-2 py-4 text-center text-xs text-muted-foreground">No pages found.</p>
         ) : (
-          buckets.map((bucket, index) => {
-            const BucketIcon = bucket.icon || Layers;
-            const active = bucketHasActive(pathname, bucket.items);
-            // Never auto-expand every section when collapsed — that stacked all pages.
-            const isOpen =
-              searching ||
-              Boolean(bucket.pinned) ||
-              openBucketId === bucket.id;
+          <>
+            {buckets.map((bucket, index) => {
+              const BucketIcon = bucket.id === 'overview' ? LayoutDashboard : bucket.icon || Layers;
+              const active = bucketHasActive(pathname, bucket.items);
+              const isSectionText = bucket.id === 'overview' || bucket.id === 'portals';
+              const isPortalPages = bucket.id.startsWith('portal/');
+              const showPortalPagesLabel =
+                isPortalPages &&
+                Boolean(activePortal) &&
+                buckets.findIndex((entry) => entry.id.startsWith('portal/')) === index;
+              // Portal inner pages stay visible after that portal is opened.
+              const isOpen =
+                searching ||
+                isPortalPages ||
+                (isSectionText ? openSectionIds.has(bucket.id) : openBucketId === bucket.id);
 
-            return (
-              <div
-                key={bucket.id}
-                className={cn(
-                  collapsed
-                    ? index > 0 && 'mt-2.5 border-t border-border/60 pt-2.5'
-                    : 'mb-1.5 last:mb-0'
-                )}
-              >
-                {!bucket.pinned && (
+              return (
+                <div
+                  key={bucket.id}
+                  className={cn(
+                    collapsed
+                      ? index > 0 && 'mt-2.5 border-t border-border/60 pt-2.5'
+                      : 'mb-1.5 last:mb-0'
+                  )}
+                >
+                  {showPortalPagesLabel && !collapsed && activePortal ? (
+                    <p className="px-2 pb-1.5 pt-2 text-[0.68rem] font-bold uppercase tracking-[0.18em] text-muted-foreground/80">
+                      {PORTALS[activePortal].shortName[lang]}
+                    </p>
+                  ) : null}
+
+                  {isSectionText ? (
+                    <button
+                      type="button"
+                      onClick={() => toggleSection(bucket.id)}
+                      aria-expanded={isOpen}
+                      title={collapsed ? bucket.label : undefined}
+                      className={cn(
+                        'flex items-center gap-2 rounded-lg text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand)]/50',
+                        collapsed
+                          ? 'mx-auto size-10 justify-center'
+                          : 'h-9 w-full px-2',
+                        active || isOpen
+                          ? 'text-foreground'
+                          : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
+                        collapsed &&
+                          active &&
+                          'bg-[color:var(--brand)]/15 text-[color:var(--brand)] ring-1 ring-[color:var(--brand)]/40'
+                      )}
+                    >
+                      {collapsed ? (
+                        <BucketIcon className="size-[1.05rem]" />
+                      ) : (
+                        <>
+                          <span className="min-w-0 flex-1 truncate text-[0.68rem] font-bold uppercase tracking-[0.18em] text-muted-foreground/80">
+                            {bucket.label}
+                          </span>
+                          <ChevronDown
+                            className={cn(
+                              'size-3.5 shrink-0 text-muted-foreground/70 transition-transform duration-200',
+                              isOpen && 'rotate-180'
+                            )}
+                          />
+                        </>
+                      )}
+                    </button>
+                  ) : isPortalPages ? (
+                    !collapsed ? (
+                      <p className="px-2 pb-1 pt-1.5 text-[0.62rem] font-bold uppercase tracking-[0.14em] text-muted-foreground/70">
+                        {bucket.label}
+                      </p>
+                    ) : null
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpenBucketId((prev) => (prev === bucket.id ? null : bucket.id))
+                      }
+                      aria-expanded={isOpen}
+                      title={collapsed ? bucket.label : undefined}
+                      className={cn(
+                        'flex items-center gap-2 rounded-lg text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand)]/50',
+                        collapsed
+                          ? 'mx-auto size-10 justify-center'
+                          : 'h-9 w-full px-2',
+                        active || isOpen
+                          ? 'bg-muted/80 text-foreground'
+                          : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
+                        collapsed &&
+                          active &&
+                          'bg-[color:var(--brand)]/15 text-[color:var(--brand)] ring-1 ring-[color:var(--brand)]/40'
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'grid shrink-0 place-items-center rounded-md',
+                          !collapsed && 'size-7',
+                          active
+                            ? 'bg-[color:var(--brand)]/15 text-[color:var(--brand)]'
+                            : 'text-muted-foreground'
+                        )}
+                      >
+                        <BucketIcon className="size-[1.05rem]" />
+                      </span>
+                      {!collapsed && (
+                        <>
+                          <span className="min-w-0 flex-1 truncate text-[0.88rem] font-semibold">
+                            {bucket.label}
+                          </span>
+                          <ChevronDown
+                            className={cn(
+                              'size-4 shrink-0 transition-transform duration-200',
+                              isOpen && 'rotate-180'
+                            )}
+                          />
+                        </>
+                      )}
+                    </button>
+                  )}
+
+                  {isOpen && (
+                    <ul
+                      className={cn(
+                        collapsed ? 'mt-1 flex flex-col items-center gap-1' : 'mt-0.5 space-y-0.5',
+                        !collapsed && 'ms-2 border-s border-border/70 ps-2'
+                      )}
+                    >
+                      {bucket.items.map((item) => (
+                        <NavLink
+                          key={`${bucket.id}:${item.href}`}
+                          item={item}
+                          pathname={pathname}
+                          lang={lang}
+                          collapsed={collapsed}
+                          onNavigate={handleNavigate}
+                        />
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              );
+            })}
+
+            {workspaceSections.map((section, sectionIndex) => {
+              const SectionIcon = section.icon || Layers;
+              const sectionActive = section.groups.some((group) =>
+                bucketHasActive(pathname, group.items)
+              );
+              const sectionOpen = searching || openSectionIds.has(section.id);
+              return (
+                <div
+                  key={section.id}
+                  className={cn(
+                    collapsed
+                      ? (buckets.length > 0 || sectionIndex > 0) && 'mt-2.5 border-t border-border/60 pt-2.5'
+                      : 'mb-2 last:mb-0'
+                  )}
+                >
                   <button
                     type="button"
-                    onClick={() =>
-                      setOpenBucketId((prev) => (prev === bucket.id ? null : bucket.id))
-                    }
-                    aria-expanded={isOpen}
-                    title={collapsed ? bucket.label : undefined}
+                    onClick={() => toggleSection(section.id)}
+                    aria-expanded={sectionOpen}
+                    title={collapsed ? section.label : undefined}
                     className={cn(
                       'flex items-center gap-2 rounded-lg text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand)]/50',
                       collapsed
                         ? 'mx-auto size-10 justify-center'
                         : 'h-9 w-full px-2',
-                      active || isOpen
-                        ? 'bg-muted/80 text-foreground'
+                      sectionActive || sectionOpen
+                        ? 'text-foreground'
                         : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
                       collapsed &&
-                        active &&
+                        sectionActive &&
                         'bg-[color:var(--brand)]/15 text-[color:var(--brand)] ring-1 ring-[color:var(--brand)]/40'
                     )}
                   >
-                    <span
-                      className={cn(
-                        'grid shrink-0 place-items-center rounded-md',
-                        !collapsed && 'size-7',
-                        active
-                          ? 'bg-[color:var(--brand)]/15 text-[color:var(--brand)]'
-                          : 'text-muted-foreground'
-                      )}
-                    >
-                      <BucketIcon className="size-[1.05rem]" />
-                    </span>
-                    {!collapsed && (
+                    {collapsed ? (
+                      <SectionIcon className="size-[1.05rem]" />
+                    ) : (
                       <>
-                        <span className="min-w-0 flex-1 truncate text-[0.82rem] font-semibold">
-                          {bucket.label}
+                        <span className="min-w-0 flex-1 truncate text-[0.68rem] font-bold uppercase tracking-[0.18em] text-muted-foreground/80">
+                          {section.label}
                         </span>
                         <ChevronDown
                           className={cn(
-                            'size-4 shrink-0 transition-transform duration-200',
-                            isOpen && 'rotate-180'
+                            'size-3.5 shrink-0 text-muted-foreground/70 transition-transform duration-200',
+                            sectionOpen && 'rotate-180'
                           )}
                         />
                       </>
                     )}
                   </button>
-                )}
 
-                {!collapsed && bucket.pinned && (
-                  <p className="px-2 pb-1.5 pt-1 text-[0.56rem] font-bold uppercase tracking-[0.22em] text-muted-foreground/70">
-                    {bucket.label}
-                  </p>
-                )}
-
-                {isOpen && (
-                  <ul
-                    className={cn(
-                      collapsed ? 'mt-1 flex flex-col items-center gap-1' : 'mt-0.5 space-y-0.5',
-                      !collapsed && !bucket.pinned && 'ms-2 border-s border-border/70 ps-2'
-                    )}
-                  >
-                    {bucket.items.map((item) => (
-                      <NavLink
-                        key={`${bucket.id}:${item.href}`}
-                        item={item}
-                        pathname={pathname}
-                        lang={lang}
-                        collapsed={collapsed}
-                        onNavigate={handleNavigate}
-                      />
-                    ))}
-                  </ul>
-                )}
-              </div>
-            );
-          })
+                  {sectionOpen && (
+                    <div
+                      className={cn(
+                        collapsed ? 'mt-1 flex flex-col items-center gap-1' : 'mt-0.5',
+                        !collapsed && 'ms-2 border-s border-border/70 ps-2'
+                      )}
+                    >
+                      {section.groups.map((group, groupIndex) => (
+                        <div key={group.id} className={cn(!collapsed && groupIndex > 0 && 'mt-2')}>
+                          {!collapsed && section.groups.length > 1 ? (
+                            <p className="px-2 pb-1 text-[0.62rem] font-bold uppercase tracking-[0.14em] text-muted-foreground/70">
+                              {group.label}
+                            </p>
+                          ) : null}
+                          <ul
+                            className={cn(
+                              collapsed ? 'flex flex-col items-center gap-1' : 'space-y-0.5'
+                            )}
+                          >
+                            {group.items.map((item) => (
+                              <NavLink
+                                key={`${group.id}:${item.href}`}
+                                item={item}
+                                pathname={pathname}
+                                lang={lang}
+                                collapsed={collapsed}
+                                onNavigate={handleNavigate}
+                              />
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </>
         )}
       </nav>
 
@@ -570,7 +803,7 @@ function SidebarNavBody({
               title="Log out"
               aria-label="Log out"
               onClick={() => void handleLogout()}
-              className="grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand)]/50"
+              className="grid size-9 place-items-center rounded-lg text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"
             >
               <LogOut className="size-4" />
             </button>
@@ -617,7 +850,7 @@ function SidebarNavBody({
               <button
                 type="button"
                 onClick={() => void handleLogout()}
-                className="flex w-full items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-[0.66rem] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand)]/50"
+                className="flex w-full items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-[0.66rem] font-medium text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"
               >
                 <LogOut className="size-3.5" /> Log out
               </button>

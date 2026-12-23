@@ -15,7 +15,7 @@ export const LOCAL_LOGO = {
   dark: '/logo/pouyan-logo-dark.png',
 } as const;
 
-/** Square icon mark for splash and compact UI. */
+/** Square icon mark for splash and compact UI. Files live in /public/logo. */
 export const LOCAL_ICON = {
   light: '/logo/pouyan-icon.png',
   dark: '/logo/pouyan-icon.png',

@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import {
-  Dropdown,
+  PageSkeleton,  Dropdown,
   EmptyState,
   ErrorBanner,
   Filter,
@@ -185,6 +185,7 @@ export default function TimetablePage() {
 
   const visibleDays = DAYS.filter((day) => !dayFilter || day.value === Number(dayFilter));
 
+  if (loading) return <PageSkeleton />;
   return (
     <div className="min-w-0 space-y-4 animate-fade-up">
       <PageHeader

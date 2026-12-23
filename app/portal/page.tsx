@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import PageLoader from '@/components/ports/PageLoader';
+import { PageSkeleton } from '@/components/ports';
 import { portalHomeForRole } from '@/lib/portals';
 import { persistSessionBackup, restoreBrowserSession, syncBrowserSession } from '@/lib/auth-session';
 import { createClient } from '@/lib/supabase/client';
@@ -38,8 +38,8 @@ export default function PortalEntryPage() {
   }, [router]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background">
-      <PageLoader label="Routing to your portal…" />
+    <div className="min-h-screen bg-background p-4 sm:p-6">
+      <PageSkeleton />
     </div>
   );
 }

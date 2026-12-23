@@ -43,18 +43,18 @@ export default function StatCard({
           accents[accent]
         )}
       />
-      <small className="ps-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <small className="ps-2 text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
         {label}
       </small>
       <strong
         className={cn(
-          'mt-0.5 ps-2 text-[27px] font-bold leading-tight tabular-nums text-foreground',
+          'mt-0.5 ps-2 text-[27px] font-bold leading-tight tabular-nums text-slate-950 dark:text-slate-50',
           valueClassName
         )}
       >
         {value}
       </strong>
-      {hint && <span className="mt-auto ps-2 text-[10px] text-muted-foreground">{hint}</span>}
+      {hint && <span className="mt-auto ps-2 text-[10px] text-slate-600 dark:text-slate-300">{hint}</span>}
     </article>
   );
 }

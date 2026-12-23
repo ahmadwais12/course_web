@@ -18,6 +18,7 @@ import {
 import { AIError, type AIErrorCode } from '@/lib/ai/errors';
 import { classifyIntent } from '@/lib/ai/intent';
 import { searchKnowledge } from '@/lib/ai/knowledge';
+import { newId } from '@/lib/id';
 import { detectLanguage } from '@/lib/ai/language';
 import { canRoleUseAI, isNonStaffRole, resolveAllowedModules } from '@/lib/ai/modules';
 import { toISODate } from '@/lib/ai/period';
@@ -228,7 +229,7 @@ export async function sendChat(
     conversation = await getConversation(admin, ctx, input.conversationId);
   }
 
-  const requestId = normalizeRequestId(input.requestId) ?? crypto.randomUUID();
+  const requestId = normalizeRequestId(input.requestId) ?? newId();
   const pagePath = cleanPagePath(input.pagePath);
   const intent = classifyIntent(message);
 

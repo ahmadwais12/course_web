@@ -8,6 +8,7 @@ import {
   ErrorBanner,
   FormDialog,
   PageHeader,
+  PageSkeleton,
   PortButton,
   SectionPanel,
   StatusChip,
@@ -178,9 +179,7 @@ export default function DiscrepancyDetailPage({ id }: { id: string }) {
 
   if (loading && !data) {
     return (
-      <div className="flex min-h-[320px] items-center justify-center">
-        <Loader2 size={22} className="animate-spin text-muted-foreground" />
-      </div>
+      <PageSkeleton />
     );
   }
 

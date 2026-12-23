@@ -1,4 +1,5 @@
 import { toSlug } from '@/lib/business';
+import { newId } from '@/lib/id';
 
 export const STUDENT_LEVEL_STATUSES = [
   { value: 'active', label: 'Active' },
@@ -51,7 +52,7 @@ export function hydrateStudentLevel(
   const createdAt = row.created_at || new Date().toISOString();
   const sortOrder = Number(row.sort_order);
   return {
-    id: String(row.id || crypto.randomUUID()),
+    id: String(row.id || newId()),
     name: String(row.name || '').trim(),
     slug: toSlug(String(row.slug || row.name || '')),
     description: row.description ? String(row.description) : null,
@@ -126,7 +127,7 @@ export function normalizeStudentLevel(
   const sortOrder = Number(sortRaw);
   const now = new Date().toISOString();
   return {
-    id: existing?.id || crypto.randomUUID(),
+    id: existing?.id || newId(),
     name,
     slug,
     description:

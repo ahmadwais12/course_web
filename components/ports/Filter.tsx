@@ -11,6 +11,8 @@ import Dropdown, { type SelectOption } from './Dropdown';
 import { dialogBackdropClass, dialogLayerClass } from './FormDialog';
 import { usePortsMotion } from './motion';
 import DateFilterBar from '@/components/dashboards/DateFilterBar';
+import PageMoreMenu from './PageMoreMenu';
+import { useRegisterFilterMenu } from './PageChrome';
 
 /** One dropdown filter field rendered inside the Filter dialog. */
 export type FilterField = {
@@ -27,6 +29,7 @@ export type FilterProps = {
   search?: string;
   onSearchChange?: (value: string) => void;
   searchPlaceholder?: string;
+  searchClassName?: string;
   /** Dropdown filters shown inside the dialog */
   filters?: FilterField[];
   dateFrom?: string;
@@ -37,6 +40,8 @@ export type FilterProps = {
   description?: string;
   className?: string;
   actions?: React.ReactNode;
+  /** Controls rendered after the Filters button, at the end of the toolbar. */
+  endActions?: React.ReactNode;
   /**
    * Optional custom fields inside the dialog (rendered after date + dropdowns).
    * Prefer `filters` + date props for standard pages.
@@ -58,6 +63,7 @@ export default function Filter({
   search = '',
   onSearchChange,
   searchPlaceholder = 'Search…',
+  searchClassName,
   filters = [],
   dateFrom,
   dateTo,
@@ -67,6 +73,7 @@ export default function Filter({
   description = 'Choose options below, then apply to update results.',
   className,
   actions,
+  endActions,
   children,
 }: FilterProps) {
   const [open, setOpen] = useState(false);
@@ -77,6 +84,7 @@ export default function Filter({
   const [draftFilters, setDraftFilters] = useState<Record<string, string>>(() =>
     snapshotFilters(filters)
   );
+  useRegisterFilterMenu();
 
   useEffect(() => {
     setMounted(true);
@@ -187,14 +195,15 @@ export default function Filter({
               value={search}
               onChange={onSearchChange}
               placeholder={searchPlaceholder}
-              className="w-full min-w-0 flex-1"
+              className={cn('w-full min-w-0 flex-1', searchClassName)}
             />
           ) : (
             <div className="min-w-0 flex-1" />
           )}
 
+          {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
+
           <div className="flex shrink-0 items-center justify-end gap-2 sm:ms-auto">
-            {actions}
             {hasDialogContent ? (
               <PortButton
                 variant={activeCount > 0 ? 'primary' : 'secondary'}
@@ -219,6 +228,7 @@ export default function Filter({
                 )}
               </PortButton>
             ) : null}
+            {endActions ?? <PageMoreMenu />}
           </div>
         </div>
 

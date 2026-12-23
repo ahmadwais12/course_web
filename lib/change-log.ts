@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { randomUUID } from 'crypto';
+import { newId } from '@/lib/id';
 
 export type ChangeEntity = 'asset' | 'project' | 'holder' | 'settings';
 
@@ -38,7 +38,7 @@ export function recordChange(entry: Omit<ChangeEntry, 'id' | 'changed_at'>) {
   try {
     const db = readDb();
     db.entries.unshift({
-      id: randomUUID(),
+      id: newId(),
       changed_at: new Date().toISOString(),
       ...entry,
     });

@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  EmptyState,
+  PageSkeleton,  EmptyState,
   ErrorBanner,
   PageHeader,
   PortButton,
@@ -419,6 +419,7 @@ export default function SupportOverviewPage() {
   const people = data?.people ?? [];
   const loadingLabel = loading ? 'Loading…' : 'Nothing here yet.';
 
+  if (loading && !data) return <PageSkeleton />;
   return (
     <>
       <PageHeader

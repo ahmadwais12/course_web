@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import type { ChartConfig } from '@/components/ui/chart';
 import { DashboardBarChart, DashboardPieChart } from '@/components/dashboards/DashboardCharts';
-import { DataTable, ErrorBanner, PageHeader, SectionPanel, StatCard } from '@/components/ports';
+import { PageSkeleton, DataTable, ErrorBanner, PageHeader, SectionPanel, StatCard } from '@/components/ports';
 import { toast } from '@/components/ui/Toast';
 import { money } from '@/lib/display';
 import { reportDataUrl, useReportFilters } from '@/components/reports/ReportWorkspace';
@@ -84,6 +84,7 @@ export default function HrReportPage() {
 
   const summary = data?.summary;
 
+  if (loading && !data) return <PageSkeleton />;
   return (
     <div className="min-w-0 space-y-4 animate-fade-up">
       <PageHeader

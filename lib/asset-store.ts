@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { randomUUID } from 'crypto';
+import { newId } from '@/lib/id';
 import { InventoryError } from '@/lib/inventory-store';
 import {
   ASSET_STATUSES,
@@ -208,7 +208,7 @@ export function saveHolder(input: Partial<AssetHolder> & { id?: string | null })
     if (input.id && !existing) throw new InventoryError('Holder not found.', 404);
     const created = !existing;
     const row: AssetHolder = existing ?? {
-      id: randomUUID(),
+      id: newId(),
       first_name: '',
       last_name: '',
       email: '',
@@ -275,7 +275,7 @@ export function saveProject(input: Partial<AssetProject> & { id?: string | null 
     if (input.id && !existing) throw new InventoryError('Project not found.', 404);
     const budget = input.project_budge == null || input.project_budge === ('' as unknown) ? null : Number(input.project_budge);
     const row: AssetProject = existing ?? {
-      id: randomUUID(),
+      id: newId(),
       project_title: '',
       donar_name: '',
       project_description: '',
@@ -350,7 +350,7 @@ export function saveProperty(input: Partial<AssetProperty> & { id?: string | nul
     const existing = input.id ? db.properties.find((row) => row.id === input.id) : undefined;
     if (input.id && !existing) throw new InventoryError('Property not found.', 404);
     const row: AssetProperty = existing ?? {
-      id: randomUUID(),
+      id: newId(),
       type,
       description,
       created_at: new Date().toISOString(),
@@ -458,7 +458,7 @@ export function saveAsset(input: Partial<AssetRecord> & { id?: string | null }) 
     const before = existing ? ({ ...existing } as unknown as Record<string, unknown>) : null;
     const now = new Date().toISOString();
     const row: AssetRecord = existing ?? {
-      id: randomUUID(),
+      id: newId(),
       tag_number: '',
       asset_name: '',
       item_specification: '',
@@ -625,7 +625,7 @@ export function saveTransfer(input: {
       province: text(input.province) || asset.province,
     };
     const transfer: AssetTransfer = {
-      id: randomUUID(),
+      id: newId(),
       asset_id: asset.id,
       asset_name: asset.asset_name,
       from_holder: holderName(db, asset.holder_id) || '—',

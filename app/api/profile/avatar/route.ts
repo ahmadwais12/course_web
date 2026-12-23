@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { newId } from '@/lib/id';
 
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -34,7 +35,7 @@ export async function POST(request: Request) {
     }
 
     const admin = createSupabaseAdminClient();
-    const path = `avatars/${user.id}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${extFromType(file.type)}`;
+    const path = `avatars/${user.id}/${Date.now()}-${newId().slice(0, 8)}.${extFromType(file.type)}`;
     const bytes = Buffer.from(await file.arrayBuffer());
 
     const { error: uploadError } = await admin.storage.from('branding').upload(path, bytes, {

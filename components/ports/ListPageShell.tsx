@@ -6,6 +6,7 @@ import Filter, { type FilterField } from './Filter';
 import SectionPanel from './SectionPanel';
 import DataTable, { type DataColumn } from './DataTable';
 import PortButton from './PortButton';
+import { PageSkeleton } from './Skeleton';
 
 /** @deprecated Prefer FilterField from `@/components/ports` — kept for existing list pages. */
 export type ListFilter = FilterField;
@@ -21,8 +22,13 @@ type ListPageShellProps<T> = {
   search: string;
   onSearchChange: (v: string) => void;
   searchPlaceholder?: string;
+  searchClassName?: string;
   filters?: ListFilter[];
   onResetFilters?: () => void;
+  /** Extra controls shown beside the search bar, before Filters. */
+  filterActions?: React.ReactNode;
+  /** Extra controls shown after Filters, at the end of the toolbar. */
+  filterEndActions?: React.ReactNode;
   columns: DataColumn<T>[];
   rows: T[];
   rowKey: (row: T, index: number) => string;
@@ -53,8 +59,11 @@ export default function ListPageShell<T>({
   search,
   onSearchChange,
   searchPlaceholder,
+  searchClassName,
   filters = [],
   onResetFilters,
+  filterActions,
+  filterEndActions,
   columns,
   rows,
   rowKey,
@@ -72,6 +81,10 @@ export default function ListPageShell<T>({
   filterTitle = 'Filters',
   filterDescription = 'Choose date range and options, then apply to update the table.',
 }: ListPageShellProps<T>) {
+  if (loading) {
+    return <PageSkeleton />;
+  }
+
   return (
     <div className="min-w-0 space-y-4 animate-fade-up">
       <PageHeader
@@ -101,11 +114,14 @@ export default function ListPageShell<T>({
         search={search}
         onSearchChange={onSearchChange}
         searchPlaceholder={searchPlaceholder}
+        searchClassName={searchClassName}
         filters={filters}
         dateFrom={dateFrom}
         dateTo={dateTo}
         onDateRangeChange={onDateRangeChange}
         onReset={onResetFilters}
+        actions={filterActions}
+        endActions={filterEndActions}
       />
 
       <SectionPanel description={`Total: ${total}`} bodyClassName="pt-2">

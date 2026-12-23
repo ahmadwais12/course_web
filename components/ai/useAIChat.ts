@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AIMessageMetadata } from '@/lib/ai/types';
 import type { Language } from '@/lib/i18n';
+import { newId } from '@/lib/id';
 
 export type ChatMessage = {
   id: string;
@@ -39,9 +40,7 @@ export type AIStatus = {
 type FailedSend = { text: string; requestId: string; message: string };
 
 function newRequestId() {
-  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
+  return newId();
 }
 
 const STATUS_TTL_MS = 30_000;

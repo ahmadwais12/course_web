@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireTenantAdmin } from '@/lib/dashboard-api';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { newId } from '@/lib/id';
 
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -34,7 +35,7 @@ export async function POST(request: Request) {
 
     const ext = extFromType(file.type);
     const tenantScope = access.session.isPlatformUser ? 'platform' : access.session.tenantId;
-    const path = `tenants/${tenantScope}/${kind}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
+    const path = `tenants/${tenantScope}/${kind}/${Date.now()}-${newId().slice(0, 8)}.${ext}`;
     const admin = createSupabaseAdminClient();
     const bytes = Buffer.from(await file.arrayBuffer());
 

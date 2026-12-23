@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { DataTable, EmptyState, ErrorBanner, Filter, PageHeader, SectionPanel, StatCard } from '@/components/ports';
+import { PageSkeleton, DataTable, EmptyState, ErrorBanner, Filter, PageHeader, SectionPanel, StatCard } from '@/components/ports';
 import { toast } from '@/components/ui/Toast';
 
 type BranchOption = { id: string; name: string; parent_tenant_id: string | null };
@@ -106,6 +106,7 @@ export default function EnrollmentAnalyticsPage() {
   const branchPeak = [...(data?.byBranch ?? [])].sort((a, b) => b.enrollments - a.enrollments)[0] ?? null;
   const showEmpty = !loading && !error && totalEnrollments === 0;
 
+  if (loading && !data) return <PageSkeleton />;
   return (
     <div className="min-w-0 space-y-4 animate-fade-up">
       <PageHeader

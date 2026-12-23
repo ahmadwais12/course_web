@@ -8,7 +8,7 @@ import {
   DashboardPieChart,
 } from '@/components/dashboards/DashboardCharts';
 import {
-  DataTable,
+  PageSkeleton,  DataTable,
   ErrorBanner,
   Filter,
   PageHeader,
@@ -171,6 +171,7 @@ export default function VerificationDashboardPage() {
   const value = (n: number | undefined) => (n == null ? '—' : n.toLocaleString());
   const rows = data?.branch_rows ?? [];
 
+  if (loading && !data) return <PageSkeleton />;
   return (
     <div className="min-w-0 space-y-4 animate-fade-up">
       <PageHeader

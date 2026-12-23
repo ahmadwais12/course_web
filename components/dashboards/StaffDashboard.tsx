@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { DashboardBarChart, DashboardPieChart } from '@/components/dashboards/DashboardCharts';
 import type { ChartConfig } from '@/components/ui/chart';
 import {
-  DataTable,
+  PageSkeleton,  DataTable,
   ErrorBanner,
   PageHeader,
   PortButton,
@@ -71,6 +71,7 @@ export default function StaffDashboard({ stats }: { stats: any }) {
     { name: 'inactive', value: Math.max(0, staffList.length - active), fill: 'var(--color-inactive)' },
   ].filter((row) => row.value > 0);
 
+  if (loading && staffList.length === 0) return <PageSkeleton />;
   return (
     <div className="space-y-4 animate-fade-up">
       <PageHeader

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { ErrorBanner, InputField, PortButton, StatCard } from '@/components/ports';
+import { PageSkeleton, ErrorBanner, InputField, PageHeader, PortButton, StatCard, TableSkeleton } from '@/components/ports';
 import { toast } from '@/components/ui/Toast';
 
 type RateRow = {
@@ -81,19 +81,14 @@ export default function ExchangeRatesPage() {
 
   const latest = rows[0];
 
+  if (loading && rows.length === 0) return <PageSkeleton />;
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-sm font-medium text-primary">Finance settings</p>
-          <h1 className="text-2xl font-bold tracking-tight">Currencies & Exchange Rates</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Maintain dated exchange rates for transactions and reports. A rate means one unit of the
-            From currency equals the entered amount in the To currency.
-          </p>
-        </div>
-        <span className="rounded-full border px-3 py-1 text-sm">Base currency: {baseCurrency}</span>
-      </div>
+      <PageHeader
+        title="Currencies & Exchange Rates"
+        description="Maintain dated exchange rates for transactions and reports. A rate means one unit of the From currency equals the entered amount in the To currency."
+        actions={<span className="rounded-full border px-3 py-1 text-sm">Base currency: {baseCurrency}</span>}
+      />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard label="Saved exchange rates" value={rows.length} accent="blue" />
@@ -134,7 +129,7 @@ export default function ExchangeRatesPage() {
           <h2 className="font-semibold">Exchange-rate history</h2>
           <p className="text-sm text-muted-foreground">Rates are tenant-specific and date-aware. Saving the same pair and date updates that record.</p>
         </div>
-        {loading ? <div className="p-8 text-center text-sm text-muted-foreground">Loading rates...</div> : rows.length === 0 ? <div className="p-8 text-center text-sm text-muted-foreground">No exchange rates have been entered yet.</div> : (
+        {loading ? <div className="p-3"><TableSkeleton rows={5} cols={5} /></div> : rows.length === 0 ? <div className="p-8 text-center text-sm text-muted-foreground">No exchange rates have been entered yet.</div> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[680px] text-sm">
               <thead className="bg-muted/50 text-left text-muted-foreground"><tr><th className="px-4 py-3">Currency pair</th><th className="px-4 py-3 text-right">Rate</th><th className="px-4 py-3">Effective date</th><th className="px-4 py-3">Source</th><th className="px-4 py-3">Notes</th></tr></thead>

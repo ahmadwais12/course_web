@@ -7,10 +7,10 @@ import {
   ErrorBanner,
   InputField,
   PageHeader,
+  PageSkeleton,
   PortButton,
   SectionPanel,
   SegmentedControl,
-  Skeleton,
   TextAreaField,
 } from '@/components/ports';
 import { toast } from '@/components/ui/Toast';
@@ -192,21 +192,13 @@ export default function WebsiteContentPage() {
   };
 
   if (loading || !content) {
-    return (
+    return error ? (
       <div className="min-w-0 space-y-4 animate-fade-up">
-        <PageHeader
-          title="Website pages"
-          description="Loading published marketing content…"
-        />
-        {error && <ErrorBanner message={error} />}
-        <SectionPanel title="Content">
-          <div className="space-y-3">
-            <Skeleton className="h-11 w-full" />
-            <Skeleton className="h-11 w-full" />
-            <Skeleton className="h-28 w-full" />
-          </div>
-        </SectionPanel>
+        <PageHeader title="Website pages" description="Published marketing content" />
+        <ErrorBanner message={error} />
       </div>
+    ) : (
+      <PageSkeleton />
     );
   }
 

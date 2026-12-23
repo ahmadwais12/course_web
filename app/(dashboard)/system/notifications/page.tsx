@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Bell, Mail, MessageSquare, Smartphone, Sparkles } from 'lucide-react';
 import {
-  DataTable,
+  PageSkeleton,  DataTable,
   ErrorBanner,
   Filter,
   PageHeader,
@@ -170,6 +170,7 @@ export default function NotificationsPage() {
     }
   };
 
+  if (loading) return <PageSkeleton />;
   return (
     <div className="min-w-0 space-y-4 animate-fade-up">
       <PageHeader
