@@ -147,12 +147,6 @@ export const AI_ASSISTANT_NAV_ITEM: SidebarItem = {
   requires: 'ai',
 };
 
-export const ID_CARDS_NAV_ITEM: SidebarItem = {
-  href: '/id-cards',
-  icon: IdCard,
-  label: { en: 'ID Cards', dr: 'کارت هویت', ps: 'پېژند کارتونه' },
-};
-
 /** Section segments that group modules but have no index page of their own. */
 export const NAV_GROUP_PREFIXES = [
   '/organization',

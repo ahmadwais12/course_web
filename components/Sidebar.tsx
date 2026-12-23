@@ -25,7 +25,6 @@ import { useAIStatus } from '@/components/ai/useAIChat';
 import {
   AI_ASSISTANT_NAV_ITEM,
   DASHBOARD_NAV_ITEM,
-  ID_CARDS_NAV_ITEM,
   SIDEBAR_SECTIONS,
   isNavItemActive,
   type SidebarGroup,
@@ -247,7 +246,6 @@ function SidebarNavBody({
   const activePortal = portalFromPathname(pathname);
   const showDashboard = includeWorkspace && canSeeItem(DASHBOARD_NAV_ITEM);
   const showAssistant = includeWorkspace && canSeeItem(AI_ASSISTANT_NAV_ITEM);
-  const showIdCards = includeWorkspace && canSeeItem(ID_CARDS_NAV_ITEM);
   const normalizedQuery = query.trim().toLowerCase();
   const searching = normalizedQuery.length > 0;
 
@@ -256,7 +254,6 @@ function SidebarNavBody({
 
     const overviewItems = [
       ...(showDashboard ? [DASHBOARD_NAV_ITEM] : []),
-      ...(showIdCards ? [ID_CARDS_NAV_ITEM] : []),
       ...(showAssistant ? [AI_ASSISTANT_NAV_ITEM] : []),
     ];
     if (overviewItems.length) {
@@ -314,7 +311,6 @@ function SidebarNavBody({
   }, [
     showDashboard,
     showAssistant,
-    showIdCards,
     activePortal,
     includeWorkspace,
     portalIds.join(','),
