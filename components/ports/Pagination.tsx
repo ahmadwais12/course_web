@@ -62,6 +62,9 @@ export default function Pagination({
       </small>
 
       <div className="flex flex-wrap items-center gap-2.5">
+        <small className="text-[11px] font-medium text-muted-foreground">
+          Total: {total}
+        </small>
         <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
           {label}
           <select

@@ -128,7 +128,7 @@ export default function ListPageShell<T>({
         endActions={filterEndActions}
       />
 
-      <SectionPanel description={`Total: ${total}`} bodyClassName="pt-2">
+      <SectionPanel bodyClassName="pt-2">
         <DataTable
           columns={columns}
           rows={rows}

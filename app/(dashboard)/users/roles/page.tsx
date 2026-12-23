@@ -50,6 +50,8 @@ export default function RolesPage() {
   const [assignSearch, setAssignSearch] = useState('');
   const [assignSaving, setAssignSaving] = useState(false);
   const [assignError, setAssignError] = useState<string | null>(null);
+  const [permissionFilter, setPermissionFilter] = useState('');
+  const [moduleFilter, setModuleFilter] = useState('');
 
   const permissionOptions = useMemo(
     () => permissions.map((p) => ({ value: p.id, label: p.name })),
@@ -97,6 +99,16 @@ export default function RolesPage() {
   const list = useListQuery({
     items: items as (RoleRow & Record<string, unknown>)[],
     searchKeys: ['name', 'slug', 'description'],
+    filterKey: `${permissionFilter}|${moduleFilter}`,
+    filterFn: (role) => {
+      const perms = (role.permissions ?? []) as PermissionRow[];
+      if (permissionFilter === 'assigned' && perms.length === 0) return false;
+      if (permissionFilter === 'none' && perms.length > 0) return false;
+      if (moduleFilter && !perms.some((perm) => permissionModule(perm.name) === moduleFilter)) {
+        return false;
+      }
+      return true;
+    },
   });
 
   const openAdd = () => {
@@ -299,7 +311,33 @@ export default function RolesPage() {
         search={list.search}
         onSearchChange={list.setSearch}
         searchPlaceholder="Search roles…"
-        onResetFilters={list.reset}
+        searchClassName="w-full sm:w-64 sm:max-w-xs sm:flex-none"
+        filters={[
+          {
+            key: 'permissions',
+            label: 'Permissions',
+            value: permissionFilter,
+            onChange: setPermissionFilter,
+            options: [
+              { value: 'assigned', label: 'Has permissions' },
+              { value: 'none', label: 'No permissions' },
+            ],
+            placeholder: 'All roles',
+          },
+          {
+            key: 'module',
+            label: 'Module',
+            value: moduleFilter,
+            onChange: setModuleFilter,
+            options: moduleOptions,
+            placeholder: 'All modules',
+          },
+        ]}
+        onResetFilters={() => {
+          setPermissionFilter('');
+          setModuleFilter('');
+          list.reset();
+        }}
         loading={loading}
         columns={[
           {
