@@ -4,11 +4,21 @@ import type { ProviderToolDeclaration } from '@/lib/ai/providers/types';
 import type { AIRequestContext, ToolResult } from '@/lib/ai/types';
 import { academicTools } from '@/lib/ai/tools/academic';
 import { admissionsTools } from '@/lib/ai/tools/admissions';
-import { ToolDataError, ToolScopeError, validateArgs, type ToolDb, type ToolDefinition } from '@/lib/ai/tools/common';
+import {
+  isClientRole,
+  rewriteClientLinks,
+  ToolDataError,
+  ToolScopeError,
+  validateArgs,
+  type ToolDb,
+  type ToolDefinition,
+} from '@/lib/ai/tools/common';
 import { financeTools } from '@/lib/ai/tools/finance';
 import { hrTools } from '@/lib/ai/tools/hr';
 import { inventoryTools } from '@/lib/ai/tools/inventory';
 import { reportTools } from '@/lib/ai/tools/reports';
+
+const CLIENT_BLOCKED_TOOLS = new Set(['get_expense_summary', 'get_profit_loss_summary']);
 
 export const BUSINESS_TOOLS: ToolDefinition[] = [
   ...academicTools,
@@ -26,8 +36,12 @@ export function getTool(name: string) {
 }
 
 /** Only tools for modules the user may access are ever declared to the model. */
-export function getToolDeclarations(allowedModules: AIModule[]): ProviderToolDeclaration[] {
-  return BUSINESS_TOOLS.filter((tool) => allowedModules.includes(tool.module)).map((tool) => ({
+export function getToolDeclarations(allowedModules: AIModule[], role?: string | null): ProviderToolDeclaration[] {
+  return BUSINESS_TOOLS.filter((tool) => {
+    if (!allowedModules.includes(tool.module)) return false;
+    if (isClientRole(role) && CLIENT_BLOCKED_TOOLS.has(tool.name)) return false;
+    return true;
+  }).map((tool) => ({
     name: tool.name,
     description: tool.description,
     parameters: tool.parameters,
@@ -71,9 +85,17 @@ export async function executeTool(
       message: `The user is not permitted to access ${tool.module} data. Tell them politely they do not have access.`,
     });
   }
+  if (isClientRole(ctx.role) && CLIENT_BLOCKED_TOOLS.has(tool.name)) {
+    return done({
+      module: tool.module,
+      error: 'permission_denied',
+      message: 'This organization-wide financial report is not available for student or guardian accounts.',
+    });
+  }
   try {
     const args = validateArgs(tool.parameters, rawArgs);
     const result = await tool.execute(args, ctx, db);
+    result.links = rewriteClientLinks(ctx.role, result.links);
     return { ok: true, name, module: tool.module, result, durationMs: Date.now() - started };
   } catch (error) {
     if (error instanceof ToolArgumentError) {

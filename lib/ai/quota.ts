@@ -36,8 +36,10 @@ export function resolveEffectiveLimits(
   overrides?: TenantLimitOverrides | null
 ): QuotaLimits {
   const slug = (planSlug || '').trim().toLowerCase();
+  const aliased = slug === 'pro' ? 'professional' : slug;
   const plan =
     plans.find((p) => p.plan_slug === slug) ??
+    plans.find((p) => p.plan_slug === aliased) ??
     plans.find((p) => p.plan_slug === 'default') ??
     DEFAULT_PLAN_LIMIT;
   const pick = (override: number | null | undefined, base: number | null) =>

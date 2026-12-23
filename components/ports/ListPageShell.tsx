@@ -7,6 +7,7 @@ import SectionPanel from './SectionPanel';
 import DataTable, { type DataColumn } from './DataTable';
 import PortButton from './PortButton';
 import { PageSkeleton } from './Skeleton';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 
 /** @deprecated Prefer FilterField from `@/components/ports` — kept for existing list pages. */
 export type ListFilter = FilterField;
@@ -81,6 +82,9 @@ export default function ListPageShell<T>({
   filterTitle = 'Filters',
   filterDescription = 'Choose date range and options, then apply to update the table.',
 }: ListPageShellProps<T>) {
+  const { canCreate } = useModulePermissions();
+  const visiblePrimaryAction = canCreate ? primaryAction : undefined;
+
   if (loading) {
     return <PageSkeleton />;
   }
@@ -93,12 +97,12 @@ export default function ListPageShell<T>({
         pill={loading ? 'LOADING…' : pill}
         pillTone={loading ? 'neutral' : 'live'}
         actions={
-          primaryAction || secondaryActions ? (
+          visiblePrimaryAction || secondaryActions ? (
             <div className="flex flex-wrap items-center gap-2">
               {secondaryActions}
-              {primaryAction && (
-                <PortButton variant="primary" onClick={primaryAction.onClick}>
-                  {primaryAction.label}
+              {visiblePrimaryAction && (
+                <PortButton variant="primary" onClick={visiblePrimaryAction.onClick}>
+                  {visiblePrimaryAction.label}
                 </PortButton>
               )}
             </div>

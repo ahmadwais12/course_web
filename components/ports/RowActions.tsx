@@ -4,6 +4,8 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { createPortal } from 'react-dom';
 import { MoreVertical, Pencil, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
+import { crudActionForControl } from '@/lib/permission-actions';
 
 export type RowActionItem = {
   key: string;
@@ -180,6 +182,7 @@ export default function RowActions({
   overflow,
   maxInline = MAX_INLINE,
 }: RowActionsProps) {
+  const perms = useModulePermissions();
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -187,7 +190,7 @@ export default function RowActions({
 
   const allItems = useMemo(() => {
     const next: RowActionItem[] = [...(items ?? [])];
-    if (onEdit && !next.some((item) => item.key === 'edit')) {
+    if (onEdit && perms.canEdit && !next.some((item) => item.key === 'edit')) {
       next.push({
         key: 'edit',
         label: 'Edit',
@@ -195,7 +198,7 @@ export default function RowActions({
         onClick: onEdit,
       });
     }
-    if (onDelete && !next.some((item) => item.key === 'delete')) {
+    if (onDelete && perms.canDelete && !next.some((item) => item.key === 'delete')) {
       next.push({
         key: 'delete',
         label: 'Delete',
@@ -204,8 +207,12 @@ export default function RowActions({
         danger: true,
       });
     }
-    return next;
-  }, [items, onEdit, onDelete]);
+    return next.filter((item) => perms.can(crudActionForControl(item.key, item.label, item.danger)));
+  }, [items, onEdit, onDelete, perms]);
+
+  const visibleOverflow = (overflow ?? []).filter((item) =>
+    perms.can(crudActionForControl(item.key, item.label, item.danger))
+  );
 
   const collapse = allItems.length > maxInline;
 
@@ -267,15 +274,15 @@ export default function RowActions({
     };
   }, [open]);
 
-  if (allItems.length === 0 && !(overflow && overflow.length)) return null;
+  if (allItems.length === 0 && visibleOverflow.length === 0) return null;
 
-  if (overflow && overflow.length > 0 && !collapse) {
+  if (visibleOverflow.length > 0 && !collapse) {
     return (
       <div className="flex items-center justify-end gap-1.5">
         {allItems.map((item) => (
           <ActionIconButton key={item.key} item={item} />
         ))}
-        <OverflowMenu items={overflow} />
+        <OverflowMenu items={visibleOverflow} />
       </div>
     );
   }

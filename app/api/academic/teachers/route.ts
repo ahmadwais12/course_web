@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireDashboardUser, dashboardError } from '@/lib/dashboard-api';
 import { num, str } from '@/lib/portal-api';
+import { applyTenantScope, visibleTenantIds } from '@/lib/tenant-scope';
 
 type TeacherRow = {
   id: string;
@@ -36,21 +37,31 @@ export async function GET() {
   try {
     const auth = await requireDashboardUser();
     if (!auth.ok) return auth.response;
-    const { admin, tenantId } = auth.session;
+    const { admin } = auth.session;
+    const tenantIds = await visibleTenantIds(admin, auth.session);
 
-    const teacherQuery = admin
-      .from('teachers')
-      .select(
-        'id, profile_id, employee_code, full_name, email, phone, department_id, qualification, specialization, experience_years, join_date, status, workload_hours, photo_url'
-      )
-      .order('full_name', { ascending: true });
-    const userQuery = admin
-      .from('users')
-      .select('id, full_name, email, phone, role, department, status, avatar_url')
-      .eq('role', 'teacher');
-    const deptQuery = admin.from('departments').select('id, name');
-    const linkQuery = admin.from('class_subjects').select('teacher_id, subject_id');
-    const classQuery = admin.from('classes').select('id, teacher_id');
+    const teacherQuery = applyTenantScope(
+      admin
+        .from('teachers')
+        .select(
+          'id, profile_id, employee_code, full_name, email, phone, department_id, qualification, specialization, experience_years, join_date, status, workload_hours, photo_url'
+        )
+        .order('full_name', { ascending: true }),
+      tenantIds
+    );
+    const userQuery = applyTenantScope(
+      admin
+        .from('users')
+        .select('id, full_name, email, phone, role, department, status, avatar_url')
+        .eq('role', 'teacher'),
+      tenantIds
+    );
+    const deptQuery = applyTenantScope(admin.from('departments').select('id, name'), tenantIds);
+    const linkQuery = applyTenantScope(
+      admin.from('class_subjects').select('teacher_id, subject_id'),
+      tenantIds
+    );
+    const classQuery = applyTenantScope(admin.from('classes').select('id, teacher_id'), tenantIds);
 
     const [
       { data: teacherData, error },
@@ -58,13 +69,7 @@ export async function GET() {
       { data: deptData },
       { data: linkData },
       { data: classData },
-    ] = await Promise.all([
-      tenantId ? teacherQuery.eq('tenant_id', tenantId) : teacherQuery,
-      tenantId ? userQuery.eq('tenant_id', tenantId) : userQuery,
-      tenantId ? deptQuery.eq('tenant_id', tenantId) : deptQuery,
-      tenantId ? linkQuery.eq('tenant_id', tenantId) : linkQuery,
-      tenantId ? classQuery.eq('tenant_id', tenantId) : classQuery,
-    ]);
+    ] = await Promise.all([teacherQuery, userQuery, deptQuery, linkQuery, classQuery]);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
     const deptNames = new Map(

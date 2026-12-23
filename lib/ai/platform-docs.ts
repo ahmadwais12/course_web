@@ -162,9 +162,40 @@ const GUIDES: BuiltinDoc[] = [
     content: [
       'The AI Assistant answers questions about using Pouyan and summarizes your organization’s live data (students, attendance, exams, payments, expenses, HR, payroll, inventory, reports) within your permissions.',
       '- Open it from Sidebar → AI Assistant (/ai-assistant) for full history, or the floating button on any page.',
+      '- Students open Student → Assistant (/student/assistant). Guardians open Guardian → Assistant (/guardian/assistant).',
+      '- Students and guardians only see their own records, or the children linked to the guardian account.',
+      'Dari keywords: دستیار هوش مصنوعی، چطور استفاده کنم. Pashto keywords: مرستندوی، څنګه وکاروم.',
       '- Conversations are saved; you can search, rename, and delete them.',
       '- Each organization has a monthly and daily message limit based on its plan. Administrators can see usage in Organization → AI Settings.',
       '- The assistant is read-only: it cannot create, edit, delete, approve, or pay anything.',
+    ].join('\n'),
+  },
+  {
+    id: 'guide-student-portal',
+    title: 'How students check attendance, results, and fees',
+    module: 'academic',
+    content: [
+      'Students use the Student portal, not the staff sidebar.',
+      '- Attendance: open Student → Attendance (/student/attendance).',
+      '- Exam results: open Student → My Results (/student/results) or Exams & Results (/student/exams).',
+      '- Fees and invoices: open Student → Fees & Invoices (/student/finance) or My Invoices (/student/invoices).',
+      '- Courses: open Student → Courses & Subjects (/student/academics).',
+      '- Ask the assistant from Student → Assistant (/student/assistant). It only shows your own records.',
+      'Dari keywords: حاضری خود، نتایج من، فیس من، پورتال شاگرد. Pashto keywords: زما حاضري، زما پایلې، زما فیس، د زده‌کوونکي پورتال.',
+    ].join('\n'),
+  },
+  {
+    id: 'guide-guardian-portal',
+    title: 'How guardians check children, attendance, results, and fees',
+    module: 'academic',
+    content: [
+      'Guardians use the Guardian portal, not the staff sidebar.',
+      '- Linked children: open Guardian → Children (/guardian/children).',
+      '- Attendance: open Guardian → Attendance (/guardian/attendance).',
+      '- Results: open Guardian → Results (/guardian/results).',
+      '- Fees: open Guardian → Fees & Invoices (/guardian/finance).',
+      '- Ask the assistant from Guardian → Assistant (/guardian/assistant). It only shows children linked to your account.',
+      'Dari keywords: فرزندان، حاضری فرزند، نتایج فرزند، فیس فرزند، پورتال سرپرست. Pashto keywords: ماشومان، د ماشوم حاضري، د ماشوم پایلې، د ماشوم فیس، د سرپرست پورتال.',
     ].join('\n'),
   },
 ];
@@ -178,9 +209,60 @@ function tokenize(text: string) {
     .filter((t) => t.length > 2);
 }
 
+/** Dari / Pashto how-to words mapped onto the English built-in guides. */
+const QUERY_ALIASES: Record<string, string[]> = {
+  شاگرد: ['student'],
+  شاگردان: ['student'],
+  'زده‌کوونکی': ['student'],
+  زدهکوونکی: ['student'],
+  زده: ['student'],
+  کوونکی: ['student'],
+  اضافه: ['add', 'create'],
+  ثبت: ['add', 'register'],
+  نام: ['register'],
+  حاضری: ['attendance'],
+  حاضري: ['attendance'],
+  امتحان: ['exam', 'results'],
+  ازموینه: ['exam', 'results'],
+  نتایج: ['results', 'grades'],
+  پایلې: ['results', 'grades'],
+  پرداخت: ['payment', 'fees'],
+  فیس: ['fees', 'payment'],
+  عواید: ['revenue', 'payments'],
+  رخصتی: ['leave'],
+  رخصتي: ['leave'],
+  کاربر: ['user'],
+  کارن: ['user'],
+  صلاحیت: ['permission'],
+  شعبه: ['branch'],
+  څانګه: ['branch'],
+  انبار: ['inventory'],
+  ګدام: ['inventory'],
+  دستیار: ['assistant'],
+  مرستندوی: ['assistant'],
+  پورتال: ['portal', 'student'],
+  چطور: ['how'],
+  چگونه: ['how'],
+  څنګه: ['how'],
+  فرزند: ['guardian', 'children'],
+  فرزندان: ['guardian', 'children'],
+  ماشوم: ['guardian', 'children'],
+  ماشومان: ['guardian', 'children'],
+  سرپرست: ['guardian'],
+};
+
+export function expandQueryTerms(query: string) {
+  const terms = tokenize(query);
+  const expanded = new Set(terms);
+  for (const term of terms) {
+    for (const alias of QUERY_ALIASES[term] ?? []) expanded.add(alias);
+  }
+  return [...expanded];
+}
+
 /** Keyword fallback used when the vector knowledge base is empty or embeddings fail. */
 export function searchBuiltinDocs(query: string, limit = 4): BuiltinDoc[] {
-  const terms = [...new Set(tokenize(query))];
+  const terms = [...new Set(expandQueryTerms(query))];
   if (!terms.length) return GUIDES.slice(0, 1);
   return BUILTIN_DOCS.map((doc) => {
     const title = doc.title.toLowerCase();

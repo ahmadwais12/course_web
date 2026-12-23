@@ -106,7 +106,16 @@ export async function completeUsage(
 export async function failUsage(
   admin: SupabaseClient,
   usageId: string,
-  input: { errorCategory: string; durationMs: number; inputTokens?: number; outputTokens?: number; pricing?: PricingRow[]; provider?: string; model?: string }
+  input: {
+    errorCategory: string;
+    durationMs: number;
+    inputTokens?: number;
+    outputTokens?: number;
+    pricing?: PricingRow[];
+    provider?: string;
+    model?: string;
+    errorDetail?: string | null;
+  }
 ) {
   const inputTokens = input.inputTokens ?? 0;
   const outputTokens = input.outputTokens ?? 0;
@@ -114,20 +123,25 @@ export async function failUsage(
     input.pricing && input.provider && input.model
       ? estimateCost(input.pricing, input.provider, input.model, inputTokens, outputTokens)
       : { cost: 0, currency: 'USD' };
-  const { error } = await admin
-    .from('ai_usage_logs')
-    .update({
-      status: 'failed',
-      error_category: input.errorCategory.slice(0, 60),
-      duration_ms: input.durationMs,
-      input_tokens: inputTokens,
-      output_tokens: outputTokens,
-      total_tokens: inputTokens + outputTokens,
-      estimated_cost: cost.cost,
-      currency: cost.currency,
-      completed_at: new Date().toISOString(),
-    })
-    .eq('id', usageId);
+  const payload: Record<string, unknown> = {
+    status: 'failed',
+    error_category: input.errorCategory.slice(0, 60),
+    duration_ms: input.durationMs,
+    input_tokens: inputTokens,
+    output_tokens: outputTokens,
+    total_tokens: inputTokens + outputTokens,
+    estimated_cost: cost.cost,
+    currency: cost.currency,
+    completed_at: new Date().toISOString(),
+  };
+  if (input.errorDetail) payload.error_detail = input.errorDetail.slice(0, 500);
+  const { error } = await admin.from('ai_usage_logs').update(payload).eq('id', usageId);
+  if (error && input.errorDetail && /error_detail/i.test(error.message)) {
+    delete payload.error_detail;
+    const retry = await admin.from('ai_usage_logs').update(payload).eq('id', usageId);
+    if (retry.error) console.error('[ai] failUsage failed:', retry.error.message);
+    return;
+  }
   if (error) console.error('[ai] failUsage failed:', error.message);
 }
 

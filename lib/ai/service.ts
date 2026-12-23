@@ -20,7 +20,7 @@ import { classifyIntent } from '@/lib/ai/intent';
 import { searchKnowledge } from '@/lib/ai/knowledge';
 import { newId } from '@/lib/id';
 import { detectLanguage } from '@/lib/ai/language';
-import { canRoleUseAI, isNonStaffRole, resolveAllowedModules } from '@/lib/ai/modules';
+import { canRoleUseAI, resolveAllowedModules } from '@/lib/ai/modules';
 import { toISODate } from '@/lib/ai/period';
 import { SUMMARY_SYSTEM_PROMPT, buildDocsContext, buildSystemPrompt, type DocSnippet } from '@/lib/ai/prompt';
 import { getAIProvider, isProviderConfigured } from '@/lib/ai/providers';
@@ -79,7 +79,7 @@ export async function resolveAccess(): Promise<AIAccess> {
   });
 
   let blocker: AIErrorCode | null = null;
-  if (isNonStaffRole(ctx.role)) blocker = 'role_not_allowed';
+  if (!ctx.role) blocker = 'role_not_allowed';
   else if (!settings.enabled) blocker = 'ai_disabled';
   else if (!isProviderConfigured(settings.provider)) blocker = 'provider_not_configured';
   else if (tenantSettings && (!tenantSettings.enabled || !tenantSettings.org_enabled)) blocker = 'ai_disabled_for_org';
@@ -328,7 +328,7 @@ export async function sendChat(
 
     const tools: ProviderToolDeclaration[] = [
       ...(supportAllowed ? [DOCS_TOOL_DECLARATION] : []),
-      ...getToolDeclarations(ctx.allowedModules),
+      ...getToolDeclarations(ctx.allowedModules, ctx.role),
     ];
 
     const contents: ProviderContent[] = [...historyToContents(history), { role: 'user', parts: userParts }];
@@ -468,6 +468,9 @@ export async function sendChat(
   } catch (error) {
     const category =
       error instanceof AIProviderError ? `provider_${error.category}` : error instanceof AIError ? error.code : 'internal';
+    const detail =
+      error instanceof Error ? error.message : typeof error === 'string' ? error : 'Unknown AI error';
+    console.error(`[ai] chat failed (${category}):`, detail);
     await failUsage(admin, reservation.usageId, {
       errorCategory: category,
       durationMs: Date.now() - started,
@@ -476,6 +479,7 @@ export async function sendChat(
       pricing,
       provider: settings.provider,
       model: modelUsed,
+      errorDetail: redactSecrets(detail),
     });
     if (userMessage) await deleteMessage(admin, ctx, userMessage.id);
     if (createdConversation && conversation) {

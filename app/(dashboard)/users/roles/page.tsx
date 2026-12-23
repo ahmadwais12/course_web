@@ -100,6 +100,7 @@ export default function RolesPage() {
   });
 
   const openAdd = () => {
+    if (!canCreate) return;
     setEditing(null);
     setName('');
     setSlug('');
@@ -232,6 +233,12 @@ export default function RolesPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!editing && !canCreate) {
+      const message = 'roles.create permission required';
+      setError(message);
+      toast.error(message);
+      return;
+    }
     if (!name.trim() || !slug.trim()) {
       const message = 'Role name and slug are required';
       setError(message);

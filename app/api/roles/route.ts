@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { GUARD_NAME } from '@/lib/rbac';
 import { toRoleSlug } from '@/lib/roles';
 import { requireDashboardUser } from '@/lib/dashboard-api';
+import { loadUserAbilities } from '@/lib/abilities-server';
 
 export async function GET() {
   try {
@@ -72,8 +73,12 @@ export async function POST(request: Request) {
   try {
     const auth = await requireDashboardUser();
     if (!auth.ok) return auth.response;
-    if (!auth.session.isPlatformUser && auth.session.role !== 'admin') {
-      return NextResponse.json({ error: 'Organization administrator access required' }, { status: 403 });
+    const permission = await loadUserAbilities(auth.session.admin, auth.session.userId);
+    if (permission.error) {
+      return NextResponse.json({ error: 'Unable to verify role permissions' }, { status: 503 });
+    }
+    if (!permission.abilities.includes('roles.create')) {
+      return NextResponse.json({ error: 'roles.create permission required' }, { status: 403 });
     }
     const body = await request.json();
     const name = String(body.name ?? '').trim();

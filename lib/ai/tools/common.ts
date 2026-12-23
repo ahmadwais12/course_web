@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { AIModule } from '@/lib/ai/modules';
+import { isClientRole, type AIModule } from '@/lib/ai/modules';
 import { PERIOD_KEYS, ToolArgumentError, resolvePeriod, type ResolvedPeriod } from '@/lib/ai/period';
 import type { ToolParameterSchema } from '@/lib/ai/providers/types';
 import type { AIRequestContext, ToolResult } from '@/lib/ai/types';
@@ -178,4 +178,116 @@ export async function teacherClassIds(db: ToolDb, ctx: AIRequestContext): Promis
 
 export function idsOrNil(ids: string[]) {
   return ids.length ? ids : [NIL_UUID];
+}
+
+export { isClientRole };
+
+/**
+ * Students see only their own record. Guardians/parents see linked children.
+ * Other roles get null (no family restriction).
+ */
+export async function familyStudentIds(
+  db: ToolDb,
+  ctx: AIRequestContext,
+  scope: 'academic' | 'finance' = 'academic'
+): Promise<string[] | null> {
+  if (!isClientRole(ctx.role)) return null;
+  const cached = scope === 'finance' ? ctx.familyFinanceIds : ctx.familyStudentIds;
+  if (cached) return cached;
+
+  let ids: string[] = [];
+  if (ctx.role === 'student') {
+    const { rows } = await fetchRows<{ id: string }>(
+      scoped(db.from('students').select('id'), ctx).eq('profile_id', ctx.userId).limit(20),
+      20
+    );
+    ids = rows.map((r) => r.id);
+    if (!ids.length && ctx.email) {
+      const { rows: byEmail } = await fetchRows<{ id: string }>(
+        scoped(db.from('students').select('id'), ctx).eq('email', ctx.email).limit(20),
+        20
+      );
+      ids = byEmail.map((r) => r.id);
+    }
+  } else {
+    const { rows: parents } = await fetchRows<{ id: string }>(
+      scoped(db.from('parents').select('id'), ctx).eq('profile_id', ctx.userId).limit(10),
+      10
+    );
+    let parentIds = parents.map((p) => p.id);
+    if (!parentIds.length && ctx.email) {
+      const { rows: byEmail } = await fetchRows<{ id: string }>(
+        scoped(db.from('parents').select('id'), ctx).eq('email', ctx.email).limit(10),
+        10
+      );
+      parentIds = byEmail.map((p) => p.id);
+    }
+    if (parentIds.length) {
+      const { rows: links } = await fetchRows<{
+        student_id: string | null;
+        relationship_status: string | null;
+        can_view_academic_records: boolean | null;
+        can_view_financial_records: boolean | null;
+      }>(
+        scoped(
+          db
+            .from('parent_students')
+            .select('student_id, relationship_status, can_view_academic_records, can_view_financial_records'),
+          ctx
+        )
+          .in('parent_id', parentIds)
+          .limit(50),
+        50
+      );
+      ids = links
+        .filter((link) => {
+          if (!link.student_id) return false;
+          if (link.relationship_status === 'inactive' || link.relationship_status === 'revoked') return false;
+          if (scope === 'finance') return link.can_view_financial_records !== false;
+          return link.can_view_academic_records !== false;
+        })
+        .map((link) => link.student_id as string);
+    }
+  }
+
+  if (scope === 'finance') ctx.familyFinanceIds = ids;
+  else ctx.familyStudentIds = ids;
+  return ids;
+}
+
+const CLIENT_LINK_MAP: Record<'student' | 'guardian', Record<string, { label: string; href: string }>> = {
+  student: {
+    '/students': { label: 'My Profile', href: '/student/profile' },
+    '/attendance': { label: 'Attendance', href: '/student/attendance' },
+    '/grades': { label: 'My Results', href: '/student/results' },
+    '/courses': { label: 'Courses & Subjects', href: '/student/academics' },
+    '/payments': { label: 'Fees & Invoices', href: '/student/finance' },
+    '/reports/finance': { label: 'Fees & Invoices', href: '/student/finance' },
+  },
+  guardian: {
+    '/students': { label: 'Children', href: '/guardian/children' },
+    '/attendance': { label: 'Attendance', href: '/guardian/attendance' },
+    '/grades': { label: 'Results', href: '/guardian/results' },
+    '/courses': { label: 'Children', href: '/guardian/children' },
+    '/payments': { label: 'Fees & Invoices', href: '/guardian/finance' },
+    '/reports/finance': { label: 'Fees & Invoices', href: '/guardian/finance' },
+  },
+};
+
+/** Point student/guardian answers at portal pages they can actually open. */
+export function rewriteClientLinks(
+  role: string,
+  links: { label: string; href: string }[] | undefined
+) {
+  if (!links?.length || !isClientRole(role)) return links;
+  const map = CLIENT_LINK_MAP[role === 'student' ? 'student' : 'guardian'];
+  const seen = new Set<string>();
+  const out: { label: string; href: string }[] = [];
+  for (const link of links) {
+    const mapped = map[link.href];
+    if (!mapped || seen.has(mapped.href)) continue;
+    seen.add(mapped.href);
+    out.push(mapped);
+  }
+  return out;
 }

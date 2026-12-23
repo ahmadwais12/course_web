@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { ShieldOff } from 'lucide-react';
 import { usePermissions } from '@/context/PermissionsContext';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
@@ -10,6 +10,7 @@ import {
   permissionForPath,
   type CrudAction,
 } from '@/lib/route-permissions';
+import { requiredActionForPath } from '@/lib/permission-actions';
 
 type PermissionGateProps = {
   /** Explicit permission name, e.g. `students.view`. */
@@ -78,19 +79,22 @@ export default function PermissionGate({
   return <>{children}</>;
 }
 
-/** Thin wrapper: gate current route with `.view`. */
+/** Thin wrapper: gate current route with `.view`, or `.create` on create pages. */
 export function RoutePermissionGate({ children }: { children: React.ReactNode }) {
-  const { canView, loading, permissions } = useModulePermissions();
+  const pathname = usePathname() || '/';
+  const { loading, permissions, can } = useModulePermissions();
   const { loading: permsLoading } = usePermissions();
 
   if (loading || permsLoading) {
     return <PageSkeleton />;
   }
-  // Unmapped routes stay open (e.g. profile).
-  if (!permissions) return <>{children}</>;
+  if (!permissions) {
+    return <Denied required={null} />;
+  }
 
-  if (!canView) {
-    return <Denied required={permissions.view} />;
+  const action = requiredActionForPath(pathname);
+  if (!can(action)) {
+    return <Denied required={permissions[action]} />;
   }
 
   return <>{children}</>;

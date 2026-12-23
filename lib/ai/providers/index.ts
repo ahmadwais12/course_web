@@ -10,7 +10,8 @@ export const SUPPORTED_PROVIDERS = ['gemini'] as const;
  */
 export function getProviderApiKey(provider: string): string | null {
   if (provider === 'gemini') {
-    const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_GEMINI_API_KEY || '';
+    const key =
+      process.env.GEMINI_API_KEY || process.env.GOOGLE_GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '';
     return key.trim() || null;
   }
   return null;

@@ -1,5 +1,5 @@
 /**
- * Create login accounts for new businesses (Admin) and branches (Branch Admin).
+ * Create login accounts for new businesses (Business Admin) and branches (Branch Admin).
  */
 
 import type { OrganizationType } from '@/lib/business';

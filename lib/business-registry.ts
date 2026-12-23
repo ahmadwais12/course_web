@@ -1,5 +1,5 @@
 /**
- * Sync central/branch orgs into public.businesses with Admin / Branch Admin roles.
+ * Sync central/branch orgs into public.businesses with Business Admin / Branch Admin roles.
  * Tenants remain the scoping key; businesses is the dedicated registry.
  */
 
@@ -11,16 +11,14 @@ type SupabaseLike = {
 };
 
 export const BUSINESS_ROLE_SLUGS = {
-  central: 'admin',
+  central: 'business_admin',
   branch: 'branch_admin',
 } as const;
 
-/** Resolve Admin or Branch Admin role id from public.roles. */
-export async function resolveOrgRoleId(
+async function roleIdBySlug(
   supabase: SupabaseLike,
-  organizationType: OrganizationType
+  slug: string
 ): Promise<string | null> {
-  const slug = BUSINESS_ROLE_SLUGS[organizationType];
   const { data, error } = await supabase
     .from('roles')
     .select('id')
@@ -40,6 +38,18 @@ export async function resolveOrgRoleId(
   }
 
   return (data?.id as string | undefined) ?? null;
+}
+
+/** Resolve Business Admin or Branch Admin role id from public.roles. */
+export async function resolveOrgRoleId(
+  supabase: SupabaseLike,
+  organizationType: OrganizationType
+): Promise<string | null> {
+  const slug = BUSINESS_ROLE_SLUGS[organizationType];
+  const roleId = await roleIdBySlug(supabase, slug);
+  if (roleId) return roleId;
+  if (organizationType === 'central') return roleIdBySlug(supabase, 'admin');
+  return null;
 }
 
 type TenantLike = {
@@ -129,7 +139,7 @@ function registryPayloadFromTenant(
   };
 }
 
-/** Insert or update the businesses row for a tenant (Admin / Branch Admin linked). */
+/** Insert or update the businesses row for a tenant (Business Admin / Branch Admin linked). */
 export async function syncBusinessRegistry(
   supabase: SupabaseLike,
   tenant: TenantLike,

@@ -33,7 +33,10 @@ export const AI_MODULE_LABELS: Record<AIModule, string> = {
 /** Platform owners — may operate without a tenant (platform-wide scope). */
 export const PLATFORM_ROLES = ['super_admin', 'ceo'] as const;
 
-export const NON_STAFF_ROLES = ['student', 'guardian', 'parent'] as const;
+/** Students and guardians may use the assistant, but only for their own (or linked) records. */
+export const CLIENT_ROLES = ['student', 'guardian', 'parent'] as const;
+
+export const NON_STAFF_ROLES = CLIENT_ROLES;
 
 /** Roles that may manage organization-level AI settings for their own organization. */
 export const ORG_ADMIN_ROLES = ['super_admin', 'ceo', 'admin'] as const;
@@ -85,8 +88,12 @@ export function isPlatformRole(role: string | null | undefined) {
   return Boolean(role && (PLATFORM_ROLES as readonly string[]).includes(role));
 }
 
+export function isClientRole(role: string | null | undefined) {
+  return Boolean(role && (CLIENT_ROLES as readonly string[]).includes(role));
+}
+
 export function isNonStaffRole(role: string | null | undefined) {
-  return !role || (NON_STAFF_ROLES as readonly string[]).includes(role);
+  return !role || isClientRole(role);
 }
 
 export function isOrgAdminRole(role: string | null | undefined) {
@@ -99,10 +106,14 @@ export function isAIModule(value: unknown): value is AIModule {
 
 /** Whether a role may use the assistant at all, given the organization's allowed-roles list. */
 export function canRoleUseAI(role: string | null | undefined, allowedRoles?: readonly string[] | null) {
-  if (isNonStaffRole(role)) return false;
+  if (!role) return false;
   if (isPlatformRole(role)) return true;
+  if (isClientRole(role)) {
+    if (!allowedRoles || allowedRoles.length === 0) return true;
+    return allowedRoles.includes(role) || (role === 'parent' && allowedRoles.includes('guardian'));
+  }
   if (!allowedRoles || allowedRoles.length === 0) return true;
-  return allowedRoles.includes(role as string);
+  return allowedRoles.includes(role);
 }
 
 export type ModuleAccessInput = {
@@ -117,7 +128,15 @@ export type ModuleAccessInput = {
 /** Modules this user may query — role default OR explicit ability, then org + capability filters. */
 export function resolveAllowedModules(input: ModuleAccessInput): AIModule[] {
   const { role, abilities, tenantAllowedModules, isPlatformScope, capabilities } = input;
-  if (isNonStaffRole(role)) return [];
+  if (!role) return [];
+  if (isClientRole(role)) {
+    return (['platform_support', 'academic', 'finance'] as AIModule[]).filter((module) => {
+      if (module === 'platform_support' && capabilities?.platform_support === false) return false;
+      if (module !== 'platform_support' && capabilities?.business_data === false) return false;
+      if (tenantAllowedModules && !tenantAllowedModules.includes(module)) return false;
+      return true;
+    });
+  }
 
   return AI_MODULES.filter((module) => {
     if (module === 'inventory' && !isPlatformScope) return false;

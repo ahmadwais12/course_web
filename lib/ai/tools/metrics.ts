@@ -8,6 +8,7 @@ import type { AIRequestContext } from '@/lib/ai/types';
 import {
   dayEnd,
   dayStart,
+  familyStudentIds,
   fetchRows,
   idsOrNil,
   money,
@@ -30,17 +31,17 @@ export type PaymentRow = {
 };
 
 export async function loadPayments(db: ToolDb, ctx: AIRequestContext, p: ResolvedPeriod) {
-  return fetchRows<PaymentRow>(
-    scoped(
-      db
-        .from('payments')
-        .select('amount, refund_amount, discount_amount, status, payment_method, payment_type, payment_date, tenant_id'),
-      ctx
-    )
-      .gte('payment_date', p.from)
-      .lte('payment_date', p.to)
-      .limit(10000)
-  );
+  const familyIds = await familyStudentIds(db, ctx, 'finance');
+  let query = scoped(
+    db
+      .from('payments')
+      .select('amount, refund_amount, discount_amount, status, payment_method, payment_type, payment_date, tenant_id, student_id'),
+    ctx
+  )
+    .gte('payment_date', p.from)
+    .lte('payment_date', p.to);
+  if (familyIds) query = query.in('student_id', idsOrNil(familyIds));
+  return fetchRows<PaymentRow>(query.limit(10000));
 }
 
 export function revenueOf(rows: PaymentRow[]) {
@@ -94,18 +95,22 @@ export type StudentRow = {
 };
 
 export async function loadStudents(db: ToolDb, ctx: AIRequestContext, columns = 'id, status, tenant_id, class_id, created_at') {
-  const classIds = await teacherClassIds(db, ctx);
+  const familyIds = await familyStudentIds(db, ctx, 'academic');
+  const classIds = familyIds ? null : await teacherClassIds(db, ctx);
   let query = scoped(db.from('students').select(columns), ctx);
-  if (classIds) query = query.in('class_id', idsOrNil(classIds));
+  if (familyIds) query = query.in('id', idsOrNil(familyIds));
+  else if (classIds) query = query.in('class_id', idsOrNil(classIds));
   return fetchRows<StudentRow>(query.limit(10000));
 }
 
 export async function loadNewStudents(db: ToolDb, ctx: AIRequestContext, p: ResolvedPeriod) {
-  const classIds = await teacherClassIds(db, ctx);
+  const familyIds = await familyStudentIds(db, ctx, 'academic');
+  const classIds = familyIds ? null : await teacherClassIds(db, ctx);
   let query = scoped(db.from('students').select('id, status, tenant_id, created_at'), ctx)
     .gte('created_at', dayStart(p.from))
     .lte('created_at', dayEnd(p.to));
-  if (classIds) query = query.in('class_id', idsOrNil(classIds));
+  if (familyIds) query = query.in('id', idsOrNil(familyIds));
+  else if (classIds) query = query.in('class_id', idsOrNil(classIds));
   return fetchRows<StudentRow>(query.limit(10000));
 }
 
@@ -113,13 +118,16 @@ export type AttendanceRow = { person_id: string; status: string | null; date: st
 
 /** Student attendance in range; teachers are limited to students of their own classes. */
 export async function loadStudentAttendance(db: ToolDb, ctx: AIRequestContext, p: ResolvedPeriod) {
-  const classIds = await teacherClassIds(db, ctx);
+  const familyIds = await familyStudentIds(db, ctx, 'academic');
+  const classIds = familyIds ? null : await teacherClassIds(db, ctx);
   let query = scoped(db.from('attendance').select('person_id, status, date, tenant_id'), ctx)
     .eq('person_type', 'student')
     .gte('date', p.from)
     .lte('date', p.to);
   let restrictedTo: Set<string> | null = null;
-  if (classIds) {
+  if (familyIds) {
+    query = query.in('person_id', idsOrNil(familyIds));
+  } else if (classIds) {
     const { rows } = await fetchRows<{ id: string }>(
       scoped(db.from('students').select('id'), ctx).in('class_id', idsOrNil(classIds)).limit(500),
       500

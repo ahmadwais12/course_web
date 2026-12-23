@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AIMessageMetadata } from '@/lib/ai/types';
 import type { Language } from '@/lib/i18n';
 import { newId } from '@/lib/id';
+import { ensureBrowserSession } from '@/lib/auth-session';
+import { createClient } from '@/lib/supabase/client';
 
 export type ChatMessage = {
   id: string;
@@ -46,25 +48,58 @@ function newRequestId() {
 const STATUS_TTL_MS = 30_000;
 const statusCache = new Map<Language, { at: number; promise: Promise<AIStatus> }>();
 
+function unavailableStatus(reason: string | null, message: string | null): AIStatus {
+  return { available: false, reason, message, suggestions: [] };
+}
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function requestStatus(lang: Language): Promise<AIStatus> {
-  try {
-    const res = await fetch(`/api/ai/status?lang=${lang}`, { cache: 'no-store' });
-    const json = await res.json().catch(() => null);
-    if (!res.ok || !json) {
-      return { available: false, reason: json?.code ?? 'error', message: json?.error ?? null, suggestions: [] };
+  // Dashboard chrome can mount before the browser session is restored, so the
+  // first status call may 401 even though the user is already signed in.
+  const session = await ensureBrowserSession(createClient());
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const res = await fetch(`/api/ai/status?lang=${lang}`, {
+        cache: 'no-store',
+        credentials: 'include',
+      });
+      const json = await res.json().catch(() => null);
+      if (res.status === 401 && session?.user && attempt < 3) {
+        await sleep(250 * (attempt + 1));
+        continue;
+      }
+      if (res.status === 401 && !session?.user) {
+        return unavailableStatus('unauthorized', json?.error ?? 'Please sign in to use the AI Assistant.');
+      }
+      if (!res.ok || !json) {
+        return unavailableStatus(json?.code ?? 'error', json?.error ?? null);
+      }
+      return json as AIStatus;
+    } catch {
+      if (attempt < 3) {
+        await sleep(250 * (attempt + 1));
+        continue;
+      }
+      return unavailableStatus('network', null);
     }
-    return json as AIStatus;
-  } catch {
-    statusCache.delete(lang);
-    return { available: false, reason: 'network', message: null, suggestions: [] };
   }
+  return unavailableStatus('unauthorized', 'Please sign in to use the AI Assistant.');
 }
 
 /** Sidebar, widget, and pages share one in-flight status request. */
 function fetchStatus(lang: Language, force = false) {
   const cached = statusCache.get(lang);
   if (!force && cached && Date.now() - cached.at < STATUS_TTL_MS) return cached.promise;
-  const promise = requestStatus(lang);
+  const promise = requestStatus(lang).then((status) => {
+    // Never keep a signed-out result: the session may finish restoring a moment later.
+    if (!status.available && (status.reason === 'unauthorized' || status.reason === 'network')) {
+      statusCache.delete(lang);
+    }
+    return status;
+  });
   statusCache.set(lang, { at: Date.now(), promise });
   return promise;
 }
@@ -84,7 +119,25 @@ export function useAIStatus(lang: Language) {
 
   useEffect(() => {
     void load(false);
-  }, [load]);
+
+    const supabase = createClient();
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (
+        event === 'SIGNED_IN' ||
+        event === 'SIGNED_OUT' ||
+        event === 'TOKEN_REFRESHED' ||
+        event === 'USER_UPDATED' ||
+        event === 'INITIAL_SESSION'
+      ) {
+        if (event === 'SIGNED_OUT') statusCache.delete(lang);
+        void load(true);
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, [load, lang]);
 
   const refresh = useCallback(() => load(true), [load]);
   return { status, loading, refresh };
@@ -130,8 +183,10 @@ export function useAIChat(options: { lang: Language; pagePath?: string | null; o
         ]);
       }
       try {
+        await ensureBrowserSession(createClient());
         const res = await fetch('/api/ai/chat', {
           method: 'POST',
+          credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             message: text,
@@ -188,7 +243,11 @@ export function useAIChat(options: { lang: Language; pagePath?: string | null; o
     setLoadingConversation(true);
     setFailed(null);
     try {
-      const res = await fetch(`/api/ai/conversations/${id}?limit=30`, { cache: 'no-store' });
+      await ensureBrowserSession(createClient());
+      const res = await fetch(`/api/ai/conversations/${id}?limit=30`, {
+        cache: 'no-store',
+        credentials: 'include',
+      });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json) {
         setConversationId(null);
@@ -211,6 +270,7 @@ export function useAIChat(options: { lang: Language; pagePath?: string | null; o
     if (!id || !oldest) return;
     const res = await fetch(`/api/ai/conversations/${id}?limit=30&before=${encodeURIComponent(oldest.created_at)}`, {
       cache: 'no-store',
+      credentials: 'include',
     });
     const json = await res.json().catch(() => null);
     if (!res.ok || !json) return;
@@ -224,6 +284,7 @@ export function useAIChat(options: { lang: Language; pagePath?: string | null; o
     setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, feedback: next } : m)));
     await fetch(`/api/ai/messages/${messageId}/feedback`, {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ feedback: next }),
     }).catch(() => undefined);

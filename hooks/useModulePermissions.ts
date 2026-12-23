@@ -21,7 +21,7 @@ export function useModulePermissions(moduleOrNull?: string | null) {
   return useMemo(() => {
     const perms = moduleKey ? crudPermissionsForModule(moduleKey) : null;
     const check = (action: CrudAction) => {
-      if (!perms) return true;
+      if (!perms) return false;
       if (loading) return false;
       return can(perms[action]);
     };

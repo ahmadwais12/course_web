@@ -3,7 +3,9 @@ import {
   PERIOD_PARAMS,
   countBy,
   fetchRows,
+  familyStudentIds,
   idsOrNil,
+  isClientRole,
   labelTenants,
   num,
   pct,
@@ -18,7 +20,9 @@ import {
 import { attendanceOf, loadStudentAttendance, loadStudents } from '@/lib/ai/tools/metrics';
 
 function teacherNote(ctx: { role: string }) {
-  return ctx.role === 'teacher' ? ['Limited to students in classes assigned to you.'] : [];
+  if (ctx.role === 'teacher') return ['Limited to students in classes assigned to you.'];
+  if (isClientRole(ctx.role)) return ['Limited to your own records, or the children linked to your guardian account.'];
+  return [];
 }
 
 async function classNames(
@@ -79,11 +83,13 @@ const getEnrollmentSummary: ToolDefinition = {
   parameters: { type: 'object', properties: { ...PERIOD_PARAMS } },
   async execute(args, ctx, db) {
     const period = periodFrom(args);
-    const classIds = await teacherClassIds(db, ctx);
-    let query = scoped(db.from('student_enrollments').select('status, class_id, tenant_id, enrollment_date'), ctx)
+    const familyIds = await familyStudentIds(db, ctx, 'academic');
+    const classIds = familyIds ? null : await teacherClassIds(db, ctx);
+    let query = scoped(db.from('student_enrollments').select('status, class_id, tenant_id, enrollment_date, student_id'), ctx)
       .gte('enrollment_date', period.from)
       .lte('enrollment_date', period.to);
-    if (classIds) query = query.in('class_id', idsOrNil(classIds));
+    if (familyIds) query = query.in('student_id', idsOrNil(familyIds));
+    else if (classIds) query = query.in('class_id', idsOrNil(classIds));
     const { rows, truncated } = await fetchRows<{
       status: string | null;
       class_id: string | null;
@@ -253,7 +259,8 @@ const getExamResultsSummary: ToolDefinition = {
   },
   async execute(args, ctx, db) {
     const period = periodFrom(args, 'this_year');
-    const classIds = await teacherClassIds(db, ctx);
+    const familyIds = await familyStudentIds(db, ctx, 'academic');
+    const classIds = familyIds ? null : await teacherClassIds(db, ctx);
     let examQuery = scoped(
       db.from('exams').select('id, name, exam_type, exam_date, total_marks, passing_marks, status, class_id'),
       ctx
@@ -271,11 +278,14 @@ const getExamResultsSummary: ToolDefinition = {
       passing_marks: number | null;
     }>(examQuery, 50);
 
-    const { rows: grades } = exams.length
+    let gradeQuery = exams.length
+      ? scoped(db.from('grades').select('exam_id, score, max_score, percentage, student_id'), ctx)
+          .in('exam_id', exams.map((e) => e.id))
+      : null;
+    if (gradeQuery && familyIds) gradeQuery = gradeQuery.in('student_id', idsOrNil(familyIds));
+    const { rows: grades } = gradeQuery
       ? await fetchRows<{ exam_id: string; score: number | null; max_score: number | null; percentage: number | null }>(
-          scoped(db.from('grades').select('exam_id, score, max_score, percentage'), ctx)
-            .in('exam_id', exams.map((e) => e.id))
-            .limit(10000)
+          gradeQuery.limit(10000)
         )
       : { rows: [] };
 
@@ -336,11 +346,12 @@ const getCourseEnrollmentSummary: ToolDefinition = {
     const limit = num(args.limit) || 10;
     let courseQuery = scoped(db.from('courses').select('id, name, code, status'), ctx);
     if (ctx.role === 'teacher') courseQuery = courseQuery.eq('teacher_id', ctx.userId);
+    const familyIds = await familyStudentIds(db, ctx, 'academic');
+    let studentQuery = scoped(db.from('students').select('course_ids, status'), ctx);
+    if (familyIds) studentQuery = studentQuery.in('id', idsOrNil(familyIds));
     const [{ rows: courses }, { rows: students, truncated }] = await Promise.all([
       fetchRows<{ id: string; name: string; code: string | null; status: string | null }>(courseQuery.limit(1000), 1000),
-      fetchRows<{ course_ids: string[] | null; status: string | null }>(
-        scoped(db.from('students').select('course_ids, status'), ctx).limit(10000)
-      ),
+      fetchRows<{ course_ids: string[] | null; status: string | null }>(studentQuery.limit(10000)),
     ]);
     const counts: Record<string, number> = {};
     for (const s of students) for (const id of s.course_ids ?? []) counts[id] = (counts[id] ?? 0) + 1;

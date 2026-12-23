@@ -56,30 +56,29 @@ export async function GET() {
     const auth = await requireDashboardUser();
     if (!auth.ok) return auth.response;
     const { admin, tenantId } = auth.session;
+    const { applyTenantScope, visibleTenantIds } = await import('@/lib/tenant-scope');
+    const tenantIds = await visibleTenantIds(admin, auth.session);
 
     const [staffRes, teacherRes, departmentRes, tenantRes] = await Promise.all([
-      (() => {
-        const query = admin
+      applyTenantScope(
+        admin
           .from('staff')
           .select(
             'id, profile_id, full_name, employee_code, email, phone, designation, department, salary, status, join_date, contract_type, photo_url, salary_currency_code, salary_exchange_rate, salary_base_amount, salary_base_currency_code'
           )
-          .order('join_date', { ascending: false });
-        return tenantId ? query.eq('tenant_id', tenantId) : query;
-      })(),
-      (() => {
-        const query = admin
+          .order('join_date', { ascending: false }),
+        tenantIds
+      ),
+      applyTenantScope(
+        admin
           .from('teachers')
           .select(
             'id, profile_id, full_name, employee_code, email, phone, specialization, department_id, salary, salary_currency_code, salary_exchange_rate, salary_base_amount, salary_base_currency_code, status, join_date, contract_type, photo_url'
           )
-          .order('join_date', { ascending: false });
-        return tenantId ? query.eq('tenant_id', tenantId) : query;
-      })(),
-      (() => {
-        const query = admin.from('departments').select('id, name').order('name');
-        return tenantId ? query.eq('tenant_id', tenantId) : query;
-      })(),
+          .order('join_date', { ascending: false }),
+        tenantIds
+      ),
+      applyTenantScope(admin.from('departments').select('id, name').order('name'), tenantIds),
       tenantId ? admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle() : Promise.resolve({ data: null, error: null }),
     ]);
 

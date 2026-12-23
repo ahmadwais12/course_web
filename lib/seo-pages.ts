@@ -420,6 +420,11 @@ export const PRIVATE_APP_PAGES = [
     description: 'Guardian dashboard with linked children, attendance, average grades, fees, and school announcements.',
   },
   {
+    path: '/guardian/assistant',
+    title: 'Guardian Assistant',
+    description: 'Ask the Pouyan AI Assistant about linked children, attendance, results, fees, and how to use the guardian portal.',
+  },
+  {
     path: '/guardian/children',
     title: 'My Children',
     description: 'Students linked to the signed-in guardian account with class, attendance, and fee balance.',
@@ -453,6 +458,11 @@ export const PRIVATE_APP_PAGES = [
     path: '/student',
     title: 'Student Portal',
     description: 'Student dashboard with academics, attendance, assignments, exams, fees, and documents.',
+  },
+  {
+    path: '/student/assistant',
+    title: 'Student Assistant',
+    description: 'Ask the Pouyan AI Assistant about your attendance, results, fees, and how to use the student portal.',
   },
   {
     path: '/student/profile',

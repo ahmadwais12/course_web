@@ -47,7 +47,19 @@ export default function AIAssistantWidget() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  if (pathname.startsWith('/ai-assistant')) return null;
+  if (
+    pathname.startsWith('/ai-assistant') ||
+    pathname.startsWith('/student/assistant') ||
+    pathname.startsWith('/guardian/assistant')
+  ) {
+    return null;
+  }
+
+  const assistantPath = pathname.startsWith('/student')
+    ? '/student/assistant'
+    : pathname.startsWith('/guardian')
+      ? '/guardian/assistant'
+      : '/ai-assistant';
   if (!status || (!status.available && HIDDEN_REASONS.has(status.reason ?? ''))) return null;
 
   const newChat = () => {
@@ -86,7 +98,7 @@ export default function AIAssistantWidget() {
                 <Plus size={16} />
               </button>
               <Link
-                href={chat.conversationId ? `/ai-assistant?c=${chat.conversationId}` : '/ai-assistant'}
+                href={chat.conversationId ? `${assistantPath}?c=${chat.conversationId}` : assistantPath}
                 className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
                 aria-label={strings.expand}
                 title={strings.expand}

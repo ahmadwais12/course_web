@@ -21,6 +21,8 @@ export function portalModuleFromPath(pathname: string): string | null {
 
   const portal = parts[0];
   if (parts.length === 1) return `portal_${portal}`;
+  // Assistant is part of the portal home, so existing student/guardian grants cover it.
+  if (parts[1] === 'assistant') return `portal_${portal}`;
 
   const rest = parts
     .slice(1)
@@ -99,6 +101,8 @@ export function portalModulesForRoleSlug(slug: string): string[] {
   if (
     [
       'admin',
+      'business_admin',
+      'branch_admin',
       'branch_manager',
       'staff',
       'academic_support',

@@ -152,6 +152,24 @@ export async function restoreBrowserSession(supabase: SupabaseClient): Promise<S
   return null;
 }
 
+/**
+ * Dashboard pages mount before cookies/local backup are applied. Wait until that
+ * restore finishes so signed-in API calls are not treated as logged out.
+ */
+export async function ensureBrowserSession(supabase: SupabaseClient): Promise<Session | null> {
+  let session = await restoreBrowserSession(supabase);
+  if (session?.user) return session;
+
+  const hasBackup = Boolean(readSessionBackup());
+  const hasAuthCookie =
+    typeof document !== 'undefined' && document.cookie.includes('-auth-token');
+  if (!hasBackup && !hasAuthCookie) return null;
+
+  await wait(300);
+  session = await restoreBrowserSession(supabase);
+  return session?.user ? session : null;
+}
+
 export async function syncBrowserSession(): Promise<{ ok: true; body: Record<string, unknown> } | { ok: false; unauthorized: boolean }> {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {

@@ -27,7 +27,7 @@ export async function GET(request: Request) {
       organization: ctx.organizationName,
       scope: ctx.scopeLabel,
       allowedModules: ctx.allowedModules,
-      suggestions: blocker ? [] : getSuggestions(ctx.allowedModules, language),
+      suggestions: blocker ? [] : getSuggestions(ctx.allowedModules, language, 6, ctx.role),
       canManageOrganization:
         isPlatformRole(ctx.role) || (isOrgAdminRole(ctx.role) && Boolean(ctx.organizationId)),
       isPlatformAdmin: isPlatformRole(ctx.role),

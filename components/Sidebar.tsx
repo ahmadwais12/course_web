@@ -225,7 +225,7 @@ function SidebarNavBody({
   const canSeeModuleItem = (item: SidebarItem) => {
     if (platformAccess) return true;
     const viewPerm = viewPermissionForHref(item.href);
-    if (!viewPerm) return true;
+    if (!viewPerm) return false;
     if (permsLoading) return false;
     return can(viewPerm);
   };

@@ -2,7 +2,9 @@ import { monthKey, toISODate } from '@/lib/ai/period';
 import {
   PERIOD_PARAMS,
   countBy,
+  familyStudentIds,
   fetchRows,
+  idsOrNil,
   labelTenants,
   money,
   num,
@@ -46,16 +48,17 @@ function outstandingOf(r: InvoiceRow) {
 }
 
 async function loadOpenInvoices(db: Parameters<ToolDefinition['execute']>[2], ctx: Parameters<ToolDefinition['execute']>[1]) {
-  return fetchRows<InvoiceRow>(
-    scoped(
-      db
-        .from('invoices')
-        .select('amount, discount_amount, tax_amount, paid_amount, total_amount, outstanding_amount, due_date, status, tenant_id'),
-      ctx
-    )
-      .in('status', ['pending', 'overdue'])
-      .limit(10000)
-  );
+  let query = scoped(
+    db
+      .from('invoices')
+      .select(
+        'amount, discount_amount, tax_amount, paid_amount, total_amount, outstanding_amount, due_date, status, tenant_id, student_id'
+      ),
+    ctx
+  ).in('status', ['pending', 'overdue']);
+  const familyIds = await familyStudentIds(db, ctx, 'finance');
+  if (familyIds) query = query.in('student_id', idsOrNil(familyIds));
+  return fetchRows<InvoiceRow>(query.limit(10000));
 }
 
 const getRevenueSummary: ToolDefinition = {
@@ -164,13 +167,15 @@ const getUnpaidFees: ToolDefinition = {
   async execute(args, ctx, db) {
     const limit = num(args.limit) || 10;
     const today = toISODate(new Date());
+    const familyIds = await familyStudentIds(db, ctx, 'finance');
+    let studentQuery = scoped(db.from('students').select('full_name, outstanding_balance, status'), ctx)
+      .gt('outstanding_balance', 0)
+      .order('outstanding_balance', { ascending: false });
+    if (familyIds) studentQuery = studentQuery.in('id', idsOrNil(familyIds));
     const [{ rows: invoices, truncated }, { rows: students }] = await Promise.all([
       loadOpenInvoices(db, ctx),
       fetchRows<{ full_name: string | null; outstanding_balance: number | null; status: string | null }>(
-        scoped(db.from('students').select('full_name, outstanding_balance, status'), ctx)
-          .gt('outstanding_balance', 0)
-          .order('outstanding_balance', { ascending: false })
-          .limit(5000),
+        studentQuery.limit(5000),
         5000
       ),
     ]);

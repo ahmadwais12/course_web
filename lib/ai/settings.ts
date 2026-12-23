@@ -160,7 +160,18 @@ export async function loadPlanLimits(admin: SupabaseClient): Promise<PlanLimitRo
     throw new AIError('internal', error.message);
   }
   const rows = (data ?? []) as PlanLimitRow[];
-  return rows.length ? rows : [DEFAULT_PLAN_LIMIT];
+  const merged = rows.length ? [...rows] : [DEFAULT_PLAN_LIMIT];
+  if (!merged.some((row) => row.plan_slug === 'pro')) {
+    const professional = merged.find((row) => row.plan_slug === 'professional');
+    merged.push({
+      plan_slug: 'pro',
+      label: 'Pro',
+      monthly_limit: professional?.monthly_limit ?? 2000,
+      daily_limit: professional?.daily_limit ?? 100,
+      per_minute_limit: professional?.per_minute_limit ?? 10,
+    });
+  }
+  return merged;
 }
 
 export async function loadPricing(admin: SupabaseClient): Promise<PricingRow[]> {
@@ -169,5 +180,14 @@ export async function loadPricing(admin: SupabaseClient): Promise<PricingRow[]> 
     if (isMissingTableError(error)) return [];
     throw new AIError('internal', error.message);
   }
-  return (data ?? []) as PricingRow[];
+  const rows = ((data ?? []) as PricingRow[]).slice();
+  const defaults: PricingRow[] = [
+    { provider: 'gemini', model: 'gemini-3.5-flash-lite', input_per_million: 0.1, output_per_million: 0.4, currency: 'USD', is_active: true },
+    { provider: 'gemini', model: 'gemini-3.5-flash', input_per_million: 0.3, output_per_million: 2.5, currency: 'USD', is_active: true },
+    { provider: 'gemini', model: 'gemini-2.5-flash-lite', input_per_million: 0.1, output_per_million: 0.4, currency: 'USD', is_active: true },
+  ];
+  for (const row of defaults) {
+    if (!rows.some((existing) => existing.provider === row.provider && existing.model === row.model)) rows.push(row);
+  }
+  return rows;
 }

@@ -17,6 +17,7 @@ import {
   syncStudentDenormalizedGuardian,
   type GuardianMode,
 } from '@/lib/guardian-server';
+import { applyTenantScope, visibleTenantIds } from '@/lib/tenant-scope';
 
 const RELATIONSHIPS = new Set(RELATIONSHIP_TYPES.map((item) => item.value));
 const GENDERS = new Set(['Male', 'Female', 'Other']);
@@ -56,21 +57,26 @@ export async function GET() {
         return NextResponse.json({ error: 'Student directory access required' }, { status: 403 });
       }
     }
-    let query = supabase
-      .from('students')
-      .select('id, student_code, full_name, email, phone, status, enrollment_date, program_id, photo_url, profile_id')
-      .order('created_at', { ascending: false })
-      .limit(100);
-    if (!access.session.isPlatformUser) query = query.eq('tenant_id', access.session.tenantId);
-
-    let { data, error } = await query.is('deleted_at', null);
-    if (error && /deleted_at/i.test(error.message)) {
-      let retryQuery = supabase
+    const tenantIds = await visibleTenantIds(supabase, access.session);
+    let query = applyTenantScope(
+      supabase
         .from('students')
         .select('id, student_code, full_name, email, phone, status, enrollment_date, program_id, photo_url, profile_id')
         .order('created_at', { ascending: false })
-        .limit(100);
-      if (!access.session.isPlatformUser) retryQuery = retryQuery.eq('tenant_id', access.session.tenantId);
+        .limit(100),
+      tenantIds
+    );
+
+    let { data, error } = await query.is('deleted_at', null);
+    if (error && /deleted_at/i.test(error.message)) {
+      const retryQuery = applyTenantScope(
+        supabase
+          .from('students')
+          .select('id, student_code, full_name, email, phone, status, enrollment_date, program_id, photo_url, profile_id')
+          .order('created_at', { ascending: false })
+          .limit(100),
+        tenantIds
+      );
       const retry = await retryQuery;
       data = retry.data;
       error = retry.error;

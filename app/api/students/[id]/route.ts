@@ -3,6 +3,7 @@ import { requireDashboardUser, dashboardError } from '@/lib/dashboard-api';
 import { loadUserAbilities } from '@/lib/abilities-server';
 import { listStudentGuardians } from '@/lib/guardian-server';
 import { permissionsFromRow, relationshipLabel } from '@/lib/guardian';
+import { applyTenantScope, visibleTenantIds } from '@/lib/tenant-scope';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -32,9 +33,8 @@ export async function GET(_request: Request, { params }: Params) {
       )
       .eq('id', id);
 
-    if (session.tenantId) {
-      query = query.eq('tenant_id', session.tenantId);
-    }
+    const tenantIds = await visibleTenantIds(session.admin, session);
+    query = applyTenantScope(query, tenantIds);
 
     const { data: student, error } = await query.maybeSingle();
     if (error) {

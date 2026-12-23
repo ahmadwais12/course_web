@@ -7,6 +7,13 @@ import {
   buildPermissionName,
   isModulePermissionName,
 } from '@/lib/permission-modules';
+
+const ORG_ADMIN_ROLE_SLUGS = new Set([
+  'admin',
+  'business_admin',
+  'branch_admin',
+  'branch_manager',
+]);
 import {
   allPortalPermissionNames,
   portalModulesForRoleSlug,
@@ -100,13 +107,35 @@ export async function seedDefaultPermissionsAndGrantFullAccess(
     let idsForRole: string[];
     if (isFull) {
       idsForRole = permissionIds;
+    } else if (ORG_ADMIN_ROLE_SLUGS.has(slug)) {
+      const dashboardNames = allDefaultPermissionNames().filter(
+        (name) => name !== 'roles.create'
+      );
+      const portalNames = portalModulesForRoleSlug(slug).flatMap((mod) =>
+        DEFAULT_PERMISSION_ACTIONS.map((action) => buildPermissionName(mod, action))
+      );
+      idsForRole = [
+        ...new Set(
+          [...dashboardNames, ...portalNames]
+            .map((n) => idByName.get(n))
+            .filter(Boolean) as string[]
+        ),
+      ];
     } else {
       const modules = portalModulesForRoleSlug(slug);
       const namesForRole = modules.flatMap((mod) =>
         DEFAULT_PERMISSION_ACTIONS.map((action) => buildPermissionName(mod, action))
       );
+      const staffAssistant =
+        slug !== 'student' && slug !== 'guardian' && slug !== 'parent'
+          ? ['ai_assistant.view']
+          : [];
       idsForRole = [
-        ...new Set(namesForRole.map((n) => idByName.get(n)).filter(Boolean) as string[]),
+        ...new Set(
+          [...namesForRole, ...staffAssistant]
+            .map((n) => idByName.get(n))
+            .filter(Boolean) as string[]
+        ),
       ];
     }
 

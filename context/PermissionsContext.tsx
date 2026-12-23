@@ -3,7 +3,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { can as canFn, canAll as canAllFn, canAny as canAnyFn } from '@/lib/rbac';
 import { isPlatformRole } from '@/lib/platform-access';
+import { ensureBrowserSession } from '@/lib/auth-session';
 import { createClient } from '@/lib/supabase/client';
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 type PermissionsContextType = {
   abilities: string[];
@@ -24,19 +29,38 @@ export function PermissionsProvider({ children }: { children: React.ReactNode })
 
   const refresh = useCallback(async () => {
     try {
-      const res = await fetch('/api/abilities');
-      if (!res.ok) {
-        setAbilities([]);
-        setRole(null);
+      const supabase = createClient();
+      const session = await ensureBrowserSession(supabase);
+
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const res = await fetch('/api/abilities', { cache: 'no-store', credentials: 'include' });
+        if (!res.ok) {
+          if (attempt < 3) {
+            await sleep(250 * (attempt + 1));
+            continue;
+          }
+          setAbilities([]);
+          setRole(null);
+          return;
+        }
+        const data = await res.json();
+        const nextAbilities = Array.isArray(data)
+          ? data
+          : Array.isArray(data?.abilities)
+            ? data.abilities
+            : [];
+        const nextRole = Array.isArray(data) ? null : typeof data?.role === 'string' ? data.role : null;
+
+        // Unsigned responses are HTTP 200 with an empty list. If a session exists,
+        // the cookie was not ready yet — retry instead of locking the page.
+        if (session?.user && !nextRole && nextAbilities.length === 0 && attempt < 3) {
+          await sleep(250 * (attempt + 1));
+          continue;
+        }
+
+        setAbilities(nextAbilities);
+        setRole(nextRole);
         return;
-      }
-      const data = await res.json();
-      if (Array.isArray(data)) {
-        setAbilities(data);
-        setRole(null);
-      } else {
-        setAbilities(Array.isArray(data?.abilities) ? data.abilities : []);
-        setRole(typeof data?.role === 'string' ? data.role : null);
       }
     } catch {
       setAbilities([]);

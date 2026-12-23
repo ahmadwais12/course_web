@@ -23,6 +23,9 @@ export type AIRequestContext = {
   allowedModules: AIModule[];
   /** Lazily resolved by academic tools for teachers. */
   teacherClassIds?: string[];
+  /** Lazily resolved student ids this client role may see (own record or linked children). */
+  familyStudentIds?: string[];
+  familyFinanceIds?: string[];
 };
 
 export type AIChartSpec = {

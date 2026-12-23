@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { chunkText, estimateTokens } from '@/lib/ai/chunking';
 import { AIError, isMissingTableError } from '@/lib/ai/errors';
-import { BUILTIN_DOCS, searchBuiltinDocs } from '@/lib/ai/platform-docs';
+import { BUILTIN_DOCS, expandQueryTerms, searchBuiltinDocs } from '@/lib/ai/platform-docs';
 import type { DocSnippet } from '@/lib/ai/prompt';
 import type { AIProvider, ProviderUsage } from '@/lib/ai/providers/types';
 import type { PricingRow } from '@/lib/ai/quota';
@@ -277,7 +277,7 @@ function toSnippets(hits: ChunkHit[]): DocSnippet[] {
 }
 
 async function keywordSearch(admin: SupabaseClient, organizationId: string | null, query: string, limit: number) {
-  const terms = [...new Set(query.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((t) => t.length > 3))].slice(0, 5);
+  const terms = [...new Set(expandQueryTerms(query).filter((t) => t.length > 2))].slice(0, 8);
   if (!terms.length) return [] as ChunkHit[];
   const termFilter = terms.map((t) => `content.ilike.*${t.replace(/[%_,()*.]/g, '')}*`).join(',');
   let chunks = admin
@@ -359,7 +359,8 @@ export async function searchKnowledge(
     if (!hits.length) hits = await keywordSearch(admin, usageCtx.organizationId, query, limit);
   }
   const snippets = toSnippets(hits);
-  if (snippets.length < 2) {
+  const needsBuiltin = snippets.length < 2 || /[\u0600-\u06FF]/.test(query);
+  if (needsBuiltin) {
     const seen = new Set(snippets.map((s) => s.title));
     for (const doc of searchBuiltinDocs(query, limit)) {
       if (!seen.has(doc.title)) snippets.push({ title: doc.title, content: doc.content, module: doc.module, scope: 'platform' });

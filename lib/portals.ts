@@ -26,6 +26,7 @@ import {
   School,
   ScrollText,
   Settings,
+  Sparkles,
   Star,
   Target,
   Timer,
@@ -105,6 +106,7 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
         icon: LayoutDashboard,
         items: [
           { href: '/student', label: { en: 'Dashboard', dr: 'داشبورد', ps: 'داشبورډ' }, icon: LayoutDashboard },
+          { href: '/student/assistant', label: { en: 'Assistant', dr: 'دستیار', ps: 'مرستندوی' }, icon: Sparkles },
           { href: '/student/profile', label: { en: 'My Profile', dr: 'پروفایل من', ps: 'زما پروفایل' }, icon: UserRound },
         ],
       },
@@ -203,6 +205,7 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
         icon: LayoutDashboard,
         items: [
           { href: '/guardian', label: { en: 'Dashboard', dr: 'داشبورد', ps: 'داشبورډ' }, icon: LayoutDashboard },
+          { href: '/guardian/assistant', label: { en: 'Assistant', dr: 'دستیار', ps: 'مرستندوی' }, icon: Sparkles },
           { href: '/guardian/profile', label: { en: 'My Profile', dr: 'پروفایل من', ps: 'زما پروفایل' }, icon: UserRound },
         ],
       },

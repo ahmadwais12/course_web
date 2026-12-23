@@ -58,8 +58,48 @@ const SUGGESTIONS: Suggestion[] = [
   },
 ];
 
-export function getSuggestions(allowedModules: AIModule[], language: Language, limit = 6): string[] {
-  return SUGGESTIONS.filter((s) => s.module === 'platform_support' || allowedModules.includes(s.module))
+const CLIENT_SUGGESTIONS: Suggestion[] = [
+  {
+    module: 'platform_support',
+    text: {
+      en: 'How do I check my attendance?',
+      dr: 'چطور حاضری خود را ببینم؟',
+      ps: 'څنګه خپله حاضري وګورم؟',
+    },
+  },
+  {
+    module: 'academic',
+    text: {
+      en: 'Show my attendance this month',
+      dr: 'حاضری این ماه مرا نشان بده',
+      ps: 'د دې میاشتې زما حاضري وښایه',
+    },
+  },
+  {
+    module: 'academic',
+    text: {
+      en: 'What are my latest exam results?',
+      dr: 'آخرین نتایج امتحان من چیست؟',
+      ps: 'زما وروستۍ ازموینې پایلې څه دي؟',
+    },
+  },
+  {
+    module: 'finance',
+    text: {
+      en: 'How much fee do I still owe?',
+      dr: 'چقدر فیس هنوز باقی دارم؟',
+      ps: 'څومره فیس لا پاتې دی؟',
+    },
+  },
+];
+
+export function getSuggestions(allowedModules: AIModule[], language: Language, limit = 6, role?: string | null): string[] {
+  const source =
+    role === 'student' || role === 'guardian' || role === 'parent'
+      ? CLIENT_SUGGESTIONS
+      : SUGGESTIONS;
+  return source
+    .filter((s) => s.module === 'platform_support' || allowedModules.includes(s.module))
     .slice(0, limit)
     .map((s) => s.text[language] ?? s.text.en);
 }

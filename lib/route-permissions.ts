@@ -47,6 +47,7 @@ const PREFIX_ROUTE_MODULE: Array<{ prefix: string; module: string }> = [
   { prefix: '/organization/departments', module: 'departments' },
   { prefix: '/organization', module: 'organization' },
   { prefix: '/ports/business-types', module: 'business_types' },
+  { prefix: '/ports', module: 'grades' },
   { prefix: '/ports/plans', module: 'plans' },
   { prefix: '/ports/programs', module: 'programs' },
   { prefix: '/ports/durations', module: 'durations' },
