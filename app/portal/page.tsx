@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import PageLoader from '@/components/ports/PageLoader';
 import { portalHomeForRole } from '@/lib/portals';
-import { restoreBrowserSession, syncBrowserSession } from '@/lib/auth-session';
+import { persistSessionBackup, restoreBrowserSession, syncBrowserSession } from '@/lib/auth-session';
 import { createClient } from '@/lib/supabase/client';
 
 /** Sends each signed-in role to the portal that matches it. */
@@ -18,6 +18,7 @@ export default function PortalEntryPage() {
       try {
         const session = await restoreBrowserSession(createClient());
         if (!session?.user) throw new Error('unauthenticated');
+        persistSessionBackup(session);
         const synced = await syncBrowserSession();
         if (!synced.ok) {
           if (synced.unauthorized) throw new Error('unauthenticated');
@@ -25,8 +26,9 @@ export default function PortalEntryPage() {
           return;
         }
         if (!cancelled) router.replace(portalHomeForRole(String(synced.body.role ?? '')));
-      } catch {
-        if (!cancelled) router.replace('/login');
+      } catch (error) {
+        const unauthenticated = error instanceof Error && error.message === 'unauthenticated';
+        if (!cancelled) router.replace(unauthenticated ? '/login' : '/dashboard');
       }
     })();
 

@@ -1,5 +1,9 @@
 # DreamFlow course_web — Agent instructions
 
+## Always: do not use live preview
+
+The user does not want live preview. Do **not** open or use the in-IDE browser, Simple Browser, Cursor browser tab, screenshots of the running site, or computer-use to preview the app. This applies in every chat, including new chats. Verify from code, the terminal, tests, and HTTP checks. Use live preview only if the user explicitly asks for it in the current chat.
+
 ## Always: check the live schema dump
 
 Before any database / API / form field work, read repo-root **`SCHEMA.md`** and the relevant tables in **`new_schema.sql`**. That file is the current Supabase table snapshot (context only — do not execute it). Prefer it over inventing columns. Cross-check `supabase/migrations/` if a table is missing from the dump.

@@ -9,6 +9,7 @@ import { LogOut, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { createClient } from '@/lib/supabase/client';
 import { invalidateClientCache } from '@/lib/client-fetch-cache';
+import { clearSessionBackup } from '@/lib/auth-session';
 import { useLanguage } from '@/context/LanguageContext';
 
 export type NavUser = {
@@ -89,6 +90,7 @@ export default function NavUserMenu({ user }: { user?: NavUser | null }) {
     invalidateClientCache();
     window.localStorage.removeItem('emis_user');
     window.localStorage.removeItem('emis_role');
+    clearSessionBackup();
     router.replace('/login');
     router.refresh();
   };

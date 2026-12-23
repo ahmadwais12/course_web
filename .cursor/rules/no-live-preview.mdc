@@ -1,0 +1,16 @@
+---
+description: Never use live preview unless the user explicitly asks in that chat
+alwaysApply: true
+---
+
+# Do not use live preview
+
+The user does not want live preview. Do **not** open, lock, navigate, screenshot, or interact with the in-IDE browser, Simple Browser, Cursor browser tab, or any live preview of the app.
+
+This applies in every chat, including new chats. Do not wait for the user to repeat it.
+
+- Do not launch browser or computer-use tools to look at the running site.
+- Do not ask the user to open live preview.
+- Verify work from code, the terminal, tests, and HTTP checks instead.
+
+Use live preview only if the user **explicitly** asks for it in the current chat.

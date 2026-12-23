@@ -1,10 +1,17 @@
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 
+const SESSION_BACKUP_KEY = 'pouyan:auth-tokens';
+
+type SessionBackup = {
+  access_token: string;
+  refresh_token: string;
+};
+
 function wait(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function readHashTokens(): { access_token: string; refresh_token: string } | null {
+function readHashTokens(): SessionBackup | null {
   if (typeof window === 'undefined') return null;
   const raw = window.location.hash.startsWith('#')
     ? window.location.hash.slice(1)
@@ -23,6 +30,80 @@ function clearAuthHash() {
   window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
 }
 
+function readSessionBackup(): SessionBackup | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(SESSION_BACKUP_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SessionBackup>;
+    if (!parsed.access_token || !parsed.refresh_token) return null;
+    return { access_token: parsed.access_token, refresh_token: parsed.refresh_token };
+  } catch {
+    return null;
+  }
+}
+
+/** Keep a local copy so a reopen can restore login if the auth cookie is missing. */
+export function persistSessionBackup(session: Session | null | undefined) {
+  if (typeof window === 'undefined') return;
+  if (!session?.access_token || !session.refresh_token) return;
+  try {
+    window.localStorage.setItem(
+      SESSION_BACKUP_KEY,
+      JSON.stringify({
+        access_token: session.access_token,
+        refresh_token: session.refresh_token,
+      } satisfies SessionBackup)
+    );
+  } catch {
+    /* private mode */
+  }
+}
+
+export function clearSessionBackup() {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(SESSION_BACKUP_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+async function sessionFromCookies(supabase: SupabaseClient, attempts: number): Promise<Session | null> {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session?.user) return session;
+    if (attempt < attempts - 1) await wait(80 * (attempt + 1));
+  }
+  return null;
+}
+
+async function sessionFromUser(supabase: SupabaseClient): Promise<Session | null> {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const { data: { user }, error } = await supabase.auth.getUser();
+    if (user) {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user) return session;
+    }
+    // A network blip after the server restarts is not a logout.
+    if (error && attempt < 2) {
+      await wait(200 * (attempt + 1));
+      continue;
+    }
+    if (!user) return null;
+  }
+  return null;
+}
+
+async function sessionFromTokens(
+  supabase: SupabaseClient,
+  tokens: SessionBackup
+): Promise<Session | null> {
+  const { data, error } = await supabase.auth.setSession(tokens);
+  if (!error && data.session?.user) return data.session;
+  return null;
+}
+
 /**
  * Recover the signed-in session after a full page open.
  * Cookies can take a moment to become readable, and getUser() needs the network.
@@ -32,29 +113,43 @@ function clearAuthHash() {
 export async function restoreBrowserSession(supabase: SupabaseClient): Promise<Session | null> {
   const hashTokens = readHashTokens();
   if (hashTokens) {
-    const { data, error } = await supabase.auth.setSession(hashTokens);
-    if (!error && data.session?.user) {
+    const hashSession = await sessionFromTokens(supabase, hashTokens);
+    if (hashSession) {
+      persistSessionBackup(hashSession);
       clearAuthHash();
-      return data.session;
+      return hashSession;
     }
   }
 
   const waitingForHash = Boolean(hashTokens);
-  const attempts = waitingForHash ? 12 : 3;
-  for (let attempt = 0; attempt < attempts; attempt += 1) {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (session?.user) {
-      clearAuthHash();
-      return session;
-    }
-    if (attempt < attempts - 1) await wait(waitingForHash ? 80 : 40 * (attempt + 1));
+  const hasAuthCookie =
+    typeof document !== 'undefined' && document.cookie.includes('-auth-token');
+  const cookieSession = await sessionFromCookies(
+    supabase,
+    waitingForHash ? 12 : hasAuthCookie ? 8 : 2
+  );
+  if (cookieSession?.user) {
+    persistSessionBackup(cookieSession);
+    clearAuthHash();
+    return cookieSession;
   }
 
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return null;
+  const backup = readSessionBackup();
+  if (backup) {
+    const restored = await sessionFromTokens(supabase, backup);
+    if (restored?.user) {
+      persistSessionBackup(restored);
+      return restored;
+    }
+  }
 
-  const { data: { session } } = await supabase.auth.getSession();
-  return session?.user ? session : null;
+  const userSession = await sessionFromUser(supabase);
+  if (userSession?.user) {
+    persistSessionBackup(userSession);
+    return userSession;
+  }
+
+  return null;
 }
 
 export async function syncBrowserSession(): Promise<{ ok: true; body: Record<string, unknown> } | { ok: false; unauthorized: boolean }> {

@@ -16,6 +16,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { clearSessionBackup } from '@/lib/auth-session';
 import { useLanguage } from '@/context/LanguageContext';
 import { usePermissions } from '@/context/PermissionsContext';
 import BrandLogo from '@/components/BrandLogo';
@@ -372,6 +373,7 @@ function SidebarNavBody({
     invalidateClientCache();
     window.localStorage.removeItem('emis_user');
     window.localStorage.removeItem('emis_role');
+    clearSessionBackup();
     router.replace('/login');
     router.refresh();
   };

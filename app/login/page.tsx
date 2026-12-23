@@ -15,7 +15,7 @@ import BrandLogo from '@/components/BrandLogo';
 import ThemeToggle from '@/components/ThemeToggle';
 import LanguageSelector from '@/components/LanguageSelector';
 import { createClient } from '@/lib/supabase/client';
-import { restoreBrowserSession } from '@/lib/auth-session';
+import { clearSessionBackup, persistSessionBackup, restoreBrowserSession } from '@/lib/auth-session';
 import { APP_NAME } from '@/lib/branding';
 import { useLanguage } from '@/context/LanguageContext';
 import { usePermissions } from '@/context/PermissionsContext';
@@ -70,13 +70,17 @@ export default function LoginPage() {
     const check = async () => {
       const reason = new URLSearchParams(window.location.search).get('reason');
       if (reason === 'force_logout' || reason === 'force_login') {
+        clearSessionBackup();
         await supabase.auth.signOut({ scope: 'local' });
         setChecking(false);
         return;
       }
       const session = await restoreBrowserSession(supabase);
       if (session?.user) {
-        router.replace('/portal');
+        persistSessionBackup(session);
+        const callback = new URLSearchParams(window.location.search).get('callbackUrl');
+        const dest = callback?.startsWith('/') && !callback.startsWith('//') ? callback : '/portal';
+        router.replace(dest);
         return;
       }
       setChecking(false);
@@ -114,6 +118,8 @@ export default function LoginPage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ record_login: true }),
     });
+    const { data: { session } } = await supabase.auth.getSession();
+    persistSessionBackup(session);
     await refreshPermissions();
 
     router.replace(redirectAfterLogin ?? '/portal');

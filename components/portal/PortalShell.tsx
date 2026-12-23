@@ -10,7 +10,7 @@ import {
 } from '@/lib/portals';
 import { isPlatformRole } from '@/lib/platform-access';
 import { createClient } from '@/lib/supabase/client';
-import { restoreBrowserSession, syncBrowserSession } from '@/lib/auth-session';
+import { persistSessionBackup, restoreBrowserSession, syncBrowserSession } from '@/lib/auth-session';
 
 const USER_KEY = 'emis_user';
 const ROLE_KEY = 'emis_role';
@@ -64,8 +64,26 @@ export default function PortalShell({
 
     (async () => {
       try {
-        const synced = await syncBrowserSession();
+        const supabase = createClient();
+        let existing = await restoreBrowserSession(supabase);
+        if (!existing?.user) {
+          if (!cancelled) router.replace('/login');
+          return;
+        }
+        persistSessionBackup(existing);
+
+        let synced = await syncBrowserSession();
         if (cancelled) return;
+        if (!synced.ok && synced.unauthorized) {
+          existing = await restoreBrowserSession(supabase);
+          if (!existing?.user) {
+            router.replace('/login');
+            return;
+          }
+          persistSessionBackup(existing);
+          synced = await syncBrowserSession();
+          if (cancelled) return;
+        }
         if (synced.ok) {
           const role = String(synced.body.role ?? '');
           if (role) {
@@ -78,7 +96,6 @@ export default function PortalShell({
           router.replace('/login');
           return;
         }
-        const existing = await restoreBrowserSession(createClient());
         const role =
           typeof existing?.user?.user_metadata?.role === 'string'
             ? existing.user.user_metadata.role
@@ -89,7 +106,8 @@ export default function PortalShell({
         }
         applyRole(role);
       } catch {
-        if (!cancelled) router.replace('/login');
+        const existing = await restoreBrowserSession(createClient());
+        if (!cancelled) router.replace(existing?.user ? portalHomeForRole(readStoredRole() || 'student') : '/login');
       }
     })();
 

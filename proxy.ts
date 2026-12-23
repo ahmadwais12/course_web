@@ -103,7 +103,17 @@ export async function proxy(request: NextRequest) {
       // tokenIssuedAt is already milliseconds; do not multiply it again.
       tokenIssuedAt,
     });
-    if (state === 'active') return response;
+    if (state === 'active') {
+      const path = request.nextUrl.pathname;
+      const reason = request.nextUrl.searchParams.get('reason');
+      if (path === '/login' && reason !== 'force_logout' && reason !== 'force_login') {
+        const callback = request.nextUrl.searchParams.get('callbackUrl');
+        const dest = callback?.startsWith('/') && !callback.startsWith('//') ? callback : '/portal';
+        const redirect = NextResponse.redirect(new URL(dest, request.url));
+        return copySessionCookies(response, redirect);
+      }
+      return response;
+    }
 
     const reason = state === 'FORCE_LOGOUT' ? 'force_logout' : 'force_login';
     const api = request.nextUrl.pathname.startsWith('/api/');

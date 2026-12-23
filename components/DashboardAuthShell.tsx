@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import DashboardLayout from '@/components/DashboardLayout';
 import { createClient } from '@/lib/supabase/client';
-import { restoreBrowserSession } from '@/lib/auth-session';
+import { persistSessionBackup, restoreBrowserSession } from '@/lib/auth-session';
 import { DataRefreshProvider } from '@/context/DataRefreshContext';
 import PageLoader from '@/components/ports/PageLoader';
 import { useRouter } from 'next/navigation';
@@ -91,7 +91,12 @@ export default function DashboardAuthShell({
     (async () => {
       // Local session check paints the shell immediately; the profile sync below
       // refreshes role/name in the background without blocking navigation.
-      const session = await restoreBrowserSession(supabase);
+      let session = await restoreBrowserSession(supabase);
+      if (!session?.user) {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        if (cancelled) return;
+        session = await restoreBrowserSession(supabase);
+      }
       const authUser = session?.user;
       if (!authUser) {
         cachedAuthed = false;
@@ -102,6 +107,7 @@ export default function DashboardAuthShell({
         router.replace('/login');
         return;
       }
+      persistSessionBackup(session);
       if (!cachedUser || cachedUser.id !== authUser.id) {
         cachedUser = null;
         cachedRole = 'user';
