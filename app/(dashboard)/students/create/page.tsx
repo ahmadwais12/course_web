@@ -25,7 +25,6 @@ import {
   SearchBar,
   SectionPanel,
   SegmentedControl,
-  StatusChip,
   TextAreaField,
 } from '@/components/ports';
 import { toast } from '@/components/ui/Toast';
@@ -265,7 +264,6 @@ export default function CreateStudentParentPage() {
 
   const current = STEPS[step - 1];
   const CurrentIcon = current.icon;
-  const progress = useMemo(() => (step / TOTAL_STEPS) * 100, [step]);
   const feesNum = Number(totalFees) || 0;
   const discountNum = Number(discountPercentage) || 0;
   const netAmount = feesNum - feesNum * (discountNum / 100);
@@ -690,24 +688,6 @@ export default function CreateStudentParentPage() {
       />
 
       <SectionPanel bodyClassName="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="m-0 text-sm font-semibold text-foreground">{current.title}</p>
-            <p className="m-0 mt-0.5 text-xs text-muted-foreground">
-              {Math.round(progress)}% complete · {current.hint}
-            </p>
-          </div>
-          <StatusChip
-            label={step === TOTAL_STEPS ? 'Review' : `Step ${step} of ${TOTAL_STEPS}`}
-            tone={step === TOTAL_STEPS ? 'green' : 'blue'}
-          />
-        </div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-          <div
-            className="h-full rounded-full bg-[#88b6ff] transition-all duration-500 ease-out"
-            style={{ width: `${progress}%` }}
-          />
-        </div>
         <nav aria-label="Registration steps">
           <ol className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-3 lg:grid-cols-5">
             {STEPS.map((s) => {
