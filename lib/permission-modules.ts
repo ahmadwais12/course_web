@@ -23,6 +23,7 @@ export const PERMISSION_MODULES: readonly PermissionModuleDef[] = [
   // Organization / business
   { value: 'business', label: 'Business' },
   { value: 'branches', label: 'Branches' },
+  { value: 'branch_assign', label: 'Assign Branch' },
   { value: 'academic_years', label: 'Academic Years' },
   { value: 'terms', label: 'Terms' },
   { value: 'organization', label: 'Organization' },

@@ -10,6 +10,7 @@ import {
   parsePermissionsBody,
   searchGuardians,
 } from '@/lib/guardian-server';
+import { resolveWritableTenantId } from '@/lib/tenant-scope';
 
 function optionalString(value: unknown): string | null {
   const s = String(value ?? '').trim();
@@ -21,11 +22,17 @@ export async function GET(request: Request) {
     const auth = await requireDashboardUser();
     if (!auth.ok) return auth.response;
     const { session } = auth;
-    if (!session.tenantId) {
-      return NextResponse.json({ error: 'No tenant assigned' }, { status: 400 });
-    }
-
     const { searchParams } = new URL(request.url);
+    const writable = await resolveWritableTenantId(
+      session.admin,
+      session,
+      searchParams.get('tenant_id')
+    );
+    if ('error' in writable) {
+      return NextResponse.json({ error: writable.error }, { status: writable.status });
+    }
+    const tenantId = writable.tenantId;
+
     const q = searchParams.get('q') || searchParams.get('search') || '';
     const checkDuplicates = searchParams.get('duplicates') === '1';
     const email = searchParams.get('email');
@@ -34,7 +41,7 @@ export async function GET(request: Request) {
 
     if (checkDuplicates) {
       const matches = await findDuplicateGuardians(session.admin, {
-        tenantId: session.tenantId,
+        tenantId,
         email,
         phone,
         fullName,
@@ -43,7 +50,7 @@ export async function GET(request: Request) {
     }
 
     const guardians = await searchGuardians(session.admin, {
-      tenantId: session.tenantId,
+      tenantId,
       q,
       limit: Number(searchParams.get('limit') || 20) || 20,
     });

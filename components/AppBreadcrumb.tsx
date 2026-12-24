@@ -145,13 +145,13 @@ export default function AppBreadcrumb() {
 
   return (
     <Breadcrumb className="min-w-0">
-      <BreadcrumbList className="flex-nowrap overflow-hidden">
+      <BreadcrumbList className="flex-nowrap overflow-hidden text-[13px]">
         {crumbs.map((crumb, index) => (
           <Fragment key={crumb.href}>
             {index > 0 && <BreadcrumbSeparator />}
             <BreadcrumbItem className="min-w-0">
               {crumb.current || GROUP_PREFIXES.has(crumb.href) ? (
-                <BreadcrumbPage className="truncate">{crumb.label}</BreadcrumbPage>
+                <BreadcrumbPage className="truncate font-semibold text-foreground">{crumb.label}</BreadcrumbPage>
               ) : (
                 <BreadcrumbLink href={crumb.href} className="truncate">
                   {crumb.label}

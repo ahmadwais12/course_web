@@ -38,6 +38,10 @@ export function employeeKind(value: unknown): EmployeeKind | null {
   return null;
 }
 
+export function employeeTable(kind: EmployeeKind): 'staff' | 'teachers' {
+  return kind === 'teacher' ? 'teachers' : 'staff';
+}
+
 type BuildResult =
   | { ok: true; values: Record<string, unknown> }
   | { ok: false; error: string };

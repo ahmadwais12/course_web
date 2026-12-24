@@ -11,7 +11,13 @@ import { useNotifications } from '@/hooks/useNotifications';
 import { relativeTime } from '@/lib/notifications';
 import { cn } from '@/lib/utils';
 
-export default function NotificationBell({ isRTL = false }: { isRTL?: boolean }) {
+export default function NotificationBell({
+  isRTL = false,
+  className,
+}: {
+  isRTL?: boolean;
+  className?: string;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -46,7 +52,10 @@ export default function NotificationBell({ isRTL = false }: { isRTL?: boolean })
     <div ref={rootRef} className="relative">
       <button
         type="button"
-        className="relative rounded-full p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        className={cn(
+          'relative inline-flex items-center justify-center rounded-full p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground',
+          className
+        )}
         aria-label="Notifications"
         aria-expanded={open}
         aria-haspopup="dialog"

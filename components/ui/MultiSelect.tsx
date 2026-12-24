@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Loader2, Search, X } from 'lucide-react';
+import { Check, ChevronDown, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { SelectOption } from './SearchableSelect';
 import {
@@ -11,6 +11,11 @@ import {
   fieldTriggerOpenClass,
 } from '@/components/ports/fieldStyles';
 import FieldOverlay from '@/components/ui/FieldOverlay';
+import {
+  DropdownCircleProgress,
+  DropdownLoadMoreHint,
+  useDropdownInfiniteScroll,
+} from '@/components/ui/DropdownPager';
 
 type MultiSelectProps = {
   value: string[];
@@ -35,7 +40,7 @@ export default function MultiSelect({
   placeholder = 'Select…',
   filterPlaceholder = 'Search',
   disabled = false,
-  loading = false,
+  loading,
   filter = true,
   clearable = true,
   maxSelectedLabels = 5,
@@ -44,9 +49,19 @@ export default function MultiSelect({
 }: MultiSelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [optionsSettled, setOptionsSettled] = useState(options.length > 0);
   const rootRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const optionsMounted = useRef(false);
+  const optionsKey = useMemo(
+    () => options.map((option) => `${option.value}:${option.label}`).join('\0'),
+    [options]
+  );
+  const showLoading =
+    options.length === 0 &&
+    value.length === 0 &&
+    (loading === true || (loading !== false && !optionsSettled));
 
   const selectedOptions = useMemo(
     () => options.filter((o) => value.includes(o.value)),
@@ -58,6 +73,28 @@ export default function MultiSelect({
     if (!q) return options;
     return options.filter((o) => o.label.toLowerCase().includes(q));
   }, [options, query]);
+
+  const selectedIndex = filtered.findIndex((option) => value.includes(option.value));
+  const { listRef, visibleCount, loadingMore, onScroll, hasMore } = useDropdownInfiniteScroll({
+    total: filtered.length,
+    resetKey: `${query}\0${optionsKey}`,
+    open,
+    selectedIndex,
+  });
+  const visibleRows = filtered.slice(0, visibleCount);
+
+  useEffect(() => {
+    if (!optionsMounted.current) {
+      optionsMounted.current = true;
+      if (options.length > 0) setOptionsSettled(true);
+      return;
+    }
+    setOptionsSettled(true);
+  }, [optionsKey, options.length]);
+
+  useEffect(() => {
+    if (loading === false || options.length > 0) setOptionsSettled(true);
+  }, [loading, options.length]);
 
   useEffect(() => {
     const onDoc = (e: MouseEvent) => {
@@ -87,7 +124,7 @@ export default function MultiSelect({
     <div ref={rootRef} className={cn('relative w-full', className)}>
       <button
         type="button"
-        disabled={disabled || loading}
+        disabled={disabled}
         onClick={() => setOpen((v) => !v)}
         className={cn(
           'emis-multiselect',
@@ -97,9 +134,11 @@ export default function MultiSelect({
         )}
       >
         <div className="flex-1 flex flex-wrap gap-1.5 min-w-0">
-          {selectedOptions.length === 0 && (
+          {showLoading ? (
+            <DropdownCircleProgress />
+          ) : selectedOptions.length === 0 ? (
             <span className="text-muted-foreground py-0.5">{placeholder}</span>
-          )}
+          ) : null}
           {visibleChips.map((opt) => (
             <span
               key={opt.value}
@@ -139,17 +178,13 @@ export default function MultiSelect({
             <X size={14} />
           </span>
         )}
-        {loading ? (
-          <Loader2 size={16} className="animate-spin text-muted-foreground shrink-0" />
-        ) : (
-          <ChevronDown
-            size={16}
-            className={cn(
-              'text-muted-foreground transition-transform shrink-0',
-              open && 'rotate-180'
-            )}
-          />
-        )}
+        <ChevronDown
+          size={16}
+          className={cn(
+            'text-muted-foreground transition-transform shrink-0',
+            open && 'rotate-180'
+          )}
+        />
       </button>
 
       <FieldOverlay open={open} anchorRef={rootRef} overlayRef={overlayRef} className="emis-multiselect-overlay">
@@ -167,40 +202,53 @@ export default function MultiSelect({
             </div>
           </div>
         )}
-        <ul className="min-h-0 flex-1 overflow-y-auto py-1">
-          {filtered.length === 0 && (
-            <li className="px-3 py-2 text-sm text-muted-foreground">No results</li>
-          )}
-          {filtered.map((opt) => {
-            const checked = value.includes(opt.value);
-            return (
-              <li key={opt.value}>
-                <button
-                  type="button"
-                  className={cn(
-                    'emis-multiselect-item flex w-full items-center gap-2 px-3 py-2 text-sm text-left',
-                    checked
-                      ? 'bg-primary/10 text-foreground'
-                      : 'text-foreground hover:bg-muted'
-                  )}
-                  onClick={() => toggle(opt.value)}
-                >
-                  <span
-                    className={cn(
-                      'w-4 h-4 rounded border flex items-center justify-center shrink-0',
-                      checked
-                        ? 'bg-primary border-primary text-primary-foreground'
-                        : 'border-border'
-                    )}
-                  >
-                    {checked && <Check size={12} />}
-                  </span>
-                  <span className="flex-1 truncate">{opt.label}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        {showLoading ? (
+          <div className="flex items-center justify-center px-3 py-6">
+            <DropdownCircleProgress />
+          </div>
+        ) : (
+          <>
+            <ul
+              ref={listRef}
+              onScroll={onScroll}
+              className="max-h-[220px] min-h-[8rem] flex-1 overflow-y-auto py-1"
+            >
+              {visibleRows.length === 0 && (
+                <li className="px-3 py-2 text-sm text-muted-foreground">No results</li>
+              )}
+              {visibleRows.map((opt) => {
+                const checked = value.includes(opt.value);
+                return (
+                  <li key={opt.value}>
+                    <button
+                      type="button"
+                      className={cn(
+                        'emis-multiselect-item flex w-full items-center gap-2 px-3 py-2 text-sm text-left',
+                        checked
+                          ? 'bg-primary/10 text-foreground'
+                          : 'text-foreground hover:bg-muted'
+                      )}
+                      onClick={() => toggle(opt.value)}
+                    >
+                      <span
+                        className={cn(
+                          'w-4 h-4 rounded border flex items-center justify-center shrink-0',
+                          checked
+                            ? 'bg-primary border-primary text-primary-foreground'
+                            : 'border-border'
+                        )}
+                      >
+                        {checked && <Check size={12} />}
+                      </span>
+                      <span className="flex-1 truncate">{opt.label}</span>
+                    </button>
+                  </li>
+                );
+              })}
+              <DropdownLoadMoreHint loadingMore={loadingMore} hasMore={hasMore} />
+            </ul>
+          </>
+        )}
         {value.length > 0 && (
           <div className="px-3 py-2 border-t border-border text-xs text-green-600 dark:text-green-400">
             {value.length} selected

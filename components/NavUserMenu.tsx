@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import { usePortsMotion } from '@/components/ports/motion';
-import { LogOut, User } from 'lucide-react';
+import { ChevronDown, LogOut, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { createClient } from '@/lib/supabase/client';
 import { invalidateClientCache } from '@/lib/client-fetch-cache';
@@ -106,20 +106,43 @@ export default function NavUserMenu({ user }: { user?: NavUser | null }) {
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
         className={cn(
-          'flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border',
-          'bg-muted text-[11px] font-bold text-foreground shadow-sm',
+          'flex h-10 shrink-0 items-center gap-2 rounded-full border border-border/80 bg-card pe-1 ps-1 shadow-sm sm:pe-2.5',
+          'text-foreground transition-colors hover:border-primary/40 hover:bg-accent/60',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-          open && 'ring-2 ring-primary/40'
+          open && 'border-primary/40 ring-2 ring-primary/30'
         )}
       >
-        {loadingUser ? (
-          <span role="status" aria-label="Loading" className="ports-name-shimmer h-full w-full" />
-        ) : avatarUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={avatarUrl} alt={name} className="h-full w-full object-cover" />
-        ) : (
-          initials
-        )}
+        <span
+          className={cn(
+            'flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full',
+            'bg-muted text-[11px] font-bold text-foreground'
+          )}
+        >
+          {loadingUser ? (
+            <span role="status" aria-label="Loading" className="ports-name-shimmer h-full w-full" />
+          ) : avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
+          ) : (
+            initials
+          )}
+        </span>
+        <span className="hidden min-w-0 max-w-[9.5rem] flex-col items-start sm:flex">
+          {loadingUser ? (
+            <span className="ports-name-shimmer block h-3.5 w-20 rounded-md" />
+          ) : (
+            <span className="w-full truncate text-xs font-semibold leading-tight">{name}</span>
+          )}
+          {user?.role ? (
+            <span className="w-full truncate text-[10px] capitalize leading-tight text-muted-foreground">
+              {String(user.role).replace(/_/g, ' ')}
+            </span>
+          ) : null}
+        </span>
+        <ChevronDown
+          size={14}
+          className={cn('hidden shrink-0 text-muted-foreground transition-transform sm:block', open && 'rotate-180')}
+        />
       </button>
       {mounted &&
         createPortal(

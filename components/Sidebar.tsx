@@ -871,11 +871,11 @@ export default function Sidebar({ role }: { role?: string }) {
 
   return (
     <>
-      <div className={cn('lg:hidden fixed top-4 z-50', isRTL ? 'right-4' : 'left-4')}>
+      <div className={cn('lg:hidden fixed top-5 z-50', isRTL ? 'right-5' : 'left-5')}>
         <button
           type="button"
           onClick={() => setMobileOpen((v) => !v)}
-          className="inline-flex size-10 items-center justify-center rounded-md border border-border bg-card text-foreground shadow-sm"
+          className="inline-flex size-10 items-center justify-center rounded-xl border border-border/80 bg-card text-foreground shadow-sm transition-colors hover:border-primary/40 hover:bg-accent"
           aria-label="Toggle navigation"
         >
           {mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}

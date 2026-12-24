@@ -228,6 +228,33 @@
   background-attachment: fixed;
 }
 
+.emis-navbar {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--card) 92%, #88b6ff 8%), var(--card));
+  box-shadow:
+    0 1px 0 color-mix(in srgb, #88b6ff 28%, transparent),
+    0 18px 40px -28px rgba(20, 32, 51, 0.45);
+  backdrop-filter: blur(16px);
+}
+
+.dark .emis-navbar {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--card) 88%, #88b6ff 12%), var(--card));
+  box-shadow:
+    0 1px 0 color-mix(in srgb, #88b6ff 22%, transparent),
+    0 18px 40px -24px rgba(0, 0, 0, 0.7);
+}
+
+.emis-navbar-cluster {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  border: 1px solid color-mix(in srgb, var(--border) 88%, #88b6ff 12%);
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--muted) 70%, transparent);
+  padding: 0.2rem;
+}
+
 .dark .emis-shell {
   background-image:
     radial-gradient(1100px 460px at 100% -12%, rgba(136, 182, 255, 0.16), transparent 62%),

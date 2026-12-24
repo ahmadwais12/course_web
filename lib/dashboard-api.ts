@@ -111,7 +111,11 @@ export async function requirePlatformAdmin() {
 export async function requireTenantAdmin() {
   const auth = await requireDashboardUser();
   if (!auth.ok) return auth;
-  if (!auth.session.isPlatformUser && auth.session.role !== 'admin') {
+  if (
+    !auth.session.isPlatformUser &&
+    auth.session.role !== 'admin' &&
+    auth.session.role !== 'branch_manager'
+  ) {
     return {
       ok: false as const,
       response: NextResponse.json({ error: 'Organization administrator access required' }, { status: 403 }),

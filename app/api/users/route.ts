@@ -4,13 +4,13 @@ import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { logAccountWork } from '@/lib/audit';
 import { requestMeta } from '@/lib/system-access';
 import { requireTenantAdmin } from '@/lib/dashboard-api';
-import { applyTenantScope, visibleTenantIds } from '@/lib/tenant-scope';
+import { applyTenantScope, resolveWritableTenantId, visibleTenantIds } from '@/lib/tenant-scope';
 
 export async function GET() {
   try {
     const access = await requireTenantAdmin();
     if (!access.ok) return access.response;
-    const supabase = await createClient();
+    const supabase = access.session.admin;
     let usersQuery = supabase
       .from('users')
       .select('id, email, full_name, phone, role, is_active, tenant_id, created_at, avatar_url')
@@ -87,10 +87,15 @@ export async function POST(request: Request) {
     const phone = String(body.phone ?? '').trim();
     const roleId = String(body.role ?? '').trim();
     const requestedTenantId = body.tenant_id ? String(body.tenant_id) : null;
-    if (!access.session.isPlatformUser && requestedTenantId !== access.session.tenantId) {
-      return NextResponse.json({ error: 'You can only create users inside your organization' }, { status: 403 });
+    const writable = await resolveWritableTenantId(
+      access.session.admin,
+      access.session,
+      requestedTenantId
+    );
+    if ('error' in writable) {
+      return NextResponse.json({ error: writable.error }, { status: writable.status });
     }
-    const tenantId = access.session.isPlatformUser ? requestedTenantId : access.session.tenantId;
+    const tenantId = writable.tenantId;
     const status = String(body.status ?? 'active');
 
     if (!uuid || !email || !fullName || !roleId) {
@@ -100,7 +105,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const supabase = await createClient();
+    const supabase = access.session.admin;
     const { data: role, error: roleError } = await supabase
       .from('roles')
       .select('id, name, slug, tenant_id')
@@ -176,9 +181,10 @@ export async function POST(request: Request) {
     }
 
     try {
+      const authClient = await createClient();
       const {
         data: { user: actor },
-      } = await supabase.auth.getUser();
+      } = await authClient.auth.getUser();
       if (actor) {
         const admin = createSupabaseAdminClient();
         const meta = requestMeta(request);

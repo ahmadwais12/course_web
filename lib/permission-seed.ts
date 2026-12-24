@@ -8,16 +8,18 @@ import {
   isModulePermissionName,
 } from '@/lib/permission-modules';
 
+import {
+  allPortalPermissionNames,
+  portalModulesForRoleSlug,
+} from '@/lib/portal-permissions';
+import { isBranchAssignPermission, isBranchAssignRole } from '@/lib/branch-assign';
+
 const ORG_ADMIN_ROLE_SLUGS = new Set([
   'admin',
   'business_admin',
   'branch_admin',
   'branch_manager',
 ]);
-import {
-  allPortalPermissionNames,
-  portalModulesForRoleSlug,
-} from '@/lib/portal-permissions';
 
 /**
  * Ensure every default module CRUD permission exists (dashboard + portals),
@@ -108,9 +110,11 @@ export async function seedDefaultPermissionsAndGrantFullAccess(
     if (isFull) {
       idsForRole = permissionIds;
     } else if (ORG_ADMIN_ROLE_SLUGS.has(slug)) {
-      const dashboardNames = allDefaultPermissionNames().filter(
-        (name) => name !== 'roles.create'
-      );
+      const dashboardNames = allDefaultPermissionNames().filter((name) => {
+        if (name === 'roles.create') return false;
+        if (isBranchAssignPermission(name) && !isBranchAssignRole(slug)) return false;
+        return true;
+      });
       const portalNames = portalModulesForRoleSlug(slug).flatMap((mod) =>
         DEFAULT_PERMISSION_ACTIONS.map((action) => buildPermissionName(mod, action))
       );

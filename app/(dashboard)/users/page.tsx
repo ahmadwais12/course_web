@@ -22,6 +22,9 @@ import type { RoleRow } from '@/lib/rbac';
 import { roleLabel } from '@/lib/rbac';
 import { useListQuery } from '@/hooks/useListQuery';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
+import { usePermissions } from '@/context/PermissionsContext';
+import { BRANCH_ASSIGN_PERMISSION } from '@/lib/branch-assign';
+import { isPlatformRole as isPlatformActor } from '@/lib/platform-access';
 import { toast } from '@/components/ui/Toast';
 import { normalizePhone } from '@/lib/format';
 
@@ -59,10 +62,21 @@ function validateAdminNewPassword(password: string): string | null {
 
 export default function UserManagementPage() {
   const { canCreate, canEdit } = useModulePermissions('users');
+  const { role: actorRole, loading: permissionsLoading, can } = usePermissions();
+  const canChooseTenant = !permissionsLoading && isPlatformActor(actorRole);
+  const showBranchPicker = !permissionsLoading && can(BRANCH_ASSIGN_PERMISSION);
   const supabase = useMemo(() => createClient(), []);
   const [users, setUsers] = useState<UserRow[]>([]);
   const [roles, setRoles] = useState<RoleRow[]>([]);
-  const [tenants, setTenants] = useState<{ id: string; name: string }[]>([]);
+  const [tenants, setTenants] = useState<
+    {
+      id: string;
+      name: string;
+      organization_type?: string | null;
+      parent_tenant_id?: string | null;
+    }[]
+  >([]);
+  const [ownTenantId, setOwnTenantId] = useState('');
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [showView, setShowView] = useState(false);
@@ -82,6 +96,7 @@ export default function UserManagementPage() {
   const [newPassword, setNewPassword] = useState('');
   const [roleId, setRoleId] = useState('');
   const [tenantId, setTenantId] = useState('');
+  const [businessId, setBusinessId] = useState('');
   const [status, setStatus] = useState<'active' | 'inactive' | ''>('');
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
@@ -118,10 +133,30 @@ export default function UserManagementPage() {
     () => roles.map((r) => ({ value: r.id, label: roleLabel(r.name) })),
     [roles]
   );
+  const selectedBusinessId = canChooseTenant ? businessId : ownTenantId;
+  const selectedBranchId =
+    tenantId && selectedBusinessId && tenantId !== selectedBusinessId ? tenantId : '';
   const tenantOptions = useMemo(
-    () => tenants.map((t) => ({ value: t.id, label: t.name })),
+    () =>
+      tenants
+        .filter(
+          (t) =>
+            String(t.organization_type || '').toLowerCase() !== 'branch' && !t.parent_tenant_id
+        )
+        .map((t) => ({ value: t.id, label: t.name })),
     [tenants]
   );
+  const branchOptions = useMemo(() => {
+    const parentId = selectedBusinessId;
+    if (!parentId) return [];
+    return tenants
+      .filter((t) => {
+        const isBranch =
+          String(t.organization_type || '').toLowerCase() === 'branch' || Boolean(t.parent_tenant_id);
+        return isBranch && t.parent_tenant_id === parentId;
+      })
+      .map((t) => ({ value: t.id, label: t.name }));
+  }, [tenants, selectedBusinessId]);
   const statusOptions = useMemo(
     () => [
       { value: 'active', label: 'active' },
@@ -144,17 +179,32 @@ export default function UserManagementPage() {
   const fetchUsers = useCallback(async () => {
     setLoading(true);
     try {
-      const [usersRes, rolesRes, tenantsRes] = await Promise.all([
+      const [usersRes, rolesRes, tenantsRes, abilitiesRes] = await Promise.all([
         fetch('/api/users'),
         fetch('/api/roles'),
-        supabase.from('tenants').select('id, name').order('name'),
+        fetch('/api/organization/units'),
+        fetch('/api/abilities'),
       ]);
       const usersData = await usersRes.json();
       const rolesData = await rolesRes.json();
+      const tenantsData = await tenantsRes.json();
+      const abilitiesData = abilitiesRes.ok ? await abilitiesRes.json() : null;
       if (!usersRes.ok) throw new Error(usersData.error || 'Failed to load users');
       setUsers(Array.isArray(usersData) ? usersData : []);
       setRoles(Array.isArray(rolesData) ? rolesData : []);
-      setTenants((tenantsRes.data as { id: string; name: string }[]) ?? []);
+      setTenants(
+        Array.isArray(tenantsData)
+          ? (tenantsData as {
+              id: string;
+              name: string;
+              organization_type?: string | null;
+              parent_tenant_id?: string | null;
+            }[])
+          : []
+      );
+      setOwnTenantId(
+        abilitiesData && typeof abilitiesData.tenantId === 'string' ? abilitiesData.tenantId : ''
+      );
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to load';
       setError(message);
@@ -169,6 +219,12 @@ export default function UserManagementPage() {
     fetchUsers();
   }, [fetchUsers]);
 
+  useEffect(() => {
+    if (!showModal || permissionsLoading || canChooseTenant) return;
+    if (!requiresTenant) return;
+    if (ownTenantId && !tenantId) setTenantId(ownTenantId);
+  }, [showModal, permissionsLoading, canChooseTenant, requiresTenant, ownTenantId, tenantId]);
+
   const resetForm = () => {
     setFullName('');
     setEmail('');
@@ -178,6 +234,7 @@ export default function UserManagementPage() {
     setNewPassword('');
     setRoleId('');
     setTenantId('');
+    setBusinessId('');
     setStatus('');
     setAvatarFile(null);
     setAvatarRemoved(false);
@@ -315,8 +372,16 @@ export default function UserManagementPage() {
       return;
     }
     if (requiresTenant && !tenantId) {
-      setError('Please select a tenant for this role');
-      toast.error('Please select a tenant for this role');
+      setError(
+        canChooseTenant
+          ? 'Please select a business for this role'
+          : 'Your account is not assigned to a business or branch'
+      );
+      toast.error(
+        canChooseTenant
+          ? 'Please select a business for this role'
+          : 'Your account is not assigned to a business or branch'
+      );
       return;
     }
 
@@ -664,6 +729,7 @@ export default function UserManagementPage() {
                   .replace(/[\s-]+/g, '_');
                 if (key === 'ceo' || key === 'super_admin' || key === 'superadmin') {
                   setTenantId('');
+                  setBusinessId('');
                 }
               }}
               options={roleOptions}
@@ -677,15 +743,30 @@ export default function UserManagementPage() {
               options={statusOptions}
               placeholder="Select status"
             />
-            {requiresTenant && (
-              <div className="sm:col-span-2">
+            {requiresTenant && canChooseTenant && (
+              <div className={showBranchPicker ? undefined : 'sm:col-span-2'}>
                 <Dropdown
-                  label="Tenant *"
-                  value={tenantId}
-                  onChange={setTenantId}
+                  label="Business / branch"
+                  value={selectedBusinessId}
+                  onChange={(value) => {
+                    setBusinessId(value);
+                    setTenantId(value);
+                  }}
                   options={tenantOptions}
-                  placeholder="Select a Tenant"
+                  placeholder="Select a business"
                   filter
+                  required
+                />
+              </div>
+            )}
+            {isCreate && requiresTenant && showBranchPicker && (
+              <div className={canChooseTenant ? undefined : 'sm:col-span-2'}>
+                <Dropdown
+                  label="Branch"
+                  value={selectedBranchId}
+                  onChange={(value) => setTenantId(value || selectedBusinessId)}
+                  options={branchOptions}
+                  placeholder={selectedBusinessId ? 'Select a branch' : 'Select a business first'}
                   clearable
                 />
               </div>

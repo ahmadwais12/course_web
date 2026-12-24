@@ -65,29 +65,34 @@ function DashboardLayoutInner({
         style={{ ['--admin-shell-pad' as string]: shellPad }}
         className={cn(
           'relative z-0 flex h-svh min-h-0 min-w-0 flex-col overflow-hidden transition-[padding] duration-300',
-          'p-2 pt-14 lg:pt-2',
+          'p-2',
           isRTL ? 'lg:pr-[var(--admin-shell-pad)]' : 'lg:pl-[var(--admin-shell-pad)]'
         )}
       >
-        <header className="relative z-10 mb-3 flex h-16 shrink-0 items-center justify-between rounded-2xl border border-border bg-card px-4 ps-14 shadow-card sm:px-6 lg:ps-6">
-          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-4">
+        <header className="emis-navbar relative z-10 mb-3 flex h-16 shrink-0 items-center justify-between rounded-2xl border border-border/80 px-3 ps-14 sm:px-4 lg:ps-5">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <Suspense fallback={null}>
               <MessagingNavBack />
             </Suspense>
             <AppBreadcrumb />
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
-            <NetworkStatusBadge />
-            <LanguageSelector
-              currentLang={lang}
-              onLanguageChange={setLang}
-              variant="ghost"
-              placement="bottom"
-            />
-            <ThemeToggle />
-
-            <NotificationBell isRTL={isRTL} />
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            <div className="emis-navbar-cluster">
+              <NetworkStatusBadge className="hidden rounded-xl border-0 bg-transparent px-2 py-1.5 sm:inline-flex" />
+              <LanguageSelector
+                currentLang={lang}
+                onLanguageChange={setLang}
+                variant="ghost"
+                placement="bottom"
+                className="h-9 rounded-xl px-2.5 py-0"
+              />
+              <ThemeToggle className="h-9 w-9 rounded-xl border-0 bg-transparent p-0 text-muted-foreground hover:bg-card hover:text-foreground" />
+              <NotificationBell
+                isRTL={isRTL}
+                className="h-9 w-9 rounded-xl p-0 hover:bg-card"
+              />
+            </div>
             <NavUserMenu
               user={{
                 ...user,

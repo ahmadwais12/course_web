@@ -18,6 +18,9 @@ import {
 import { toast } from '@/components/ui/Toast';
 import { useListQuery } from '@/hooks/useListQuery';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
+import { usePermissions } from '@/context/PermissionsContext';
+import { BRANCH_ASSIGN_PERMISSION } from '@/lib/branch-assign';
+import { isPlatformRole } from '@/lib/platform-access';
 import { dateLabel, money } from '@/lib/display';
 
 type EmployeeKind = 'staff' | 'teacher';
@@ -55,7 +58,14 @@ type Summary = {
   baseCurrencyCode: string;
 };
 
-type Department = { id: string; name: string };
+type Department = { id: string; name: string; tenantId?: string | null };
+type OrgUnit = {
+  id: string;
+  name?: string | null;
+  organization_type?: string | null;
+  parent_name?: string | null;
+  parent_tenant_id?: string | null;
+};
 
 const KIND_LABEL: Record<EmployeeKind, string> = {
   staff: 'Non-teaching',
@@ -79,6 +89,7 @@ const STATUS_OPTIONS = [
 
 const blankForm = () => ({
   kind: 'staff' as EmployeeKind,
+  tenantId: '',
   fullName: '',
   employeeCode: '',
   email: '',
@@ -98,8 +109,13 @@ const blankForm = () => ({
 type FormState = ReturnType<typeof blankForm>;
 
 export default function HrStaffPage() {
+  const { role, loading: permissionsLoading, can } = usePermissions();
+  const canChooseTenant = !permissionsLoading && isPlatformRole(role);
+  const showBranchPicker = !permissionsLoading && can(BRANCH_ASSIGN_PERMISSION);
   const [items, setItems] = useState<StaffRow[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
+  const [orgUnits, setOrgUnits] = useState<OrgUnit[]>([]);
+  const [ownTenantId, setOwnTenantId] = useState('');
   const [summary, setSummary] = useState<Summary | null>(null);
   const [baseCurrencyCode, setBaseCurrencyCode] = useState('AFN');
   const [loading, setLoading] = useState(true);
@@ -114,15 +130,26 @@ export default function HrStaffPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState<StaffRow | null>(null);
+  const [businessId, setBusinessId] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/hr/staff');
+      const [res, unitsRes, abilitiesRes] = await Promise.all([
+        fetch('/api/hr/staff'),
+        fetch('/api/organization/units'),
+        fetch('/api/abilities'),
+      ]);
       const data = await res.json();
+      const unitsData = await unitsRes.json();
+      const abilitiesData = abilitiesRes.ok ? await abilitiesRes.json() : null;
       if (!res.ok) throw new Error(data.error || 'Failed to load staff');
       setItems(Array.isArray(data.rows) ? data.rows : []);
       setDepartments(Array.isArray(data.departments) ? data.departments : []);
+      setOrgUnits(Array.isArray(unitsData) ? unitsData : []);
+      setOwnTenantId(
+        abilitiesData && typeof abilitiesData.tenantId === 'string' ? abilitiesData.tenantId : ''
+      );
       setSummary(data.summary ?? null);
       setBaseCurrencyCode(data.baseCurrencyCode || 'AFN');
       setError(null);
@@ -142,9 +169,24 @@ export default function HrStaffPage() {
 
   const { canCreate, canEdit, canDelete } = useModulePermissions('staff');
 
+  useEffect(() => {
+    if (!dialogOpen || editing || canChooseTenant) return;
+    if (ownTenantId && !form.tenantId) {
+      setForm((prev) => ({ ...prev, tenantId: ownTenantId }));
+    }
+  }, [dialogOpen, editing, canChooseTenant, ownTenantId, form.tenantId]);
+
   const openCreate = () => {
     setEditing(null);
-    setForm({ ...blankForm(), salaryCurrencyCode: baseCurrencyCode, salaryExchangeRate: '1' });
+    setForm({
+      ...blankForm(),
+      tenantId: canChooseTenant
+        ? ''
+        : ownTenantId || (orgUnits.length === 1 ? orgUnits[0].id : ''),
+      salaryCurrencyCode: baseCurrencyCode,
+      salaryExchangeRate: '1',
+    });
+    setBusinessId('');
     setFormError(null);
     setDialogOpen(true);
   };
@@ -153,6 +195,7 @@ export default function HrStaffPage() {
     setEditing(row);
     setForm({
       kind: row.kind,
+      tenantId: '',
       fullName: row.name,
       employeeCode: row.code ?? '',
       email: row.email ?? '',
@@ -191,9 +234,18 @@ export default function HrStaffPage() {
       setFormError('Enter the employee name.');
       return;
     }
+    if (!editing && !form.tenantId) {
+      setFormError(
+        canChooseTenant
+          ? 'Select a business or branch.'
+          : 'Your account is not assigned to a business or branch.'
+      );
+      return;
+    }
 
     const payload = {
       kind: form.kind,
+      tenantId: form.tenantId || null,
       fullName: form.fullName,
       employeeCode: form.employeeCode || null,
       email: form.email || null,
@@ -282,9 +334,45 @@ export default function HrStaffPage() {
     return [...set].sort().map((value) => ({ value, label: value }));
   }, [items]);
 
+  const selectedBusinessId = canChooseTenant ? businessId : ownTenantId;
+  const selectedBranchId =
+    form.tenantId && selectedBusinessId && form.tenantId !== selectedBusinessId
+      ? form.tenantId
+      : '';
+  const orgUnitOptions = useMemo(
+    () =>
+      orgUnits
+        .filter(
+          (row) =>
+            String(row.organization_type || '').toLowerCase() !== 'branch' && !row.parent_tenant_id
+        )
+        .map((row) => ({ value: row.id, label: row.name || row.id })),
+    [orgUnits]
+  );
+  const branchOptions = useMemo(() => {
+    const parentId = selectedBusinessId;
+    if (!parentId) return [];
+    return orgUnits
+      .filter((row) => {
+        const isBranch =
+          String(row.organization_type || '').toLowerCase() === 'branch' ||
+          Boolean(row.parent_tenant_id);
+        return isBranch && row.parent_tenant_id === parentId;
+      })
+      .map((row) => ({
+        value: row.id,
+        label: row.parent_name
+          ? `${row.name || row.id} · ${row.parent_name}`
+          : row.name || row.id,
+      }));
+  }, [orgUnits, selectedBusinessId]);
+
   const departmentSelectOptions = useMemo(
-    () => departments.map((row) => ({ value: row.id, label: row.name })),
-    [departments]
+    () =>
+      departments
+        .filter((row) => !form.tenantId || !row.tenantId || row.tenantId === form.tenantId)
+        .map((row) => ({ value: row.id, label: row.name })),
+    [departments, form.tenantId]
   );
 
   return (
@@ -420,6 +508,39 @@ export default function HrStaffPage() {
         maxWidth="2xl"
       >
         <form id="employee-form" className="space-y-4" onSubmit={submit}>
+          {!editing && canChooseTenant ? (
+            <Dropdown
+              label="Business / branch"
+              value={selectedBusinessId}
+              onChange={(value) => {
+                setBusinessId(value);
+                setForm((prev) => ({ ...prev, tenantId: value, departmentId: '' }));
+              }}
+              options={orgUnitOptions}
+              placeholder={
+                orgUnitOptions.length
+                  ? 'Search and select a business'
+                  : 'No businesses found'
+              }
+              required
+            />
+          ) : null}
+          {!editing && showBranchPicker ? (
+            <Dropdown
+              label="Branch"
+              value={selectedBranchId}
+              onChange={(value) =>
+                setForm((prev) => ({
+                  ...prev,
+                  tenantId: value || selectedBusinessId,
+                  departmentId: '',
+                }))
+              }
+              options={branchOptions}
+              placeholder={selectedBusinessId ? 'Select a branch' : 'Select a business first'}
+              clearable
+            />
+          ) : null}
           <div className="grid gap-3 sm:grid-cols-2">
             <Dropdown
               label="Employee type"

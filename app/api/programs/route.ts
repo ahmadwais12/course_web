@@ -1,20 +1,26 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { requireDashboardUser } from '@/lib/dashboard-api';
+import { visibleTenantIds } from '@/lib/tenant-scope';
 
 export async function GET() {
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: 'Sign in required' }, { status: 401 });
+    const access = await requireDashboardUser();
+    if (!access.ok) return access.response;
 
-    const { data, error } = await supabase
+    const tenantIds = await visibleTenantIds(access.session.admin, access.session);
+    let query = access.session.admin
       .from('programs')
-      .select('id, name, code, description, duration, credits, status, created_at, updated_at, nid')
+      .select('id, name, code, description, duration, credits, status, created_at, updated_at, nid, tenant_id')
       .order('name', { ascending: true })
       .limit(500);
+    if (tenantIds) {
+      if (!tenantIds.length) return NextResponse.json([]);
+      query = query.or(`tenant_id.in.(${tenantIds.join(',')}),tenant_id.is.null`);
+    }
+
+    const { data, error } = await query;
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     return NextResponse.json(data ?? []);

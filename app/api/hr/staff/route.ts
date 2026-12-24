@@ -1,13 +1,16 @@
 import { NextResponse } from 'next/server';
 import { requireDashboardUser, dashboardError } from '@/lib/dashboard-api';
+import { loadUserAbilities } from '@/lib/abilities-server';
 import { num, str } from '@/lib/portal-api';
 import { compareDecimal8, DECIMAL_8_PATTERN, isPositiveDecimal8, multiplyDecimal8, normalizeDecimal8 } from '@/lib/money';
 import {
   buildEmployeeValues,
   employeeKind,
+  employeeTable,
   friendlyEmployeeError,
   generatedEmployeeCode,
 } from '@/lib/hr-employee';
+import { resolveWritableTenantId } from '@/lib/tenant-scope';
 
 type StaffRow = {
   id: string;
@@ -49,7 +52,7 @@ type TeacherRow = {
   photo_url: string | null;
 };
 
-type DepartmentRow = { id: string; name: string | null };
+type DepartmentRow = { id: string; name: string | null; tenant_id: string | null };
 
 export async function GET() {
   try {
@@ -78,7 +81,7 @@ export async function GET() {
           .order('join_date', { ascending: false }),
         tenantIds
       ),
-      applyTenantScope(admin.from('departments').select('id, name').order('name'), tenantIds),
+      applyTenantScope(admin.from('departments').select('id, name, tenant_id').order('name'), tenantIds),
       tenantId ? admin.from('tenants').select('base_currency_code').eq('id', tenantId).maybeSingle() : Promise.resolve({ data: null, error: null }),
     ]);
 
@@ -184,6 +187,7 @@ export async function GET() {
       departments: ((departmentRes.data ?? []) as DepartmentRow[]).map((row) => ({
         id: row.id,
         name: str(row.name) ?? 'Unnamed department',
+        tenantId: row.tenant_id,
       })),
     });
   } catch (error: unknown) {
@@ -195,7 +199,7 @@ export async function POST(request: Request) {
   try {
     const auth = await requireDashboardUser();
     if (!auth.ok) return auth.response;
-    const { admin, tenantId } = auth.session;
+    const { admin } = auth.session;
 
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
     if (!body) return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
@@ -204,6 +208,27 @@ export async function POST(request: Request) {
     if (!kind) {
       return NextResponse.json({ error: 'Choose employee type: staff or teacher' }, { status: 400 });
     }
+
+    if (!auth.session.isPlatformUser) {
+      const permission = await loadUserAbilities(admin, auth.session.userId);
+      if (permission.error) {
+        return NextResponse.json({ error: 'Unable to verify employee permissions' }, { status: 503 });
+      }
+      const needed = kind === 'teacher' ? 'teachers.create' : 'staff.create';
+      if (!permission.abilities.includes(needed) && !permission.abilities.includes('staff.create')) {
+        return NextResponse.json({ error: 'Employee creation permission required' }, { status: 403 });
+      }
+    }
+
+    const writable = await resolveWritableTenantId(
+      admin,
+      auth.session,
+      body.tenantId ? String(body.tenantId) : body.tenant_id ? String(body.tenant_id) : null
+    );
+    if ('error' in writable) {
+      return NextResponse.json({ error: writable.error }, { status: writable.status });
+    }
+    const tenantId = writable.tenantId;
 
     const result = buildEmployeeValues(body, kind, true);
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
@@ -230,7 +255,7 @@ export async function POST(request: Request) {
     }
     if (tenantId) values.tenant_id = tenantId;
 
-    const { data, error } = await admin.from(kind).insert(values).select('id').single();
+    const { data, error } = await admin.from(employeeTable(kind)).insert(values).select('id').single();
     if (error) {
       return NextResponse.json(
         { error: friendlyEmployeeError(error.message, error.code) },

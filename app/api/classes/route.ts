@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { requireDashboardUser } from '@/lib/dashboard-api';
+import { visibleTenantIds } from '@/lib/tenant-scope';
 
 type ClassRow = {
   id: string;
@@ -14,16 +16,24 @@ type ClassRow = {
   created_at?: string | null;
   updated_at?: string | null;
   nid?: number | null;
+  tenant_id?: string | null;
 };
 
 export async function GET() {
   try {
-    const supabase = await createClient();
-    const { data, error } = await supabase
+    const access = await requireDashboardUser();
+    if (!access.ok) return access.response;
+    const tenantIds = await visibleTenantIds(access.session.admin, access.session);
+    let query = access.session.admin
       .from('classes')
-      .select('id, name, grade, year, teacher_id, program_id, student_count, active, created_at, updated_at, nid')
+      .select('id, name, grade, year, teacher_id, program_id, student_count, active, created_at, updated_at, nid, tenant_id')
       .order('name', { ascending: true })
       .limit(500);
+    if (tenantIds) {
+      if (!tenantIds.length) return NextResponse.json([]);
+      query = query.or(`tenant_id.in.(${tenantIds.join(',')}),tenant_id.is.null`);
+    }
+    const { data, error } = await query;
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
@@ -45,6 +55,7 @@ export async function GET() {
         created_at: row.created_at ?? null,
         updated_at: row.updated_at ?? null,
         nid: row.nid ?? null,
+        tenant_id: row.tenant_id ?? null,
       }))
     );
   } catch (error: unknown) {

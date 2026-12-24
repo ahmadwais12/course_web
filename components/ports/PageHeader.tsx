@@ -11,6 +11,8 @@ type PageHeaderProps = {
   pill?: string;
   pillTone?: 'live' | 'offline' | 'neutral';
   actions?: React.ReactNode;
+  /** Rendered on the start side of the title, e.g. a back button. */
+  leading?: React.ReactNode;
   className?: string;
   /** Show the three-dot menu at the end of the header. Hidden when a Filters toolbar already shows it. */
   moreMenu?: boolean;
@@ -29,6 +31,7 @@ export default function PageHeader({
   pill,
   pillTone = 'live',
   actions,
+  leading,
   className,
   moreMenu = true,
 }: PageHeaderProps) {
@@ -43,15 +46,18 @@ export default function PageHeader({
         className
       )}
     >
-      <div className="min-w-0">
-        <h1 className="m-0 mb-1 text-[27px] font-bold leading-tight tracking-tight text-slate-950 dark:text-slate-50 sm:text-[30px]">
-          {title}
-        </h1>
-        {description && (
-          <p className="m-0 mt-1 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            {description}
-          </p>
-        )}
+      <div className="flex min-w-0 items-start gap-3">
+        {leading ? <div className="shrink-0 pt-0.5">{leading}</div> : null}
+        <div className="min-w-0">
+          <h1 className="m-0 mb-1 text-[27px] font-bold leading-tight tracking-tight text-slate-950 dark:text-slate-50 sm:text-[30px]">
+            {title}
+          </h1>
+          {description && (
+            <p className="m-0 mt-1 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+              {description}
+            </p>
+          )}
+        </div>
       </div>
 
       {(pill || actions || showMoreMenu) && (

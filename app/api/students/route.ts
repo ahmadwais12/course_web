@@ -17,7 +17,7 @@ import {
   syncStudentDenormalizedGuardian,
   type GuardianMode,
 } from '@/lib/guardian-server';
-import { applyTenantScope, visibleTenantIds } from '@/lib/tenant-scope';
+import { applyTenantScope, resolveWritableTenantId, visibleTenantIds } from '@/lib/tenant-scope';
 
 const RELATIONSHIPS = new Set(RELATIONSHIP_TYPES.map((item) => item.value));
 const GENDERS = new Set(['Male', 'Female', 'Other']);
@@ -173,9 +173,6 @@ export async function POST(request: Request) {
     const relationship = normalizeRelationship(body.relationship ?? 'guardian');
     const permissions = parsePermissionsBody(body.guardian_permissions ?? body);
     const tenantIdBody = body.tenant_id ? String(body.tenant_id) : null;
-    if (!access.session.isPlatformUser && tenantIdBody && tenantIdBody !== access.session.tenantId) {
-      return NextResponse.json({ error: 'You cannot create students in another organization' }, { status: 403 });
-    }
 
     if (!studentName || !studentEmail || !studentPassword) {
       return NextResponse.json(
@@ -248,14 +245,43 @@ export async function POST(request: Request) {
     }
 
     const admin = createSupabaseAdminClient();
-    const tenantId = access.session.isPlatformUser
-      ? tenantIdBody
-      : access.session.tenantId;
-    if (!tenantId) {
-      return NextResponse.json(
-        { error: 'Your account has no tenant assigned. Contact an administrator.' },
-        { status: 400 }
-      );
+    const writable = await resolveWritableTenantId(admin, access.session, tenantIdBody);
+    if ('error' in writable) {
+      return NextResponse.json({ error: writable.error }, { status: writable.status });
+    }
+    const tenantId = writable.tenantId;
+
+    if (programId) {
+      const { data: program } = await admin
+        .from('programs')
+        .select('id, tenant_id')
+        .eq('id', programId)
+        .maybeSingle();
+      if (!program) {
+        return NextResponse.json({ error: 'Program not found' }, { status: 400 });
+      }
+      if (program.tenant_id && program.tenant_id !== tenantId) {
+        return NextResponse.json(
+          { error: 'Program does not belong to the selected business or branch' },
+          { status: 400 }
+        );
+      }
+    }
+    if (classId) {
+      const { data: classRow } = await admin
+        .from('classes')
+        .select('id, tenant_id')
+        .eq('id', classId)
+        .maybeSingle();
+      if (!classRow) {
+        return NextResponse.json({ error: 'Class not found' }, { status: 400 });
+      }
+      if (classRow.tenant_id && classRow.tenant_id !== tenantId) {
+        return NextResponse.json(
+          { error: 'Class does not belong to the selected business or branch' },
+          { status: 400 }
+        );
+      }
     }
 
     const { assertPlanAllows } = await import('@/lib/subscription-limits');

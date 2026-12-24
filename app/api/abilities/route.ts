@@ -28,10 +28,16 @@ export async function GET() {
     }
 
     const { abilities, error, role } = await loadUserAbilities(db, user.id);
+    const { data: profile } = await db
+      .from('users')
+      .select('tenant_id')
+      .eq('id', user.id)
+      .maybeSingle();
+    const tenantId = (profile as { tenant_id?: string | null } | null)?.tenant_id ?? null;
     if (error) {
-      return NextResponse.json({ abilities: [], role: role ?? null });
+      return NextResponse.json({ abilities: [], role: role ?? null, tenantId });
     }
-    return NextResponse.json({ abilities, role: role ?? null });
+    return NextResponse.json({ abilities, role: role ?? null, tenantId });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to load abilities';
     return NextResponse.json({ error: message }, { status: 500 });

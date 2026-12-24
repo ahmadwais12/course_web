@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { softDeleteEntity } from '@/lib/soft-delete';
 import { logAccountWork } from '@/lib/audit';
 import { requestMeta } from '@/lib/system-access';
 import { requireTenantAdmin } from '@/lib/dashboard-api';
+import { resolveWritableTenantId, tenantIsVisible, visibleTenantIds } from '@/lib/tenant-scope';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -29,16 +29,20 @@ export async function PUT(request: Request, { params }: Params) {
       return NextResponse.json({ error: 'User id required' }, { status: 400 });
     }
 
-    const supabase = await createClient();
+    const supabase = access.session.admin;
     const { data: targetProfile, error: targetError } = await supabase
       .from('users').select('id, tenant_id').eq('id', id).maybeSingle();
     if (targetError) return NextResponse.json({ error: 'Unable to verify target user' }, { status: 503 });
     if (!targetProfile) return NextResponse.json({ error: 'User not found' }, { status: 404 });
-    if (!access.session.isPlatformUser && targetProfile.tenant_id !== access.session.tenantId) {
+    const visibleIds = await visibleTenantIds(access.session.admin, access.session);
+    if (!tenantIsVisible(visibleIds, targetProfile.tenant_id)) {
       return NextResponse.json({ error: 'You cannot manage users outside your organization' }, { status: 403 });
     }
-    if (tenantId !== undefined && !access.session.isPlatformUser && tenantId !== access.session.tenantId) {
-      return NextResponse.json({ error: 'You cannot move users to another organization' }, { status: 403 });
+    if (tenantId !== undefined && tenantId && tenantId !== targetProfile.tenant_id) {
+      const writable = await resolveWritableTenantId(access.session.admin, access.session, tenantId);
+      if ('error' in writable) {
+        return NextResponse.json({ error: writable.error }, { status: writable.status });
+      }
     }
     let roleName: string | undefined;
 
@@ -136,12 +140,13 @@ export async function DELETE(request: Request, { params }: Params) {
     const access = await requireTenantAdmin();
     if (!access.ok) return access.response;
     const { id } = await params;
-    const supabase = await createClient();
+    const supabase = access.session.admin;
     const { data: targetProfile, error: targetError } = await supabase
       .from('users').select('id, tenant_id').eq('id', id).maybeSingle();
     if (targetError) return NextResponse.json({ error: 'Unable to verify target user' }, { status: 503 });
     if (!targetProfile) return NextResponse.json({ error: 'User not found' }, { status: 404 });
-    if (!access.session.isPlatformUser && targetProfile.tenant_id !== access.session.tenantId) {
+    const visibleIds = await visibleTenantIds(access.session.admin, access.session);
+    if (!tenantIsVisible(visibleIds, targetProfile.tenant_id)) {
       return NextResponse.json({ error: 'You cannot manage users outside your organization' }, { status: 403 });
     }
     const user = { id: access.session.userId };

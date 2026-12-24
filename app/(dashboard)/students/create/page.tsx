@@ -30,7 +30,10 @@ import {
 } from '@/components/ports';
 import { toast } from '@/components/ui/Toast';
 import PermissionGate from '@/components/auth/PermissionGate';
+import { usePermissions } from '@/context/PermissionsContext';
 import { RELATIONSHIP_TYPES } from '@/lib/guardian';
+import { isPlatformRole } from '@/lib/platform-access';
+import { BRANCH_ASSIGN_PERMISSION } from '@/lib/branch-assign';
 import { cn } from '@/lib/utils';
 
 const STEPS = [
@@ -38,7 +41,7 @@ const STEPS = [
     id: 1,
     title: 'Account',
     hint: 'Student login',
-    blurb: 'Choose the business or branch, then set the student login.',
+    blurb: 'Set the student login details.',
     icon: GraduationCap,
   },
   {
@@ -118,7 +121,13 @@ function maskSecret(value: string) {
   return '•'.repeat(Math.min(Math.max(value.length, 6), 14));
 }
 
-type Option = { value: string; label: string };
+type Option = {
+  value: string;
+  label: string;
+  tenantId?: string | null;
+  organizationType?: string | null;
+  parentTenantId?: string | null;
+};
 
 function OverviewBlock({
   phase,
@@ -150,21 +159,24 @@ function OverviewBlock({
 
 function OverviewRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="border-b border-border px-4 py-3 last:border-b-0 sm:odd:border-e sm:px-5">
+    <div className="border-b border-border px-4 py-3.5 last:border-b-0 sm:odd:border-e sm:px-5">
       <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
         {label}
       </dt>
-      <dd className="mt-0.5 break-words text-sm font-medium text-foreground">{value || '—'}</dd>
+      <dd className="mt-1 break-words text-sm font-semibold text-foreground">{value || '—'}</dd>
     </div>
   );
 }
 
 function StepForm({ children }: { children: React.ReactNode }) {
-  return <div className="grid gap-4 sm:grid-cols-2">{children}</div>;
+  return <div className="grid gap-5 sm:grid-cols-2">{children}</div>;
 }
 
 export default function CreateStudentParentPage() {
   const router = useRouter();
+  const { role, loading: permissionsLoading, can } = usePermissions();
+  const canChooseTenant = !permissionsLoading && isPlatformRole(role);
+  const showBranchPicker = !permissionsLoading && can(BRANCH_ASSIGN_PERMISSION);
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -175,7 +187,47 @@ export default function CreateStudentParentPage() {
   const [levelOptions, setLevelOptions] = useState<Option[]>([]);
   const [tenantOptions, setTenantOptions] = useState<Option[]>([]);
   const [tenantId, setTenantId] = useState('');
+  const [businessId, setBusinessId] = useState('');
+  const [ownTenantId, setOwnTenantId] = useState('');
+  const [optionsLoading, setOptionsLoading] = useState(true);
+  const [tenantLoading, setTenantLoading] = useState(true);
+  const [tenantLoadError, setTenantLoadError] = useState<string | null>(null);
   const [entered, setEntered] = useState(false);
+  const visibleProgramOptions = useMemo(
+    () =>
+      programOptions.filter(
+        (option) => !tenantId || !option.tenantId || option.tenantId === tenantId
+      ),
+    [programOptions, tenantId]
+  );
+  const visibleClassOptions = useMemo(
+    () =>
+      classOptions.filter(
+        (option) => !tenantId || !option.tenantId || option.tenantId === tenantId
+      ),
+    [classOptions, tenantId]
+  );
+  const selectedBusinessId = canChooseTenant ? businessId : ownTenantId;
+  const selectedBranchId =
+    tenantId && selectedBusinessId && tenantId !== selectedBusinessId ? tenantId : '';
+  const businessOptions = useMemo(
+    () =>
+      tenantOptions
+        .filter((option) => option.organizationType !== 'branch')
+        .map((option) => ({
+          ...option,
+          label: option.label.replace(/\s·\sBusiness$/, ''),
+        })),
+    [tenantOptions]
+  );
+  const branchOptions = useMemo(() => {
+    const parentId = selectedBusinessId;
+    if (!parentId) return [];
+    return tenantOptions.filter(
+      (option) =>
+        option.organizationType === 'branch' && option.parentTenantId === parentId
+    );
+  }, [tenantOptions, selectedBusinessId]);
 
   const [studentFullName, setStudentFullName] = useState('');
   const [studentEmail, setStudentEmail] = useState('');
@@ -232,25 +284,102 @@ export default function CreateStudentParentPage() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      setTenantLoading(true);
+      setTenantLoadError(null);
       try {
-        const [programsRes, classesRes, durationsRes, levelsRes, businessesRes, branchesRes] =
-          await Promise.all([
-            fetch('/api/programs'),
-            fetch('/api/classes'),
-            fetch('/api/durations'),
-            fetch('/api/student-levels'),
-            fetch('/api/businesses?type=central'),
-            fetch('/api/businesses?type=branch'),
-          ]);
+        const [unitsRes, abilitiesRes] = await Promise.all([
+          fetch('/api/organization/units', { credentials: 'include' }),
+          fetch('/api/abilities', { credentials: 'include' }),
+        ]);
+        const unitsPayload = await unitsRes.json().catch(() => null);
+        const abilitiesPayload = abilitiesRes.ok ? await abilitiesRes.json().catch(() => null) : null;
+        if (!unitsRes.ok) {
+          throw new Error(
+            unitsPayload && typeof unitsPayload === 'object' && 'error' in unitsPayload
+              ? String((unitsPayload as { error?: string }).error || 'Failed to load businesses and branches')
+              : 'Failed to load businesses and branches'
+          );
+        }
+        type TenantRow = {
+          id: string;
+          name?: string;
+          organization_type?: string;
+          parent_name?: string | null;
+          parent_tenant_id?: string | null;
+          is_active?: boolean | null;
+          status?: string | null;
+        };
+        const units = Array.isArray(unitsPayload) ? (unitsPayload as TenantRow[]) : [];
+        const sessionTenantId =
+          abilitiesPayload && typeof abilitiesPayload.tenantId === 'string'
+            ? abilitiesPayload.tenantId
+            : '';
+        if (!cancelled) {
+          const combined = units
+            .filter(
+              (row) =>
+                row.is_active !== false && String(row.status || '').toLowerCase() !== 'inactive'
+            )
+            .map((row) => {
+              const isBranch =
+                String(row.organization_type || '').toLowerCase() === 'branch' ||
+                Boolean(row.parent_tenant_id);
+              const label = isBranch
+                ? row.parent_name
+                  ? `${row.name || row.id} · Branch · ${row.parent_name}`
+                  : `${row.name || row.id} · Branch`
+                : `${row.name || row.id} · Business`;
+              return {
+                value: row.id,
+                label,
+                organizationType: isBranch ? 'branch' : 'central',
+                parentTenantId: row.parent_tenant_id ?? null,
+              };
+            })
+            .sort((a, b) => a.label.localeCompare(b.label));
+          setTenantOptions(combined);
+          setOwnTenantId(sessionTenantId);
+          setTenantId((prev) =>
+            prev && !combined.some((option) => option.value === prev) ? '' : prev
+          );
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setTenantOptions([]);
+          setTenantLoadError(
+            err instanceof Error ? err.message : 'Failed to load businesses and branches'
+          );
+        }
+      } finally {
+        if (!cancelled) setTenantLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setOptionsLoading(true);
+      try {
+        const [programsRes, classesRes, durationsRes, levelsRes] = await Promise.all([
+          fetch('/api/programs', { credentials: 'include' }),
+          fetch('/api/classes', { credentials: 'include' }),
+          fetch('/api/durations', { credentials: 'include' }),
+          fetch('/api/student-levels', { credentials: 'include' }),
+        ]);
         if (programsRes.ok) {
           const programs = await programsRes.json();
           if (!cancelled && Array.isArray(programs)) {
             setProgramOptions(
               programs
                 .filter((p: { status?: string }) => p.status !== 'inactive')
-                .map((p: { id: string; name?: string; code?: string }) => ({
+                .map((p: { id: string; name?: string; code?: string; tenant_id?: string | null }) => ({
                   value: p.id,
                   label: p.name || p.code || p.id,
+                  tenantId: p.tenant_id ?? null,
                 }))
             );
           }
@@ -261,9 +390,10 @@ export default function CreateStudentParentPage() {
             setClassOptions(
               classes
                 .filter((c: { status?: string; active?: boolean }) => c.status !== 'inactive' && c.active !== false)
-                .map((c: { id: string; name?: string; grade?: string }) => ({
+                .map((c: { id: string; name?: string; grade?: string; tenant_id?: string | null }) => ({
                   value: c.id,
                   label: c.name || c.grade || c.id,
+                  tenantId: c.tenant_id ?? null,
                 }))
             );
           }
@@ -302,54 +432,31 @@ export default function CreateStudentParentPage() {
             );
           }
         }
-
-        type TenantRow = {
-          id: string;
-          name?: string;
-          organization_type?: string;
-          parent_name?: string | null;
-          is_active?: boolean | null;
-          status?: string | null;
-        };
-        const businesses: TenantRow[] = businessesRes.ok
-          ? ((await businessesRes.json()) as TenantRow[])
-          : [];
-        const branches: TenantRow[] = branchesRes.ok
-          ? ((await branchesRes.json()) as TenantRow[])
-          : [];
-        if (!cancelled) {
-          const active = (row: TenantRow) =>
-            row.is_active !== false && String(row.status || '').toLowerCase() !== 'inactive';
-          const businessOpts = (Array.isArray(businesses) ? businesses : [])
-            .filter(active)
-            .map((row) => ({
-              value: row.id,
-              label: `${row.name || row.id} · Business`,
-            }))
-            .sort((a, b) => a.label.localeCompare(b.label));
-          const branchOpts = (Array.isArray(branches) ? branches : [])
-            .filter(active)
-            .map((row) => ({
-              value: row.id,
-              label: row.parent_name
-                ? `${row.name || row.id} · Branch · ${row.parent_name}`
-                : `${row.name || row.id} · Branch`,
-            }))
-            .sort((a, b) => a.label.localeCompare(b.label));
-          const combined = [...businessOpts, ...branchOpts];
-          setTenantOptions(combined);
-          setTenantId((prev) =>
-            prev && combined.some((o) => o.value === prev) ? prev : ''
-          );
-        }
       } catch {
         /* optional */
+      } finally {
+        if (!cancelled) setOptionsLoading(false);
       }
     })();
     return () => {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (permissionsLoading || canChooseTenant) return;
+    if (!ownTenantId) return;
+    if (!showBranchPicker) {
+      setTenantId(ownTenantId);
+      return;
+    }
+    setTenantId((prev) => prev || ownTenantId);
+  }, [permissionsLoading, canChooseTenant, showBranchPicker, ownTenantId]);
+
+  useEffect(() => {
+    setExistingParentId('');
+    setGuardianSearchResults([]);
+  }, [tenantId]);
 
   useEffect(() => {
     if (guardianMode !== 'existing') return;
@@ -363,7 +470,9 @@ export default function CreateStudentParentPage() {
     const timer = setTimeout(async () => {
       setGuardianSearchLoading(true);
       try {
-        const res = await fetch(`/api/guardians?q=${encodeURIComponent(q)}`, {
+        const params = new URLSearchParams({ q });
+        if (tenantId) params.set('tenant_id', tenantId);
+        const res = await fetch(`/api/guardians?${params.toString()}`, {
           signal: controller.signal,
         });
         const data = await res.json().catch(() => []);
@@ -384,10 +493,14 @@ export default function CreateStudentParentPage() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [guardianMode, guardianSearch]);
+  }, [guardianMode, guardianSearch, tenantId]);
 
   const validateAccount = () => {
-    if (!tenantId) return 'Select a business or branch';
+    if (!tenantId) {
+      return canChooseTenant
+        ? 'Select a business'
+        : 'Your account is not assigned to a business or branch';
+    }
     if (!studentFullName.trim()) return 'Student full name is required';
     if (!studentEmail.trim() || !studentEmail.includes('@')) return 'Valid student email is required';
     if (!studentPhone.trim()) return 'Student phone is required';
@@ -569,30 +682,23 @@ export default function CreateStudentParentPage() {
 
   return (
     <PermissionGate module="students" action="create">
-    <div className="min-w-0 space-y-4 animate-fade-up">
+    <div className="min-w-0 space-y-5 animate-fade-up">
       <PageHeader
         title="Create student"
         description="Register a student in five steps. Guardian linking is optional and can be finished later."
-        pill={`STEP ${step}/${TOTAL_STEPS}`}
-        pillTone="live"
-        actions={
-          <PortButton type="button" variant="ghost" onClick={() => router.push('/students')}>
-            <ArrowLeft size={16} />
-            Back to students
-          </PortButton>
-        }
+        moreMenu={false}
       />
 
-      {/* Progress + step rail */}
       <SectionPanel bodyClassName="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="m-0 text-xs font-medium text-muted-foreground">
+            <p className="m-0 text-sm font-semibold text-foreground">{current.title}</p>
+            <p className="m-0 mt-0.5 text-xs text-muted-foreground">
               {Math.round(progress)}% complete · {current.hint}
             </p>
           </div>
           <StatusChip
-            label={step === TOTAL_STEPS ? 'Review' : `Phase ${step}`}
+            label={step === TOTAL_STEPS ? 'Review' : `Step ${step} of ${TOTAL_STEPS}`}
             tone={step === TOTAL_STEPS ? 'green' : 'blue'}
           />
         </div>
@@ -602,8 +708,8 @@ export default function CreateStudentParentPage() {
             style={{ width: `${progress}%` }}
           />
         </div>
-        <nav aria-label="Registration steps" className="overflow-x-auto pb-0.5">
-          <ol className="m-0 flex min-w-max list-none gap-2 p-0">
+        <nav aria-label="Registration steps">
+          <ol className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-3 lg:grid-cols-5">
             {STEPS.map((s) => {
               const Icon = s.icon;
               const active = step === s.id;
@@ -613,18 +719,19 @@ export default function CreateStudentParentPage() {
                   <button
                     type="button"
                     onClick={() => goTo(s.id)}
+                    aria-current={active ? 'step' : undefined}
                     className={cn(
-                      'inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-start transition',
+                      'flex h-full w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-start transition',
                       active
-                        ? 'border-[#88b6ff]/60 bg-[#88b6ff]/15 text-foreground'
+                        ? 'border-[#88b6ff]/70 bg-[#88b6ff]/15 text-foreground shadow-sm'
                         : done
-                          ? 'border-emerald-500/30 bg-emerald-500/10 text-foreground'
+                          ? 'border-emerald-500/25 bg-emerald-500/10 text-foreground'
                           : 'border-border bg-card text-muted-foreground hover:border-[#88b6ff]/40 hover:text-foreground'
                     )}
                   >
                     <span
                       className={cn(
-                        'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold',
+                        'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold',
                         active
                           ? 'bg-[#88b6ff] text-[#142033]'
                           : done
@@ -632,14 +739,16 @@ export default function CreateStudentParentPage() {
                             : 'bg-muted text-muted-foreground'
                       )}
                     >
-                      {done ? <Check size={13} strokeWidth={3} /> : s.id}
+                      {done ? <Check size={14} strokeWidth={3} /> : s.id}
                     </span>
                     <span className="min-w-0">
                       <span className="flex items-center gap-1.5 text-xs font-semibold">
                         <Icon size={12} className={active ? 'text-[#5b86c7]' : undefined} />
                         {s.title}
                       </span>
-                      <span className="mt-0.5 block text-[10px] text-muted-foreground">{s.hint}</span>
+                      <span className="mt-0.5 block truncate text-[10px] text-muted-foreground">
+                        {s.hint}
+                      </span>
                     </span>
                   </button>
                 </li>
@@ -651,12 +760,13 @@ export default function CreateStudentParentPage() {
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-4"
+        className="min-w-0 space-y-4"
         autoComplete="off"
         data-lpignore="true"
         data-1p-ignore="true"
       >
         {error ? <ErrorBanner message={error} /> : null}
+        {tenantLoadError ? <ErrorBanner message={tenantLoadError} /> : null}
 
         <div
           className={cn(
@@ -675,20 +785,52 @@ export default function CreateStudentParentPage() {
           >
             {step === 1 ? (
               <StepForm>
-                <Dropdown
-                  label="Business / branch"
-                  value={tenantId}
-                  onChange={setTenantId}
-                  options={tenantOptions}
-                  placeholder={
-                    tenantOptions.length
-                      ? 'Search and select a business or branch'
-                      : 'No businesses or branches found'
-                  }
-                  required
-                  hint="Student will be created under this business or branch."
-                  className="sm:col-span-2"
-                />
+                {canChooseTenant ? (
+                  <Dropdown
+                    label="Business / branch"
+                    value={selectedBusinessId}
+                    onChange={(value) => {
+                      setBusinessId(value);
+                      setTenantId(value);
+                    }}
+                    options={businessOptions}
+                    loading={tenantLoading}
+                    placeholder={
+                      tenantLoading
+                        ? 'Loading businesses…'
+                        : businessOptions.length
+                          ? 'Search and select a business'
+                          : 'No businesses found'
+                    }
+                    required
+                    hint={
+                      tenantLoadError
+                        ? tenantLoadError
+                        : 'Select a business, then optionally choose one of its branches.'
+                    }
+                    className={showBranchPicker ? undefined : 'sm:col-span-2'}
+                  />
+                ) : null}
+                {showBranchPicker ? (
+                  <Dropdown
+                    label="Branch"
+                    value={selectedBranchId}
+                    onChange={(value) => {
+                      setTenantId(value || selectedBusinessId);
+                    }}
+                    options={branchOptions}
+                    loading={tenantLoading}
+                    placeholder={
+                      tenantLoading
+                        ? 'Loading branches…'
+                        : selectedBusinessId
+                          ? 'Select a branch'
+                          : 'Select a business first'
+                    }
+                    clearable
+                    className={canChooseTenant ? undefined : 'sm:col-span-2'}
+                  />
+                ) : null}
                 <InputField
                   label="Full name"
                   name="student_full_name"
@@ -809,9 +951,10 @@ export default function CreateStudentParentPage() {
                   label="Program"
                   value={programId}
                   onChange={setProgramId}
-                  options={programOptions}
+                  options={visibleProgramOptions}
+                  loading={optionsLoading}
                   placeholder={
-                    programOptions.length
+                    visibleProgramOptions.length
                       ? 'Select program'
                       : 'No programs — add in Portable → Program'
                   }
@@ -822,9 +965,10 @@ export default function CreateStudentParentPage() {
                   label="Class"
                   value={classId}
                   onChange={setClassId}
-                  options={classOptions}
+                  options={visibleClassOptions}
+                  loading={optionsLoading}
                   placeholder={
-                    classOptions.length ? 'Select class' : 'No classes — add in Portable → Class'
+                    visibleClassOptions.length ? 'Select class' : 'No classes — add in Portable → Class'
                   }
                   clearable
                   hint="Managed in Portable → Class"
@@ -834,6 +978,7 @@ export default function CreateStudentParentPage() {
                   value={durationMonths}
                   onChange={setDurationMonths}
                   options={durationOptions}
+                  loading={optionsLoading}
                   placeholder={
                     durationOptions.length
                       ? 'Select duration'
@@ -847,6 +992,7 @@ export default function CreateStudentParentPage() {
                   value={studentLevel}
                   onChange={setStudentLevel}
                   options={levelOptions}
+                  loading={optionsLoading}
                   placeholder={
                     levelOptions.length
                       ? 'Select level'
@@ -873,14 +1019,14 @@ export default function CreateStudentParentPage() {
                   placeholder="Enter discount %"
                   autoComplete="off"
                 />
-                <div className="sm:col-span-2 flex items-center justify-between gap-3 rounded-xl border border-[#88b6ff]/35 bg-[#88b6ff]/10 px-4 py-3.5">
+                <div className="sm:col-span-2 flex items-center justify-between gap-3 rounded-2xl border border-[#88b6ff]/35 bg-[#88b6ff]/10 px-4 py-4">
                   <div>
                     <p className="m-0 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
                       Net amount
                     </p>
-                    <p className="m-0 text-xs text-muted-foreground">After discount</p>
+                    <p className="m-0 mt-0.5 text-xs text-muted-foreground">Total fees after discount</p>
                   </div>
-                  <p className="m-0 text-2xl font-bold tracking-tight text-foreground">
+                  <p className="m-0 text-[28px] font-bold tracking-tight text-foreground">
                     ${netAmount.toFixed(2)}
                   </p>
                 </div>
@@ -898,9 +1044,9 @@ export default function CreateStudentParentPage() {
 
             {step === 4 ? (
               <div className="space-y-4">
-                <p className="m-0 rounded-xl border border-[#88b6ff]/30 bg-[#88b6ff]/10 px-4 py-3 text-sm text-foreground">
-                  Guardians are optional. Skip, create a record, create a portal account, or link an
-                  existing guardian.
+                <p className="m-0 rounded-xl border border-[#88b6ff]/30 bg-[#88b6ff]/10 px-4 py-3 text-sm leading-relaxed text-foreground">
+                  Guardians are optional. Skip this step, create a record, open a portal account, or
+                  link an existing guardian.
                 </p>
                 <SegmentedControl
                   value={guardianMode}
@@ -918,7 +1064,7 @@ export default function CreateStudentParentPage() {
                 />
 
                 {guardianMode === 'none' ? (
-                  <div className="rounded-xl border border-dashed border-border bg-muted/30 px-4 py-5 text-sm text-muted-foreground">
+                  <div className="rounded-xl border border-dashed border-border bg-muted/40 px-4 py-6 text-sm leading-relaxed text-muted-foreground">
                     Student will be created without a linked guardian. You can add guardians later
                     from the student details page.
                   </div>
@@ -938,6 +1084,7 @@ export default function CreateStudentParentPage() {
                       value={existingParentId}
                       onChange={setExistingParentId}
                       options={guardianSelectOptions}
+                      loading={guardianSearchLoading}
                       placeholder={
                         guardianSearchLoading
                           ? 'Searching guardians…'
@@ -1044,14 +1191,26 @@ export default function CreateStudentParentPage() {
 
             {step === 5 ? (
               <div className="space-y-4">
-                <p className="m-0 rounded-xl border border-dashed border-[#88b6ff]/45 bg-[#88b6ff]/8 px-4 py-3 text-sm text-muted-foreground">
-                  Preview only — nothing is saved until you confirm create below.
+                <p className="m-0 rounded-xl border border-[#88b6ff]/30 bg-[#88b6ff]/10 px-4 py-3 text-sm text-foreground">
+                  Review every phase, then confirm create. Nothing is saved until you submit.
                 </p>
                 <OverviewBlock phase="01" title="Student account" onEdit={() => goTo(1)}>
-                  <OverviewRow
-                    label="Business / branch"
-                    value={labelOf(tenantOptions, tenantId)}
-                  />
+                  {canChooseTenant ? (
+                    <OverviewRow
+                      label="Business / branch"
+                      value={labelOf(businessOptions, selectedBusinessId)}
+                    />
+                  ) : null}
+                  {showBranchPicker ? (
+                    <OverviewRow
+                      label="Branch"
+                      value={
+                        selectedBranchId
+                          ? labelOf(branchOptions, selectedBranchId)
+                          : 'Main business'
+                      }
+                    />
+                  ) : null}
                   <OverviewRow label="Full name" value={studentFullName} />
                   <OverviewRow label="Email" value={studentEmail} />
                   <OverviewRow label="Phone" value={studentPhone} />
@@ -1114,21 +1273,27 @@ export default function CreateStudentParentPage() {
           </SectionPanel>
         </div>
 
-        <SectionPanel bodyClassName="flex flex-wrap items-center justify-between gap-3">
-          <PortButton
-            type="button"
-            variant="ghost"
-            onClick={() => {
-              if (step === 1) router.push('/students');
-              else setStep((s) => s - 1);
-            }}
-          >
-            <ArrowLeft size={16} />
-            {step === 1 ? 'Cancel' : 'Back'}
-          </PortButton>
+        <SectionPanel
+          className="sticky bottom-3 z-10"
+          bodyClassName="flex flex-wrap items-center justify-between gap-3"
+        >
+          {step > 1 ? (
+            <PortButton
+              type="button"
+              variant="secondary"
+              onClick={() => setStep((s) => s - 1)}
+            >
+              <ArrowLeft size={16} />
+              Previous step
+            </PortButton>
+          ) : (
+            <p className="m-0 text-xs text-muted-foreground">
+              Complete each step, then review before creating the student.
+            </p>
+          )}
 
           {step < TOTAL_STEPS ? (
-            <PortButton type="submit" variant="primary" className="min-w-[160px]">
+            <PortButton type="submit" variant="primary" className="ms-auto min-w-[160px]">
               {continueLabels[step]}
               <ArrowRight size={16} />
             </PortButton>
@@ -1137,7 +1302,7 @@ export default function CreateStudentParentPage() {
               type="submit"
               variant="primary"
               disabled={submitting}
-              className="min-w-[200px]"
+              className="ms-auto min-w-[200px]"
             >
               {submitting ? 'Creating…' : submitLabel}
             </PortButton>
