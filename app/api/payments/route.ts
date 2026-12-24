@@ -88,14 +88,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'A valid payment date is required' }, { status: 400 });
     }
     const invoiceId = typeof body.invoice_id === 'string' && body.invoice_id.trim() ? body.invoice_id.trim() : null;
+    let invoiceCurrencyCode: string | null = null;
+    let invoiceExchangeRate: string | null = null;
+    let invoiceBaseAmount: string | null = null;
     if (invoiceId) {
-      const { data: invoice, error: invoiceError } = await admin.from('invoices').select('id, base_amount, base_paid_amount, base_outstanding_amount').eq('id', invoiceId).eq('tenant_id', tenantId).eq('student_id', studentId).maybeSingle();
+      const { data: invoice, error: invoiceError } = await admin.from('invoices').select('id, base_amount, base_paid_amount, base_outstanding_amount, currency_code, exchange_rate').eq('id', invoiceId).eq('tenant_id', tenantId).eq('student_id', studentId).maybeSingle();
       if (invoiceError) return NextResponse.json({ error: 'Unable to verify the selected invoice.' }, { status: 503 });
       if (!invoice) return NextResponse.json({ error: 'The selected invoice does not belong to this student and organization.' }, { status: 400 });
       const calculatedOutstanding = subtractDecimal8(String(invoice.base_amount ?? '0'), String(invoice.base_paid_amount ?? '0'));
       const invoiceOutstanding = normalizeDecimal8(invoice.base_outstanding_amount) ?? (calculatedOutstanding.startsWith('-') ? '0' : calculatedOutstanding);
       if (!isPositiveDecimal8(invoiceOutstanding)) return NextResponse.json({ error: 'The selected invoice has no outstanding balance.' }, { status: 400 });
       if (compareDecimal8(baseAmount, invoiceOutstanding) > 0) return NextResponse.json({ error: 'Payment amount exceeds the invoice outstanding balance in the organization base currency.' }, { status: 400 });
+      invoiceCurrencyCode = invoice.currency_code ?? 'AFN';
+      invoiceExchangeRate = String(invoice.exchange_rate ?? '1');
+      invoiceBaseAmount = invoiceOutstanding;
     }
     const paymentNumber = `PAY-${newId().replace(/-/g, '').slice(0, 12).toUpperCase()}`;
     const method = String(body.payment_method ?? body.paymentMethod ?? 'cash').toLowerCase();
@@ -140,6 +146,42 @@ export async function POST(request: Request) {
     }
 
     // Database triggers maintain invoice and student base-currency balances from posted payments.
+    if (payload.status === 'completed') {
+      try {
+        const { postStudentPaymentJournal } = await import('@/lib/finance/integrations');
+        const posted = await postStudentPaymentJournal(admin, {
+          tenantId,
+          userId,
+          paymentId: data.id,
+          date: paymentDate,
+          amount: amountText,
+          currencyCode,
+          exchangeRate: currencyCode === baseCurrencyCode ? '1' : exchangeRateText,
+          method,
+          paymentType: String(payload.payment_type ?? 'fee'),
+          studentId,
+          invoiceId,
+          invoiceCurrencyCode,
+          invoiceExchangeRate,
+          invoiceBaseAmount,
+        });
+        if (posted?.id) {
+          await admin.from('payments').update({ journal_id: posted.id }).eq('id', data.id);
+          if (invoiceId) {
+            await admin.from('payment_allocations').insert({
+              tenant_id: tenantId,
+              payment_id: data.id,
+              invoice_id: invoiceId,
+              amount: amountText,
+              base_amount: baseAmount,
+            });
+          }
+        }
+      } catch {
+        /* keep the operational payment even if accounting is not initialized */
+      }
+    }
+
     try {
       const name = studentRecord.full_name || 'Student';
       await notifyGuardiansForStudent({

@@ -161,7 +161,29 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json({ ok: true, id: (data as { id: string } | null)?.id ?? null }, { status: 201 });
+    const expenseId = (data as { id: string } | null)?.id ?? null;
+    if (expenseId && (status === 'approved' || status === 'paid')) {
+      try {
+        const { postExpenseJournal } = await import('@/lib/finance/integrations');
+        const posted = await postExpenseJournal(admin, {
+          tenantId,
+          userId,
+          expenseId,
+          date: expenseDate,
+          amount: amountText,
+          currencyCode,
+          exchangeRate: currencyCode === baseCurrencyCode ? '1' : rateText,
+          category,
+          method: str(body.paymentMethod),
+          paid: status === 'paid',
+        });
+        if (posted?.id) await admin.from('expenses').update({ journal_id: posted.id }).eq('id', expenseId);
+      } catch {
+        /* expense is stored even if accounting is not initialized */
+      }
+    }
+
+    return NextResponse.json({ ok: true, id: expenseId }, { status: 201 });
   } catch (error: unknown) {
     return dashboardError(error, 'Failed to create expense');
   }

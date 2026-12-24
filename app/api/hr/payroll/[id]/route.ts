@@ -38,9 +38,31 @@ export async function PATCH(request: Request, { params }: Ctx) {
 
     let query = admin.from('salaries').update(patch).eq('id', id);
     if (tenantId) query = query.eq('tenant_id', tenantId);
-    const { data, error } = await query.select('id').maybeSingle();
+    const { data, error } = await query
+      .select('id, employee_type, net_salary, currency_code, exchange_rate, payment_date, payment_method, status')
+      .maybeSingle();
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     if (!data) return NextResponse.json({ error: 'Payslip not found' }, { status: 404 });
+
+    if (tenantId && (data.status === 'processed' || data.status === 'paid')) {
+      try {
+        const { postPayslipJournals } = await import('@/lib/finance/integrations');
+        await postPayslipJournals(admin, {
+          tenantId,
+          userId: auth.session.userId,
+          payslipId: data.id,
+          date: String(data.payment_date ?? new Date().toISOString().slice(0, 10)),
+          amount: String(data.net_salary ?? '0'),
+          currencyCode: String(data.currency_code ?? 'AFN'),
+          exchangeRate: String(data.exchange_rate ?? '1'),
+          paid: data.status === 'paid',
+          method: data.payment_method,
+          employeeType: data.employee_type,
+        });
+      } catch {
+        /* payslip remains saved if the chart of accounts is not initialized */
+      }
+    }
 
     return NextResponse.json({ ok: true });
   } catch (error: unknown) {

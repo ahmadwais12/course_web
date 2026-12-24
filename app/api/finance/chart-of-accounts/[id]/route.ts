@@ -40,6 +40,13 @@ export async function PATCH(request: Request, { params }: Ctx) {
     }
     if ('accountCode' in body) patch.account_code = String(body.accountCode ?? '').trim() || null;
     if ('description' in body) patch.description = str(body.description);
+    if ('nameDr' in body) patch.name_dr = str(body.nameDr);
+    if ('isGroup' in body) {
+      patch.is_group_account = body.isGroup === true;
+      patch.is_posting_account = body.isGroup === true ? false : true;
+    }
+    if ('currencyCode' in body) patch.currency_code = str(body.currencyCode);
+    if ('allowReconciliation' in body) patch.allow_reconciliation = body.allowReconciliation === true;
     if ('isActive' in body) patch.is_active = body.isActive !== false;
     if ('parentId' in body) {
       const parentId = str(body.parentId);
@@ -77,6 +84,15 @@ export async function DELETE(_request: Request, { params }: Ctx) {
     if ((count ?? 0) > 0) {
       return NextResponse.json(
         { error: 'Reassign or delete child accounts before removing this account.' },
+        { status: 400 }
+      );
+    }
+
+    let usedQuery = admin.from('journal_entries').select('id', { count: 'exact', head: true }).eq('account_id', id);
+    const { count: usedCount } = await usedQuery;
+    if ((usedCount ?? 0) > 0) {
+      return NextResponse.json(
+        { error: 'This account is used by transactions and cannot be deleted. Mark it inactive instead.' },
         { status: 400 }
       );
     }

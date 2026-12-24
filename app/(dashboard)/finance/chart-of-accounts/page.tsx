@@ -11,22 +11,28 @@ import {
   ListPageShell,
   PortButton,
   RowActions,
+  SectionPanel,
   StatCard,
   StatusChip,
   TextAreaField,
 } from '@/components/ports';
 import { toast } from '@/components/ui/Toast';
 import { useListQuery } from '@/hooks/useListQuery';
-import { PauseCircle, PlayCircle, Trash2 } from 'lucide-react';
+import { BookMarked, PauseCircle, PlayCircle, Trash2 } from 'lucide-react';
 
 type AccountRow = {
   id: string;
   code: string | null;
   name: string;
+  nameDr: string | null;
   type: string;
+  group: string | null;
   normalBalance: string;
   description: string | null;
   isActive: boolean;
+  isGroup: boolean;
+  isPosting: boolean;
+  currencyCode: string | null;
   parentId: string | null;
   displayOrder: number;
 };
@@ -42,12 +48,15 @@ type Summary = {
 type FormState = {
   accountCode: string;
   name: string;
+  nameDr: string;
   type: string;
   normalBalance: string;
   parentId: string;
   description: string;
   displayOrder: string;
   status: string;
+  isGroup: string;
+  currencyCode: string;
 };
 
 const TYPE_OPTIONS = [
@@ -69,12 +78,15 @@ const TYPE_TONE: Record<string, 'green' | 'gold' | 'purple' | 'blue' | 'gray'> =
 const EMPTY_FORM: FormState = {
   accountCode: '',
   name: '',
+  nameDr: '',
   type: 'asset',
   normalBalance: 'debit',
   parentId: '',
   description: '',
   displayOrder: '0',
   status: 'active',
+  isGroup: 'posting',
+  currencyCode: '',
 };
 
 export default function ChartOfAccountsPage() {
@@ -93,6 +105,7 @@ export default function ChartOfAccountsPage() {
   const [deleting, setDeleting] = useState<AccountRow | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -126,7 +139,7 @@ export default function ChartOfAccountsPage() {
 
   const list = useListQuery({
     items: rows as (AccountRow & Record<string, unknown>)[],
-    searchKeys: ['code', 'name', 'type', 'description'],
+    searchKeys: ['code', 'name', 'nameDr', 'type', 'description'],
     filterKey: `${type}|${activity}`,
     filterFn: filterFn as (row: AccountRow & Record<string, unknown>) => boolean,
   });
@@ -152,12 +165,15 @@ export default function ChartOfAccountsPage() {
     setForm({
       accountCode: row.code ?? '',
       name: row.name,
+      nameDr: row.nameDr ?? '',
       type: row.type,
       normalBalance: row.normalBalance,
       parentId: row.parentId ?? '',
       description: row.description ?? '',
       displayOrder: String(row.displayOrder),
       status: row.isActive ? 'active' : 'inactive',
+      isGroup: row.isGroup ? 'group' : 'posting',
+      currencyCode: row.currencyCode ?? '',
     });
     setFormError(null);
     setOpen(true);
@@ -210,7 +226,7 @@ export default function ChartOfAccountsPage() {
   const seedInstituteAccounts = async () => {
     setSeeding(true);
     try {
-      const res = await fetch('/api/finance/chart-of-accounts/starter', { method: 'POST' });
+      const res = await fetch('/api/finance/chart-of-accounts/starter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ template: 'COURSE_CENTER' }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not add institute starter accounts');
       toast.success(`${data.created} institute accounts added`);
@@ -238,12 +254,15 @@ export default function ChartOfAccountsPage() {
           body: JSON.stringify({
             accountCode: form.accountCode,
             name: form.name.trim(),
+            nameDr: form.nameDr.trim(),
             type: form.type,
             normalBalance: form.normalBalance,
             parentId: form.parentId || null,
             description: form.description,
             displayOrder: Number(form.displayOrder) || 0,
             isActive: form.status === 'active',
+            isGroup: form.isGroup === 'group',
+            currencyCode: form.currencyCode || null,
           }),
         }
       );
@@ -268,7 +287,28 @@ export default function ChartOfAccountsPage() {
         title="Chart of Accounts"
         description="Assets, liabilities, equity, income, and expense accounts"
         primaryAction={{ label: 'New Account', onClick: openCreate }}
-        secondaryActions={rows.length === 0 ? <PortButton variant="secondary" disabled={seeding} onClick={() => void seedInstituteAccounts()}>{seeding ? 'Setting up…' : 'Set up institute accounts'}</PortButton> : undefined}
+        secondaryActions={
+          <>
+            <PortButton variant="secondary" disabled={seeding} onClick={() => void seedInstituteAccounts()}>{seeding ? 'Setting up…' : 'Initialize full chart'}</PortButton>
+            <PortButton
+              variant="secondary"
+              onClick={() => {
+                const csv = ['code,name,name_dr,type,group,normal_balance,posting,currency,active']
+                  .concat(rows.map((row) => [row.code, row.name, row.nameDr, row.type, row.group, row.normalBalance, row.isPosting ? 'yes' : 'no', row.currencyCode, row.isActive ? 'yes' : 'no'].map((value) => `"${String(value ?? '').replaceAll('"', '""')}"`).join(',')))
+                  .join('\n');
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'chart-of-accounts.csv';
+                link.click();
+                URL.revokeObjectURL(url);
+              }}
+            >
+              Export CSV
+            </PortButton>
+          </>
+        }
         search={list.search}
         onSearchChange={list.setSearch}
         searchPlaceholder="Search account name or code…"
@@ -358,6 +398,14 @@ export default function ChartOfAccountsPage() {
                     disabled: busyId === row.id,
                   },
                   {
+                    key: 'ledger',
+                    label: 'View ledger',
+                    icon: <BookMarked size={16} />,
+                    onClick: () => {
+                      window.location.href = `/finance/general-ledger?account=${encodeURIComponent(row.id)}`;
+                    },
+                  },
+                  {
                     key: 'delete',
                     label: 'Delete',
                     icon: <Trash2 size={16} />,
@@ -389,6 +437,29 @@ export default function ChartOfAccountsPage() {
           />
         </div>
         {error && <ErrorBanner message={error} />}
+        <SectionPanel title="Account hierarchy">
+          <div className="space-y-1 text-sm">
+            {rows.filter((row) => !row.parentId).map((root) => {
+              const renderNode = (node: AccountRow, depth: number): React.ReactNode => {
+                const children = rows.filter((row) => row.parentId === node.id);
+                const open = expanded[node.id] !== false;
+                return (
+                  <div key={node.id} style={{ paddingLeft: depth * 16 }}>
+                    <button type="button" className="text-left" onClick={() => children.length && setExpanded((prev) => ({ ...prev, [node.id]: !open }))}>
+                      {children.length ? (open ? '▾ ' : '▸ ') : '• '}
+                      <span className="font-medium">{node.code} · {node.name}</span>
+                      {node.nameDr ? <span className="text-muted-foreground"> · {node.nameDr}</span> : null}
+                      {node.isGroup ? <span className="text-xs text-muted-foreground"> · group</span> : null}
+                    </button>
+                    {open ? children.map((child) => renderNode(child, depth + 1)) : null}
+                  </div>
+                );
+              };
+              return renderNode(root, 0);
+            })}
+            {!rows.length ? <p className="text-muted-foreground">Initialize the chart to see the hierarchy.</p> : null}
+          </div>
+        </SectionPanel>
       </ListPageShell>
 
       <FormDialog
@@ -427,6 +498,12 @@ export default function ChartOfAccountsPage() {
               placeholder="e.g. Cash on hand"
             />
           </div>
+          <InputField
+            label="Dari name"
+            value={form.nameDr}
+            onChange={(e) => update('nameDr', e.target.value)}
+            placeholder="نام حساب به دری"
+          />
           <div className="grid gap-3 sm:grid-cols-2">
             <Dropdown
               label="Account type"
@@ -462,14 +539,36 @@ export default function ChartOfAccountsPage() {
               onChange={(e) => update('displayOrder', e.target.value)}
             />
           </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Dropdown
+              label="Status"
+              value={form.status}
+              onChange={(value) => update('status', value)}
+              options={[
+                { value: 'active', label: 'Active' },
+                { value: 'inactive', label: 'Inactive' },
+              ]}
+            />
+            <Dropdown
+              label="Account role"
+              value={form.isGroup}
+              onChange={(value) => update('isGroup', value)}
+              options={[
+                { value: 'posting', label: 'Posting account' },
+                { value: 'group', label: 'Group account' },
+              ]}
+            />
+          </div>
           <Dropdown
-            label="Status"
-            value={form.status}
-            onChange={(value) => update('status', value)}
+            label="Currency restriction"
+            value={form.currencyCode}
+            onChange={(value) => update('currencyCode', value)}
             options={[
-              { value: 'active', label: 'Active' },
-              { value: 'inactive', label: 'Inactive' },
+              { value: 'AFN', label: 'AFN only' },
+              { value: 'USD', label: 'USD only' },
             ]}
+            placeholder="Any currency"
+            clearable
           />
           <TextAreaField
             label="Description"

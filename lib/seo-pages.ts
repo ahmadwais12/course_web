@@ -335,6 +335,16 @@ export const PRIVATE_APP_PAGES = [
     description: 'Configure institute preferences, profile, and application settings.',
   },
   {
+    path: '/settings/manual',
+    title: 'User Manual',
+    description: 'Full-width Pouyan user manual for CEO and Super Admin, with daily chapters and detailed information for every screen.',
+  },
+  {
+    path: '/settings/docs',
+    title: 'System Docs',
+    description: 'Full-width Pouyan system documentation for CEO and Super Admin, with finance architecture and detailed information for every page.',
+  },
+  {
     path: '/settings/backup',
     title: 'Backup',
     description: 'Download a full or custom database backup as SQL or JSON, and import a saved backup file.',
@@ -895,9 +905,109 @@ export const PRIVATE_APP_PAGES = [
     description: 'Review fiscal year ledger totals and closing readiness.',
   },
   {
+    path: '/finance',
+    title: 'Finance Dashboard',
+    description: 'Live institutional revenue, expenses, cash, receivables, and recent journals.',
+  },
+  {
+    path: '/finance/mappings',
+    title: 'Financial Account Mapping',
+    description: 'Configure debit and credit accounts for every finance transaction type.',
+  },
+  {
+    path: '/finance/journals',
+    title: 'Journal Entries',
+    description: 'Create, review, and reverse balanced double-entry journals.',
+  },
+  {
+    path: '/finance/invoices',
+    title: 'Invoices and Credit Notes',
+    description: 'Issue student invoices, track status, currency, and outstanding balances.',
+  },
+  {
+    path: '/finance/refunds',
+    title: 'Refunds and Discounts',
+    description: 'Record student refunds and keep them linked to original invoices and payments.',
+  },
+  {
+    path: '/finance/customers',
+    title: 'Customers and Sponsors',
+    description: 'Review sponsor, corporate, and other debtor invoices and statements.',
+  },
+  {
+    path: '/finance/payables',
+    title: 'Accounts Payable',
+    description: 'Review supplier and operating payables, due dates, and outstanding bills.',
+  },
+  {
+    path: '/finance/purchases',
+    title: 'Suppliers and Purchases',
+    description: 'Post inventory and supplier purchases into accounts payable.',
+  },
+  {
+    path: '/finance/cash-bank',
+    title: 'Cash and Bank Management',
+    description: 'Manage AFN and USD cash and bank accounts, deposits, and withdrawals.',
+  },
+  {
+    path: '/finance/bank-reconciliation',
+    title: 'Bank Reconciliation',
+    description: 'Match statement balances to posted bank ledger activity.',
+  },
+  {
+    path: '/finance/payroll-accounting',
+    title: 'Payroll Accounting',
+    description: 'Post salary expense, payables, and salary payments from existing payroll runs.',
+  },
+  {
+    path: '/finance/budgets',
+    title: 'Budgets and Forecasting',
+    description: 'Create annual and monthly budgets against posting accounts.',
+  },
+  {
+    path: '/finance/inventory-accounting',
+    title: 'Inventory Accounting',
+    description: 'Post inventory purchases, cost of goods sold, and stock adjustments.',
+  },
+  {
+    path: '/finance/fixed-assets',
+    title: 'Fixed Assets and Depreciation',
+    description: 'Maintain the finance asset register and post depreciation.',
+  },
+  {
+    path: '/finance/funds',
+    title: 'Donations, Grants and Funds',
+    description: 'Track unrestricted donations and restricted Zakat, Waqf, and scholarship funds.',
+  },
+  {
+    path: '/finance/taxes',
+    title: 'Taxes and Compliance',
+    description: 'Configure tenant tax rates without hardcoding a percentage.',
+  },
+  {
+    path: '/finance/cost-centers',
+    title: 'Cost Centers and Departments',
+    description: 'Maintain financial dimensions for departments, programs, and branches.',
+  },
+  {
+    path: '/finance/currencies',
+    title: 'Currency Management',
+    description: 'Configure tenant currencies, display precision, and the institution base currency.',
+  },
+  {
     path: '/finance/exchange-rates',
     title: 'Currencies & Exchange Rates',
     description: 'Maintain dated exchange rates used by institute transactions and finance reports.',
+  },
+  {
+    path: '/finance/fx',
+    title: 'Foreign Exchange Gain and Loss',
+    description: 'Review realized FX journals and post period-end revaluation.',
+  },
+  {
+    path: '/finance/settings',
+    title: 'Financial Settings and Audit Trail',
+    description: 'Configure posting controls and review the accounting audit log.',
   },
   {
     path: '/finance/reports',

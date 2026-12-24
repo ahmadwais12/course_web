@@ -87,5 +87,8 @@ export function formatCurrencyAmount(value: unknown, currency = 'AFN'): string {
   const displayFraction = digits === 0 ? '' : (rounded % 100n).toString().padStart(2, '0');
   const grouped = displayWhole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   const sign = negative && rounded !== 0n ? '-' : '';
-  return `${code} ${sign}${grouped}${digits ? `.${displayFraction}` : ''}`;
+  const amount = `${sign}${grouped}${digits ? `.${displayFraction}` : ''}`;
+  if (code === 'USD') return `${sign}$${grouped}${digits ? `.${displayFraction}` : ''}`;
+  if (code === 'AFN') return `${amount} AFN`;
+  return `${code} ${amount}`;
 }

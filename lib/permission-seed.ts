@@ -112,6 +112,7 @@ export async function seedDefaultPermissionsAndGrantFullAccess(
     } else if (ORG_ADMIN_ROLE_SLUGS.has(slug)) {
       const dashboardNames = allDefaultPermissionNames().filter((name) => {
         if (name === 'roles.create') return false;
+        if (name.startsWith('user_manual.') || name.startsWith('system_docs.')) return false;
         if (isBranchAssignPermission(name) && !isBranchAssignRole(slug)) return false;
         return true;
       });

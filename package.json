@@ -9,6 +9,7 @@
     "lint": "oxlint",
     "type-check": "tsc --noEmit",
     "check-all": "npm run lint && npm run type-check",
+    "test": "node --experimental-strip-types --test lib/money.test.ts lib/finance/accounting.test.ts",
     "patch:netlify-windows": "node scripts/patch-netlify-windows-edge.mjs"
   },
   "dependencies": {

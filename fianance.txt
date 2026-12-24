@@ -1,0 +1,2474 @@
+# POUYAN ERP — Complete Finance Module, Chart of Accounts, Double-Entry Accounting & Multi-Currency Implementation
+
+## PROJECT CONTEXT
+
+Project: POUYAN – Education & Institution Management System
+
+Target institutions:
+1. Course and Training Centers
+2. Private Educational Centers
+3. Schools and Academic Institutions
+4. Colleges and Large Institutes
+5. Madrasas and Religious Educational Institutions
+
+Technology: Use the existing project architecture, React/Vue frontend (whichever is already implemented), Supabase, PostgreSQL, existing authentication, existing UI components, and existing application patterns.
+
+Your task is to implement a complete, professional, production-ready Financial Management module integrated with the entire POUYAN ERP.
+
+This is NOT a request to create only a Chart of Accounts page. Implement the complete financial accounting architecture, database, business logic, UI pages, reports, integrations, permissions, and multi-currency functionality.
+
+---
+
+# PHASE 1 — FULL PROJECT AUDIT BEFORE IMPLEMENTATION
+
+Before changing any code, thoroughly inspect:
+
+1. Existing project folder structure.
+2. All existing Finance-related pages.
+3. Current sidebar and routing.
+4. Existing database schema and Supabase migrations.
+5. Existing financial tables and relationships.
+6. Student fee management and payment collection.
+7. Invoices, receipts, refunds and discounts.
+8. HR and Payroll modules.
+9. Inventory and Assets Management.
+10. Suppliers and Purchase Management.
+11. Branch and Department Management.
+12. Authentication, roles and permissions.
+13. Supabase Row Level Security policies.
+14. Existing currency fields and exchange-rate implementation.
+15. Existing financial dashboards and reports.
+
+Create an internal implementation checklist.
+
+Identify:
+- Existing features that are complete.
+- Existing features that are partially implemented.
+- Missing features.
+- Duplicate tables and pages.
+- Incorrect financial relationships.
+- Incorrect or missing debit/credit logic.
+- Security and tenant-isolation issues.
+- Existing components that can be reused.
+
+IMPORTANT:
+Do not create duplicate pages, tables, routes, or financial functionality.
+Do not delete existing data.
+Do not replace working features unnecessarily.
+Preserve the existing design system and application architecture.
+
+After the audit, implement the missing functionality and improve incomplete functionality.
+
+# PHASE 2 — CHART OF ACCOUNTS
+
+Create a complete, hierarchical Chart of Accounts for POUYAN.
+
+Target: approximately 160 initial posting accounts, expandable to 180 or more when needed.
+
+Use five main account classes:
+
+1000–1999: ASSETS
+2000–2999: LIABILITIES
+3000–3999: EQUITY / FUND BALANCES
+4000–4999: REVENUE / INCOME
+5000–5999: EXPENSES
+
+## A. ASSETS
+
+Include:
+
+- Cash in Hand
+- Main Bank Account
+- Secondary Bank Accounts
+- Petty Cash
+- Online Payment Clearing
+- Student Accounts Receivable
+- Sponsor Receivable
+- Employee Receivable
+- Other Receivables
+- Allowance for Doubtful Debts
+- Books Inventory
+- Stationery Inventory
+- Cleaning Supplies Inventory
+- Spare Parts Inventory
+- Prepaid Expenses
+- Prepaid Rent
+- Prepaid Insurance
+- Land
+- Buildings
+- Furniture and Fixtures
+- Computers and IT Equipment
+- Educational Equipment
+- Library Assets
+- Vehicles
+- Office Equipment
+- Accumulated Depreciation
+- Intangible Assets
+- Software Assets
+- Accumulated Amortization
+
+## B. LIABILITIES
+
+Include:
+
+- Accounts Payable
+- Employee Salaries Payable
+- Tax Payable
+- Withholding Tax Payable
+- Utilities Payable
+- Rent Payable
+- Other Expenses Payable
+- Deferred Tuition Revenue
+- Advance Fee Payments
+- Refundable Student Deposits
+- Scholarship Funding Payable
+- Unearned Registration Fees
+- Bank Loans
+- Other Loans
+- Lease Liabilities
+- Long-Term Employee Benefits
+
+## C. EQUITY AND FUND BALANCES
+
+Include:
+
+- Owner Capital
+- Additional Capital
+- Retained Earnings
+- Current Year Profit or Loss
+- Owner Drawings
+- General Institutional Fund
+- Restricted Education Fund
+- Scholarship Fund Balance
+- Donations Fund Balance
+- Zakat Fund Balance
+- Waqf Fund Balance
+
+## D. REVENUE / INCOME
+
+Include:
+
+- Tuition Fee Income
+- Registration Fee Income
+- Course Enrollment Income
+- Examination Fee Income
+- Certification Fee Income
+- Graduation Fee Income
+- Laboratory Fee Income
+- Library Service Income
+- Training Workshop Income
+- Private Tutoring Income
+- Online Course Income
+- Short Course Income
+- Language Course Income
+- Book Sales Income
+- Stationery Sales Income
+- Late Payment Fee Income
+- Application Fee Income
+- Re-enrollment Income
+- Donations Income
+- Grants Income
+- Sponsorship Income
+- Rental Income
+- Consultancy Income
+- Event Income
+- Other Service Income
+- Interest Income, where applicable
+- Foreign Exchange Gain
+- Asset Disposal Gain
+- Student Discounts / Contra Revenue
+- Student Refunds / Contra Revenue
+
+## E. EXPENSES
+
+Include:
+
+**Salaries and HR**
+- Teacher Salaries Expense
+- Administrative Salaries Expense
+- Management Salaries Expense
+- Employee Benefits
+- Overtime
+- Recruitment
+- Staff Training
+- Employee Insurance
+
+**Building and Facilities**
+- Building Rent
+- Building Maintenance
+- Classroom Maintenance
+- Furniture Maintenance
+- Security Services
+- Cleaning Services
+
+**Utilities**
+- Electricity
+- Water
+- Internet
+- Telephone
+- Heating
+
+**Educational Operations**
+- Teaching Materials
+- Examination Materials
+- Library Materials
+- Laboratory Supplies
+- Student Activities
+- Educational Workshops
+- Student Support
+
+**Administration**
+- Office Supplies
+- Printing
+- Stationery
+- Legal and Professional Fees
+- Audit Fees
+- Administrative Travel
+- Meetings and Hospitality
+
+**Marketing**
+- Advertising
+- Social Media Marketing
+- Website and Promotion
+- SMS and Communication
+- Public Relations
+
+**IT**
+- Software Subscriptions
+- Hosting
+- Domains
+- Servers and Infrastructure
+- Technical Support
+- Data Backup
+
+**Financial**
+- Bank Charges
+- Payment Gateway Charges
+- Foreign Exchange Loss
+- Loan Interest Expense
+
+**Depreciation**
+- Building Depreciation
+- Furniture Depreciation
+- Computer Depreciation
+- Vehicle Depreciation
+- Equipment Depreciation
+- Software Amortization
+
+**Other**
+- Bad Debt Expense
+- Asset Disposal Loss
+- Other Operating Expenses
+- Income Tax Expense
+
+Ensure the accounts are properly classified and not simply inserted as flat records.
+
+## CHART OF ACCOUNTS REQUIREMENTS
+
+Each account must support:
+
+- Account Code
+- Account Name
+- Account Name in Dari
+- Parent Account
+- Account Class
+- Account Group
+- Account Type
+- Normal Balance (Debit/Credit)
+- Description
+- Institution Type
+- Currency Restriction (optional)
+- Is Group Account
+- Is Posting Account
+- Allow Reconciliation
+- Is Active
+- Is System Account
+- Created At
+- Updated At
+
+Account codes must be unique within the tenant's chart.
+
+Parent/group accounts must not accept direct journal postings.
+
+Prevent deletion of accounts already used in posted transactions. Allow deactivation or archiving instead.
+
+Allow accountants to:
+- Create accounts.
+- Edit accounts.
+- View account details.
+- Activate/deactivate accounts.
+- Import/export accounts.
+- Search by code or name.
+- Filter by account class and type.
+- Expand/collapse the account hierarchy.
+- View account ledger.
+- View account opening balances.
+
+Create a clean hierarchical interface similar to ERPNext and Odoo.
+
+# PHASE 3 — INSTITUTION-SPECIFIC ACCOUNTING TEMPLATES
+
+Create five Chart of Accounts templates:
+
+1. COURSE_CENTER
+2. PRIVATE_INSTITUTE
+3. SCHOOL_ACADEMIC
+4. COLLEGE_INSTITUTE
+5. MADRASA
+
+Each template should use the same accounting engine but have different enabled accounts.
+
+For course centers, enable tuition, registration, certification, examinations and teacher expenses.
+
+For private institutes, enable owner capital, retained earnings, marketing, course profitability and commercial revenue.
+
+For schools and academic institutions, enable annual/monthly tuition, student activities, laboratories, libraries, scholarships and departmental expenses.
+
+For colleges, enable advanced academic operations, fixed assets, departmental budgets, research and project accounting where applicable.
+
+For madrasas, support:
+- General Donations
+- Restricted Donations
+- Zakat Funds
+- Waqf Funds
+- Student Support Funds
+- Religious Education Funds
+- Kitchen and Food Expenses
+- Accommodation Expenses
+- Religious Books and Materials
+- Community Programs
+
+Do not treat restricted donations, Zakat, Waqf, and unrestricted institutional funds as interchangeable.
+
+When a new institution is created, allow Super Admin to select the appropriate accounting template.
+
+Seed the selected template only once, with safe duplicate prevention.
+
+Allow institutions to activate additional accounts later.
+
+# PHASE 4 — FINANCE SIDEBAR AND PAGES
+
+Create or complete the following Finance navigation structure.
+
+## 1. Finance Dashboard
+- Total Revenue
+- Total Expenses
+- Net Profit / Surplus
+- Cash Balance
+- Bank Balance
+- Student Receivables
+- Accounts Payable
+- Monthly Income and Expenses
+- Fee Collection Rate
+- Branch Performance
+- Course Profitability
+- Recent Transactions
+- Expense Breakdown
+- Budget Utilization
+- Cash Flow
+
+## 2. Chart of Accounts
+Complete hierarchical COA management.
+
+## 3. General Ledger
+- Account-wise transaction history
+- Opening balance
+- Debit and credit
+- Running balance
+- Reference document
+- Branch
+- Department
+- Currency
+- Transaction date
+- Export and printing
+
+## 4. Journal Entries
+- Manual journal vouchers
+- Automatic journal entries
+- Debit and credit lines
+- Reference documents
+- Approval workflow
+- Draft, submitted, posted, reversed statuses
+- Balanced entry validation
+
+## 5. Income and Revenue
+- Revenue categories
+- Revenue transactions
+- Other institutional income
+- Donations and grants
+- Income reports
+
+## 6. Expenses
+- Expense categories
+- Expense vouchers
+- Expense approval
+- Attachments and supporting documents
+- Expense reports
+
+## 7. Student Fees and Receivables
+- Student outstanding balances
+- Fee invoices
+- Installments
+- Advance payments
+- Fee collection
+- Scholarships
+- Discounts
+- Due dates
+- Overdue balances
+- Student account statements
+
+## 8. Customers, Sponsors and Debtors
+- Sponsors
+- Corporate customers
+- Other debtors
+- Receivable statements
+
+## 9. Invoices and Credit Notes
+- Create invoices
+- Invoice items
+- Discounts
+- Taxes
+- Currency selection
+- Credit notes
+- Invoice status
+- Printing and PDF
+
+## 10. Payments and Receipts
+- Cash receipts
+- Bank receipts
+- Online payments
+- Partial payments
+- Multiple payment allocations
+- Payment references
+- Receipt printing
+
+## 11. Refunds and Discounts
+- Student refunds
+- Approved discounts
+- Scholarship adjustments
+- Refund vouchers
+- Refund history
+
+## 12. Accounts Payable
+- Supplier balances
+- Outstanding bills
+- Payment due dates
+- Supplier statements
+- Aging reports
+
+## 13. Suppliers and Purchases
+- Supplier management
+- Purchase invoices
+- Purchase orders integration
+- Goods receipt integration
+- Supplier payments
+- Purchase returns
+
+## 14. Cash and Bank Management
+- Cash accounts
+- Bank accounts
+- Multiple currency bank accounts
+- Transfers
+- Deposits
+- Withdrawals
+- Cash book
+- Bank book
+
+## 15. Bank Reconciliation
+- Statement import
+- Transaction matching
+- Unmatched transactions
+- Reconciliation differences
+- Reconciliation reports
+
+## 16. Payroll Accounting
+Integrate with existing HR and Payroll.
+
+- Salary expense posting
+- Salary payable
+- Deductions
+- Advances
+- Employee loans
+- Payroll payments
+- Payroll journal entries
+- Payroll reports
+
+Do not duplicate the existing Payroll module.
+
+## 17. Budgets and Forecasting
+- Annual budgets
+- Monthly budgets
+- Department budgets
+- Branch budgets
+- Account-level budgets
+- Budget approval
+- Actual versus budget
+- Budget utilization
+
+## 18. Inventory Accounting
+Integrate with existing Inventory Management.
+
+- Inventory valuation
+- Stock purchases
+- Stock adjustments
+- Cost of goods sold, when applicable
+- Inventory write-offs
+- Inventory-related journal entries
+
+Do not duplicate stock management.
+
+## 19. Fixed Assets and Depreciation
+- Asset register
+- Asset categories
+- Asset acquisition
+- Asset assignment
+- Asset depreciation
+- Depreciation schedules
+- Asset transfers
+- Asset disposal
+- Asset gain/loss
+- Asset reports
+
+## 20. Donations, Grants and Funds
+- General donations
+- Restricted donations
+- Grants
+- Zakat
+- Waqf
+- Scholarship funds
+- Fund allocations
+- Fund expenditure
+- Fund balances
+- Fund utilization reports
+
+## 21. Taxes and Compliance
+- Configurable tax rates
+- Tax payable
+- Withholding tax
+- Tax transactions
+- Tax reports
+- Applicable jurisdiction settings
+
+Do not hardcode a tax percentage for all tenants.
+
+## 22. Cost Centers and Departments
+- Departments
+- Branches
+- Academic programs
+- Courses
+- Projects
+- Cost centers
+- Financial dimension reporting
+
+## 23. Financial Reports
+Implement:
+- Trial Balance
+- General Ledger
+- Balance Sheet
+- Income Statement
+- Cash Flow Statement
+- Accounts Receivable Aging
+- Accounts Payable Aging
+- Student Fee Collection
+- Fee Defaulters
+- Payroll Summary
+- Expense Report
+- Budget versus Actual
+- Bank Reconciliation
+- Fixed Asset Register
+- Depreciation Report
+- Fund Utilization
+- Branch Profitability
+- Course Profitability
+- Tax Reports
+- Financial Audit Report
+
+## 24. Fiscal Year and Closing
+- Fiscal year configuration
+- Financial periods
+- Opening balances
+- Period closing
+- Year-end closing
+- Retained earnings/fund balance closing
+- Reopening permissions
+- Closing reports
+
+## 25. Financial Settings and Audit Trail
+- Default accounts
+- Accounting policies
+- Base currency
+- Currency precision
+- Exchange rate settings
+- Journal approval settings
+- Posting controls
+- Financial permissions
+- Audit logs
+
+Do not create duplicate pages if existing pages already perform these responsibilities. Improve and integrate them.
+
+# PHASE 5 — DOUBLE-ENTRY ACCOUNTING ENGINE
+
+This is the most important requirement.
+
+Implement proper double-entry accounting.
+
+Every posted financial transaction must satisfy:
+
+TOTAL DEBITS = TOTAL CREDITS
+
+Create a reliable journal-entry posting service.
+
+Each journal entry should have:
+- Unique journal number
+- Tenant ID
+- Branch ID
+- Fiscal period
+- Transaction date
+- Posting date
+- Description
+- Source module
+- Source document ID
+- Currency
+- Exchange rate
+- Status
+- Created by
+- Approved by
+- Posted by
+- Reversal reference
+
+Each journal line should support:
+- Account ID
+- Debit amount
+- Credit amount
+- Transaction currency
+- Currency debit
+- Currency credit
+- Exchange rate
+- Base currency debit
+- Base currency credit
+- Cost center
+- Department
+- Branch
+- Project
+- Fund
+- Party/customer/supplier/employee reference
+
+Implement atomic posting using PostgreSQL transactions or secure database functions.
+
+Never allow an unbalanced journal entry to be posted.
+
+Prevent duplicate postings using source-document references and idempotency controls.
+
+Posted entries must be immutable.
+
+Correct errors through reversal and replacement entries rather than silently editing posted records.
+
+# PHASE 6 — AUTOMATIC FINANCIAL INTEGRATIONS
+
+Connect existing POUYAN modules to the accounting engine.
+
+## Student Fees
+
+When a fee invoice is created and recognized:
+
+Debit: Student Accounts Receivable
+Credit: Appropriate Revenue or Deferred Revenue account, according to the service and accounting policy.
+
+When a student pays:
+
+Debit: Cash or Bank
+Credit: Student Accounts Receivable
+
+For advance tuition payments, use Deferred Tuition Revenue until the relevant service is delivered.
+
+## Payroll
+
+When payroll is posted:
+
+Debit: Relevant Salary Expense accounts
+Credit: Salaries Payable and applicable deduction liabilities.
+
+When paid:
+
+Debit: Salaries Payable
+Credit: Bank or Cash.
+
+## Purchases
+
+When goods are purchased:
+
+Debit: Inventory or relevant asset/expense account
+Credit: Accounts Payable.
+
+When supplier is paid:
+
+Debit: Accounts Payable
+Credit: Bank or Cash.
+
+## Expenses
+
+Debit: Appropriate Expense Account
+Credit: Cash, Bank or Accounts Payable.
+
+## Fixed Assets
+
+On qualifying asset acquisition:
+
+Debit: Fixed Asset
+Credit: Bank or Accounts Payable.
+
+On depreciation:
+
+Debit: Depreciation Expense
+Credit: Accumulated Depreciation.
+
+## Refunds
+
+Reverse or adjust the appropriate original revenue/receivable/liability postings and correctly account for the cash or bank refund.
+
+Every automatic posting must be configurable through a financial account mapping system.
+
+Do not hardcode account IDs in frontend components.
+
+# PHASE 7 — COMPLETE MULTI-CURRENCY SUPPORT
+
+Implement a professional multi-currency accounting system.
+
+Initial supported currencies:
+
+1. AFN — Afghan Afghani
+2. USD — United States Dollar
+
+Keep the design extensible to EUR, PKR and other currencies.
+
+## A. Currency Configuration
+
+Create a currency management page.
+
+Each currency must contain:
+
+- Currency Code
+- Currency Name
+- Currency Symbol
+- Currency Flag (optional)
+- Decimal Precision
+- Display Format
+- Is Active
+- Is Default
+- Is Base Currency
+- Created At
+- Updated At
+
+Allow Super Admin and authorized tenant administrators to configure currencies according to their permissions.
+
+Each institution must have its own configured base currency.
+
+Default initial base currency: AFN, but allow configuration before financial postings begin.
+
+## B. AFN and USD display rules
+
+Implement the following presentation rules:
+
+AFN:
+- Display: 7,000 AFN
+- No decimal digits in the normal user interface.
+- Thousands separators.
+- Preserve underlying precision in accounting storage.
+
+USD:
+- Display: $1,250.50
+- Show two decimal digits.
+- Thousands separators.
+
+Important:
+Display precision and accounting storage precision are separate.
+
+Keep the existing financial numeric precision policy compatible with the database. Where appropriate, use NUMERIC/DECIMAL rather than floating-point types.
+
+Do not round financial ledger balances simply because the UI hides decimals.
+
+Never use JavaScript floating-point arithmetic for authoritative financial calculations.
+
+Perform financial calculations using safe decimal arithmetic or PostgreSQL NUMERIC.
+
+## C. Exchange Rate Management
+
+Create an Exchange Rates page.
+
+Required fields:
+
+- From Currency
+- To Currency
+- Exchange Rate
+- Effective Date
+- Rate Type (Buying/Selling/Mid-market, where needed)
+- Source
+- Created By
+- Approved By
+- Approval Status
+- Notes
+
+Support:
+- Manual exchange-rate entry
+- Historical exchange rates
+- Rate history
+- Effective dates
+- Rate approval
+- Optional external rate provider
+- Rate update logs
+
+Do not depend entirely on an external API.
+
+Manual exchange rates must always remain available.
+
+A transaction must store the exact exchange rate used at the time of posting.
+
+Changing today's rate must never modify historical transactions.
+
+Prevent unapproved or expired exchange rates from being silently used.
+
+## D. Currency Conversion
+
+Example:
+
+Institution base currency: AFN
+
+Transaction currency: USD
+
+Exchange rate:
+1 USD = 70 AFN
+
+Student pays:
+100 USD
+
+The transaction must store:
+
+Transaction amount: 100 USD
+Exchange rate: 70
+Base amount: 7,000 AFN
+
+Display both amounts in the transaction details.
+
+Use the correct exchange-rate direction consistently.
+
+## E. Multiple Currency Accounts
+
+Support separate currency-specific bank and cash accounts.
+
+For example:
+
+- Cash in Hand – AFN
+- Cash in Hand – USD
+- Bank Account – AFN
+- Bank Account – USD
+
+Support currency restrictions on accounts where required.
+
+Allow unrestricted currencies on accounts where appropriate.
+
+Do not mix separate currency balances into one ambiguous bank balance.
+
+## F. Cross-Currency Payments
+
+Allow:
+
+- Invoice in USD, payment in USD.
+- Invoice in USD, payment in AFN.
+- Invoice in AFN, payment in AFN.
+- Invoice in AFN, payment in USD.
+
+For cross-currency settlement:
+- Store invoice currency.
+- Store payment currency.
+- Store invoice exchange rate.
+- Store payment exchange rate.
+- Calculate the base-currency settlement.
+- Allocate payment correctly.
+- Track remaining receivable.
+- Calculate exchange differences.
+- Avoid double conversion.
+
+## G. Realized and Unrealized Exchange Differences
+
+Create:
+- Foreign Exchange Gain Account
+- Foreign Exchange Loss Account
+- Realized Exchange Gain/Loss Journal
+- Unrealized Exchange Gain/Loss Journal
+
+When an outstanding foreign-currency receivable or payable is settled at a different exchange rate, calculate and post the realized difference.
+
+Support period-end foreign-currency revaluation for applicable monetary balances.
+
+Use reversal or adjustment logic when the revaluation period changes.
+
+Do not recognize foreign exchange movements incorrectly as tuition income or ordinary operating expenses.
+
+# PHASE 8 — MULTI-TENANT AND MULTI-BRANCH ACCOUNTING
+
+POUYAN is a SaaS platform.
+
+Every institution must have isolated accounting data.
+
+Requirements:
+
+- Strict tenant ID on all relevant financial records.
+- Supabase RLS on all tenant-sensitive tables.
+- Tenant-specific Chart of Accounts.
+- Tenant-specific fiscal years.
+- Tenant-specific base currency.
+- Tenant-specific exchange rates.
+- Tenant-specific accounting settings.
+- Tenant-specific journal sequences.
+- Tenant-specific financial reports.
+
+Support multiple branches using dimensions rather than duplicating the entire Chart of Accounts.
+
+Allow reports by:
+- Entire institution
+- Branch
+- Department
+- Academic Program
+- Course
+- Cost Center
+- Project
+- Fund
+
+Never allow one tenant to access another tenant's financial records.
+
+Super Admin oversight must be permission-controlled and auditable.
+
+# PHASE 9 — DATABASE AND SUPABASE IMPLEMENTATION
+
+Inspect the existing database before creating migrations.
+
+Implement or extend the following logical entities, adapting existing tables where possible:
+
+- currencies
+- institution_currency_settings
+- exchange_rates
+- chart_of_accounts
+- accounting_templates
+- accounting_template_accounts
+- fiscal_years
+- fiscal_periods
+- journal_entries
+- journal_entry_lines
+- accounting_mappings
+- financial_invoices
+- invoice_items
+- payments
+- payment_allocations
+- refunds
+- suppliers
+- accounts_payable
+- bank_accounts
+- bank_transactions
+- bank_reconciliations
+- cost_centers
+- budgets
+- budget_lines
+- fixed_assets
+- asset_depreciation
+- funds
+- tax_rates
+- accounting_audit_logs
+
+Use appropriate:
+- Foreign keys
+- Unique constraints
+- Check constraints
+- Indexes
+- NUMERIC data types
+- Transaction boundaries
+- RLS policies
+- Database functions where necessary
+
+Ensure all accounting-related operations are secure.
+
+Use service-role privileges only in trusted server-side contexts. Never expose the Supabase service-role key to the frontend.
+
+Use migrations rather than manually changing production schema.
+
+# PHASE 10 — FINANCIAL SECURITY AND APPROVALS
+
+Implement role-based permissions.
+
+Suggested roles:
+
+- Super Admin
+- Institution Admin
+- Finance Manager
+- Accountant
+- Cashier
+- Payroll Officer
+- Auditor
+- Department Manager
+
+Permission examples:
+
+Cashier:
+- Create receipts.
+- Record payments.
+- View permitted cash transactions.
+
+Accountant:
+- Create journal entries.
+- Manage accounts.
+- Review ledgers.
+- Prepare reconciliations.
+
+Finance Manager:
+- Approve financial transactions.
+- Approve refunds.
+- Approve journal entries.
+- Review financial reports.
+
+Auditor:
+- Read-only access to financial records and audit logs.
+
+Institution Admin:
+- Configure authorized institutional settings.
+
+Enforce permissions in both frontend and database/backend policies.
+
+Implement:
+- Approval thresholds.
+- Financial audit trails.
+- Posted transaction immutability.
+- Duplicate transaction prevention.
+- Period locking.
+- Secure reversal operations.
+- Attachment permissions.
+
+# PHASE 11 — UI/UX REQUIREMENTS
+
+Use the existing POUYAN design system.
+
+Maintain:
+- Existing logo and branding.
+- Dark and light mode.
+- Existing sidebar.
+- Existing typography.
+- Existing responsive layouts.
+- Existing component conventions.
+
+Finance pages should have professional ERP interfaces.
+
+Chart of Accounts:
+- Expandable account tree.
+- Search.
+- Filters.
+- Account creation form.
+- Account details.
+- Ledger navigation.
+
+Journal Entries:
+- Debit/credit table.
+- Live totals.
+- Difference indicator.
+- Balanced/unbalanced status.
+- Source document reference.
+- Approval workflow.
+
+Invoices:
+- Currency selector.
+- Exchange-rate display.
+- Tax and discount calculations.
+- Payment status.
+- Print and PDF.
+
+Dashboard:
+- Accurate financial KPIs.
+- Date filters.
+- Branch filters.
+- Currency display.
+- Charts and tables.
+
+All pages must be fully functional, not static mockups.
+
+Support responsive desktop, tablet and mobile layouts.
+
+Use Dari/English localization consistent with the existing application.
+
+# PHASE 12 — TESTING AND VALIDATION
+
+Test all financial functionality.
+
+Mandatory test scenarios:
+
+1. Create an institution and initialize its accounting template.
+2. Verify all account codes are unique.
+3. Create a new account.
+4. Post a balanced journal entry.
+5. Reject an unbalanced journal entry.
+6. Create a student invoice.
+7. Record a partial student payment.
+8. Record an advance payment.
+9. Recognize deferred tuition revenue.
+10. Process a student refund.
+11. Post teacher payroll.
+12. Pay a supplier.
+13. Purchase inventory.
+14. Acquire a fixed asset.
+15. Calculate depreciation.
+16. Record a bank transfer.
+17. Reconcile bank transactions.
+18. Record a USD invoice.
+19. Record an AFN invoice.
+20. Pay a USD invoice using AFN.
+21. Calculate realized foreign exchange gain/loss.
+22. Revalue applicable foreign currency balances.
+23. Generate Trial Balance.
+24. Generate Balance Sheet.
+25. Generate Income Statement.
+26. Generate Cash Flow Statement.
+27. Close a financial period.
+28. Verify tenant isolation.
+29. Verify permissions for each role.
+30. Verify that posted journal entries cannot be silently edited or deleted.
+
+Ensure:
+
+Total Debit = Total Credit
+
+For every posted journal entry.
+
+Ensure the Trial Balance balances.
+
+Ensure the Balance Sheet balances:
+
+Assets = Liabilities + Equity/Fund Balances
+
+Test currency precision and formatting separately.
+
+Verify that AFN displays without decimal digits and USD displays two decimal digits while preserving the required underlying accounting precision.
+
+# PHASE 13 — FINAL DELIVERABLE AND REPORT
+
+After implementation, provide a detailed completion report.
+
+Include:
+
+1. Existing Finance features discovered.
+2. Features already complete.
+3. Features corrected.
+4. Features newly implemented.
+5. Chart of Accounts total.
+6. Account count by class.
+7. Institution templates created.
+8. Sidebar pages completed.
+9. Database tables created or modified.
+10. Database migrations.
+11. RLS policies.
+12. Automatic accounting integrations.
+13. Multi-currency implementation.
+14. Exchange-rate calculations.
+15. Financial reports.
+16. Security improvements.
+17. Test results.
+18. Remaining limitations.
+19. Any manual Supabase configuration required.
+
+For every page, indicate:
+
+- Complete
+- Partially Complete
+- Not Implemented
+- Requires External Configuration
+
+Do not claim a feature is complete unless it has actually been implemented and tested.
+
+---
+
+# IMPORTANT IMPLEMENTATION RULES
+
+1. Audit first, implement second.
+2. Preserve all working existing functionality.
+3. Do not create duplicate tables or routes.
+4. Do not use mock financial data in production pages.
+5. Do not hardcode tenant IDs or account IDs.
+6. Do not hardcode exchange rates.
+7. Do not use floating-point arithmetic for authoritative accounting calculations.
+8. Do not permit unbalanced journal entries.
+9. Do not permit silent modification of posted entries.
+10. Do not weaken Supabase RLS.
+11. Do not mix POUYAN SaaS finances with tenant finances.
+12. Do not create separate accounting engines for different institution types.
+13. Reuse existing integrations wherever possible.
+14. Make the implementation maintainable, scalable and production-ready.
+15. Run relevant tests and fix implementation errors.
+
+**FINAL OBJECTIVE:**
+
+Transform POUYAN into a complete, integrated Education ERP Financial Management System with a professional Chart of Accounts, double-entry accounting, 25 Finance navigation sections, institution-specific accounting templates, multi-currency support (AFN/USD), automated financial integrations, accurate financial statements, and secure multi-tenant accounting.
+
+Do not stop after creating the UI. Complete the database, business logic, integrations, permissions, validation, and testing.
+
+//////////////////////////////////////////////////////////////////////////////////////////////
+
+# POUYAN ERP — COMPLETE CHART OF ACCOUNTS, FINANCE MODULE ACCOUNT MAPPING & MULTI-CURRENCY IMPLEMENTATION
+
+## MAIN OBJECTIVE
+
+Implement a complete professional Financial Management System for POUYAN Education & Institution Management System.
+
+This task has three equally important requirements:
+
+1. Create the complete Chart of Accounts with actual account codes and account names.
+2. Connect every Finance page and every operational ERP module to the correct accounts.
+3. Implement automatic double-entry accounting with multi-currency support (AFN and USD).
+
+Do not merely create account records. Every financial operation must know exactly which account to debit and which account to credit.
+
+Use the existing project architecture, Supabase, PostgreSQL, authentication, RLS, UI components and design system.
+
+Do not replace working functionality or destroy existing data.
+
+---
+
+# PART 1 — CREATE THE COMPLETE CHART OF ACCOUNTS
+
+Create a hierarchical Chart of Accounts using the following numbering structure.
+
+| Code range | Account class |
+|---|---|
+| 1000–1999 | Assets |
+| 2000–2999 | Liabilities |
+| 3000–3999 | Equity / Funds |
+| 4000–4999 | Revenue / Income |
+| 5000–5999 | Expenses |
+
+Target approximately 160 initial posting accounts, with additional accounts available when required.
+
+## 1. ASSETS — 1000
+
+Create these accounts:
+
+### Cash and Bank
+- 1010 Cash in Hand – AFN
+- 1011 Cash in Hand – USD
+- 1020 Main Bank – AFN
+- 1021 Main Bank – USD
+- 1030 Secondary Bank – AFN
+- 1031 Secondary Bank – USD
+- 1040 Online Payment Clearing
+- 1050 Petty Cash – AFN
+- 1051 Petty Cash – USD
+
+### Accounts Receivable
+- 1100 Student Accounts Receivable
+- 1110 Sponsor Accounts Receivable
+- 1120 Other Customer Receivable
+- 1130 Employee Receivable
+- 1140 Other Receivables
+- 1150 Allowance for Doubtful Debts
+
+### Inventory
+- 1200 Inventory Control
+- 1210 Books Inventory
+- 1220 Stationery Inventory
+- 1230 Educational Supplies Inventory
+- 1240 Cleaning Supplies Inventory
+- 1250 Spare Parts Inventory
+
+### Prepaid Assets
+- 1300 Prepaid Expenses
+- 1310 Prepaid Rent
+- 1320 Prepaid Insurance
+- 1330 Prepaid Software Subscriptions
+
+### Fixed Assets
+- 1400 Land
+- 1410 Buildings
+- 1420 Furniture and Fixtures
+- 1430 Computers and IT Equipment
+- 1440 Educational Equipment
+- 1450 Library Equipment
+- 1460 Vehicles
+- 1470 Office Equipment
+- 1480 Construction in Progress
+- 1490 Accumulated Depreciation – Buildings
+- 1491 Accumulated Depreciation – Furniture
+- 1492 Accumulated Depreciation – Computers
+- 1493 Accumulated Depreciation – Vehicles
+- 1494 Accumulated Depreciation – Equipment
+
+### Intangible Assets
+- 1500 Intangible Assets
+- 1510 Capitalized Software
+- 1520 Accumulated Amortization
+
+## 2. LIABILITIES — 2000
+
+### Supplier and Operational Payables
+- 2010 Accounts Payable
+- 2020 Salaries Payable
+- 2030 Utilities Payable
+- 2040 Rent Payable
+- 2050 Other Expenses Payable
+- 2060 Tax Payable
+- 2070 Withholding Tax Payable
+
+### Student and Educational Liabilities
+- 2100 Deferred Tuition Revenue
+- 2110 Advance Student Payments
+- 2120 Refundable Student Deposits
+- 2130 Scholarship Funding Payable
+- 2140 Unearned Registration Fees
+
+### Other Liabilities
+- 2200 Short-Term Loans
+- 2210 Long-Term Bank Loans
+- 2220 Other Loans Payable
+- 2230 Lease Liabilities
+- 2240 Employee Benefits Payable
+- 2250 Customer Refunds Payable
+- 2260 Accrued Expenses
+- 2270 Interest Payable
+
+## 3. EQUITY AND FUNDS — 3000
+
+- 3010 Owner Capital
+- 3020 Additional Capital
+- 3030 Retained Earnings
+- 3040 Current Year Earnings
+- 3050 Owner Drawings
+- 3100 General Institutional Fund
+- 3110 Restricted Education Fund
+- 3120 Scholarship Fund Balance
+- 3130 Donations Fund Balance
+- 3140 Zakat Fund Balance
+- 3150 Waqf Fund Balance
+- 3160 Other Restricted Funds
+
+## 4. REVENUE — 4000
+
+### Educational Revenue
+- 4010 Tuition Fee Income
+- 4020 Registration Fee Income
+- 4030 Course Enrollment Income
+- 4040 Examination Fee Income
+- 4050 Certification Fee Income
+- 4060 Graduation Fee Income
+- 4070 Laboratory Fee Income
+- 4080 Library Service Income
+- 4090 Workshop Income
+- 4100 Private Tutoring Income
+- 4110 Online Course Income
+- 4120 Short Course Income
+- 4130 Language Course Income
+- 4140 Book Sales Income
+- 4150 Stationery Sales Income
+- 4160 Late Payment Fee Income
+- 4170 Application Fee Income
+- 4180 Re-enrollment Income
+
+### Other Revenue
+- 4200 Donations Income
+- 4210 Grants Income
+- 4220 Sponsorship Income
+- 4230 Rental Income
+- 4240 Consultancy Income
+- 4250 Event Income
+- 4260 Other Service Income
+- 4270 Zakat Contributions
+- 4280 Waqf Income
+- 4290 Other Institutional Income
+
+### Other Income
+- 4300 Interest Income, where applicable
+- 4310 Foreign Exchange Gain
+- 4320 Asset Disposal Gain
+- 4330 Other Non-operating Income
+
+### Contra Revenue
+- 4400 Student Discounts
+- 4410 Scholarship Discounts
+- 4420 Student Refunds and Fee Reversals
+
+## 5. EXPENSES — 5000
+
+### HR and Payroll
+- 5001 Teacher Salaries Expense
+- 5002 Administrative Salaries Expense
+- 5003 Management Salaries Expense
+- 5004 Employee Benefits Expense
+- 5005 Overtime Expense
+- 5006 Recruitment Expense
+- 5007 Staff Training Expense
+- 5008 Employee Insurance Expense
+
+### Facilities
+- 5101 Building Rent Expense
+- 5102 Building Maintenance Expense
+- 5103 Classroom Maintenance Expense
+- 5104 Furniture Maintenance Expense
+- 5105 Security Expense
+- 5106 Cleaning Expense
+
+### Utilities
+- 5201 Electricity Expense
+- 5202 Water Expense
+- 5203 Internet Expense
+- 5204 Telephone Expense
+- 5205 Heating Expense
+
+### Educational Operations
+- 5301 Teaching Materials Expense
+- 5302 Examination Materials Expense
+- 5303 Library Materials Expense
+- 5304 Laboratory Supplies Expense
+- 5305 Student Activities Expense
+- 5306 Educational Workshops Expense
+- 5307 Student Support Expense
+- 5308 Food and Kitchen Expense
+- 5309 Accommodation Expense
+- 5310 Religious Education Materials Expense
+
+### Administration
+- 5401 Office Supplies Expense
+- 5402 Printing Expense
+- 5403 Stationery Expense
+- 5404 Legal Fees
+- 5405 Audit Fees
+- 5406 Administrative Travel Expense
+- 5407 Meeting Expense
+- 5408 Professional Services Expense
+
+### Marketing
+- 5501 Advertising Expense
+- 5502 Social Media Marketing Expense
+- 5503 Website Promotion Expense
+- 5504 SMS and Communication Expense
+- 5505 Public Relations Expense
+
+### IT
+- 5601 Software Subscription Expense
+- 5602 Hosting Expense
+- 5603 Domain Expense
+- 5604 Server Infrastructure Expense
+- 5605 Technical Support Expense
+- 5606 Backup Expense
+
+### Financial Expenses
+- 5701 Bank Charges Expense
+- 5702 Payment Gateway Charges
+- 5703 Foreign Exchange Loss
+- 5704 Loan Interest Expense
+
+### Depreciation
+- 5801 Building Depreciation Expense
+- 5802 Furniture Depreciation Expense
+- 5803 Computer Depreciation Expense
+- 5804 Vehicle Depreciation Expense
+- 5805 Equipment Depreciation Expense
+- 5806 Software Amortization Expense
+
+### Other Expenses
+- 5901 Bad Debt Expense
+- 5902 Asset Disposal Loss
+- 5903 Other Operating Expense
+- 5904 Income Tax Expense
+
+Create the account hierarchy properly. Group accounts must not receive direct postings.
+
+Add any additional accounts required for correct accounting, including inventory valuation adjustments, goods received not invoiced, sales returns, purchase returns, input tax, output tax, and payment clearing accounts where applicable.
+
+Do not force all accounts to be active for every institution.
+
+---
+
+# PART 2 — EXACT ACCOUNT MAPPING FOR EVERY FINANCE MODULE
+
+THIS SECTION IS MANDATORY.
+
+For every module, create configurable account mappings.
+
+Do not hardcode account IDs in frontend components.
+
+Each mapping must include:
+- Module
+- Transaction Type
+- Debit Account
+- Credit Account
+- Institution Type
+- Currency Policy
+- Branch
+- Effective Date
+- Active Status
+
+## MODULE 1 — STUDENT ADMISSION AND REGISTRATION
+
+Accounts:
+
+- 1100 Student Accounts Receivable
+- 4010 Tuition Fee Income
+- 4020 Registration Fee Income
+- 4170 Application Fee Income
+- 2140 Unearned Registration Fees, when applicable
+- 2100 Deferred Tuition Revenue
+
+Accounting scenarios:
+
+When an application fee becomes earned:
+
+Debit: Student Accounts Receivable
+Credit: Application Fee Income
+
+When registration is earned:
+
+Debit: Student Accounts Receivable
+Credit: Registration Fee Income
+
+When an advance registration payment is received before the service is earned:
+
+Debit: Cash or Bank
+Credit: Advance Student Payments / appropriate deferred revenue liability
+
+Do not generate revenue merely because a student record is created.
+
+## MODULE 2 — COURSE AND TUITION FEE MANAGEMENT
+
+Accounts:
+
+- 1100 Student Accounts Receivable
+- 4010 Tuition Fee Income
+- 4030 Course Enrollment Income
+- 4120 Short Course Income
+- 4130 Language Course Income
+- 4400 Student Discounts
+- 4410 Scholarship Discounts
+- 2100 Deferred Tuition Revenue
+- 4420 Student Refunds and Fee Reversals
+
+When an earned course fee invoice is issued:
+
+Debit: Student Accounts Receivable
+Credit: Appropriate Course Revenue
+
+When tuition is received before the course is delivered:
+
+Debit: Cash or Bank
+Credit: Deferred Tuition Revenue
+
+As the course is delivered:
+
+Debit: Deferred Tuition Revenue
+Credit: Tuition Fee Income
+
+For a fee discount:
+
+Debit: Student Discounts
+Credit: Student Accounts Receivable, or reduce the original invoice amount before posting.
+
+For a scholarship:
+
+Use the appropriate treatment based on whether it is a fee waiver, donor-funded financial aid, or a separately funded student obligation.
+
+## MODULE 3 — STUDENT PAYMENT COLLECTION
+
+Accounts:
+
+- 1010 Cash in Hand – AFN
+- 1011 Cash in Hand – USD
+- 1020 Main Bank – AFN
+- 1021 Main Bank – USD
+- 1040 Online Payment Clearing
+- 1100 Student Accounts Receivable
+- 5702 Payment Gateway Charges
+- 4310 Foreign Exchange Gain
+- 5703 Foreign Exchange Loss
+
+When a student pays an existing invoice:
+
+Debit: Cash or Bank
+Credit: Student Accounts Receivable
+
+When payment is received through an online gateway:
+
+Debit: Online Payment Clearing
+Credit: Student Accounts Receivable
+
+When the gateway settles the amount after deducting its fee:
+
+Debit: Bank
+Debit: Payment Gateway Charges
+Credit: Online Payment Clearing
+
+Support partial payments and payment allocations.
+
+Do not recognize tuition revenue a second time when an invoice has already recognized it.
+
+## MODULE 4 — INVOICES AND CREDIT NOTES
+
+Accounts:
+
+- 1100 Student Accounts Receivable
+- 1110 Sponsor Accounts Receivable
+- 2010 Accounts Payable
+- 4010–4290 Revenue accounts
+- 4400–4420 Contra Revenue
+- Applicable Tax Receivable/Payable accounts
+
+Every invoice item must be connected to the appropriate revenue or expense account.
+
+Allow multiple items to map to different accounts on one invoice.
+
+Support:
+- Draft invoices
+- Approved invoices
+- Posted invoices
+- Credit notes
+- Debit notes
+- Tax
+- Discounts
+- Installments
+- Multiple currencies
+
+## MODULE 5 — REFUNDS
+
+Accounts:
+
+- 4420 Student Refunds and Fee Reversals
+- 1100 Student Accounts Receivable
+- 1010 Cash in Hand
+- 1020 Bank
+- 2250 Customer Refunds Payable
+
+If the original fee was recognized as revenue and a refund is approved:
+
+Debit: Student Refunds and Fee Reversals
+Credit: Refund Payable or Bank, according to settlement workflow.
+
+If the invoice was not yet paid:
+
+Reverse the appropriate receivable and revenue entries.
+
+If the amount was deferred revenue:
+
+Debit: Deferred Tuition Revenue
+Credit: Refund Payable or Bank.
+
+Always link refunds to their original invoice and payment.
+
+Never create an unrelated expense for a tuition refund when it is properly a revenue reversal.
+
+## MODULE 6 — DISCOUNTS AND SCHOLARSHIPS
+
+Accounts:
+
+- 4400 Student Discounts
+- 4410 Scholarship Discounts
+- 1100 Student Accounts Receivable
+- 3110 Restricted Education Fund
+- 3120 Scholarship Fund Balance
+- 2130 Scholarship Funding Payable
+- Applicable donor/fund accounts
+
+Support:
+- Academic performance discounts
+- Special discounts
+- Staff discounts
+- Scholarship awards
+- Sponsored scholarships
+- Fully funded scholarships
+- Partially funded scholarships
+
+Differentiate:
+1. Fee discount.
+2. Institution-funded scholarship.
+3. Donor-funded scholarship.
+4. Scholarship payable to the student.
+
+Do not automatically treat all scholarship amounts as expenses.
+
+## MODULE 7 — EXPENSE MANAGEMENT
+
+Accounts:
+
+- Relevant 5000–5900 expense accounts
+- 1010 Cash
+- 1020 Bank
+- 2010 Accounts Payable
+- 1300 Prepaid Expenses
+- Applicable tax accounts
+
+Examples:
+
+Office expense paid immediately:
+
+Debit: Office Supplies Expense
+Credit: Cash or Bank
+
+Expense incurred but not yet paid:
+
+Debit: Relevant Expense
+Credit: Accounts Payable
+
+Advance rent payment:
+
+Debit: Prepaid Rent
+Credit: Bank
+
+Monthly rent recognition:
+
+Debit: Building Rent Expense
+Credit: Prepaid Rent
+
+Every expense category must map to a posting account.
+
+## MODULE 8 — SUPPLIERS AND PURCHASE MANAGEMENT
+
+Accounts:
+
+- 2010 Accounts Payable
+- 1200 Inventory Control
+- 1210 Books Inventory
+- 1220 Stationery Inventory
+- 1430 Computers and IT Equipment
+- 1410 Buildings
+- 5400–5900 Expense Accounts
+- Applicable Tax Receivable
+- Goods Received Not Invoiced
+
+When inventory is purchased:
+
+Debit: Inventory
+Credit: Accounts Payable
+
+When an expense item is purchased:
+
+Debit: Relevant Expense
+Credit: Accounts Payable
+
+When a qualifying fixed asset is purchased:
+
+Debit: Fixed Asset
+Credit: Accounts Payable
+
+When the supplier is paid:
+
+Debit: Accounts Payable
+Credit: Bank or Cash
+
+Support purchase orders, goods receipts, purchase invoices, supplier returns, and payments.
+
+Prevent duplicate posting between purchase receipt and purchase invoice.
+
+## MODULE 9 — ACCOUNTS PAYABLE
+
+Accounts:
+
+- 2010 Accounts Payable
+- 1010 Cash
+- 1020 Bank
+- 2060 Tax Payable
+- 2070 Withholding Tax Payable
+- 5701 Bank Charges
+
+Functions:
+
+- Supplier outstanding balances
+- Supplier statements
+- Aging analysis
+- Payment scheduling
+- Partial supplier payments
+- Supplier advances
+- Credit notes
+- Supplier reconciliation
+
+Do not create a separate Chart of Accounts account for every supplier. Use a single payable control account and supplier-level subsidiary ledgers.
+
+## MODULE 10 — HR AND PAYROLL
+
+Accounts:
+
+- 5001 Teacher Salaries Expense
+- 5002 Administrative Salaries Expense
+- 5003 Management Salaries Expense
+- 5004 Employee Benefits Expense
+- 5005 Overtime Expense
+- 2020 Salaries Payable
+- 1130 Employee Receivable
+- 2240 Employee Benefits Payable
+- 2070 Withholding Tax Payable
+- 1010 Cash
+- 1020 Bank
+
+When payroll is approved:
+
+Debit: Relevant Salary Expenses
+Credit: Salaries Payable
+Credit: Applicable Deduction Liabilities
+
+When salary is paid:
+
+Debit: Salaries Payable
+Credit: Bank or Cash
+
+For employee advances:
+
+Debit: Employee Receivable
+Credit: Bank or Cash
+
+When recovered through payroll:
+
+Debit: Salaries Payable
+Credit: Employee Receivable
+
+Integrate with the existing Payroll module. Do not create duplicate payroll calculations.
+
+## MODULE 11 — INVENTORY MANAGEMENT
+
+Accounts:
+
+- 1200 Inventory Control
+- 1210 Books Inventory
+- 1220 Stationery Inventory
+- 1230 Educational Supplies Inventory
+- 1240 Cleaning Supplies Inventory
+- 1250 Spare Parts Inventory
+- Appropriate Cost of Goods Sold account
+- Inventory Adjustment Expense
+- 2010 Accounts Payable
+
+When inventory is purchased:
+
+Debit: Inventory
+Credit: Accounts Payable
+
+When books are sold:
+
+Debit: Cost of Goods Sold
+Credit: Inventory
+
+When a stock adjustment results in a loss:
+
+Debit: Inventory Adjustment Expense
+Credit: Inventory
+
+For internal consumption of supplies:
+
+Debit: Relevant Operating Expense
+Credit: Inventory
+
+Use a consistent inventory valuation method, such as FIFO or weighted average, according to the configured accounting policy.
+
+Keep inventory quantities and financial valuation synchronized.
+
+## MODULE 12 — FIXED ASSETS
+
+Accounts:
+
+- 1400 Land
+- 1410 Buildings
+- 1420 Furniture
+- 1430 Computers
+- 1440 Educational Equipment
+- 1460 Vehicles
+- 1480 Construction in Progress
+- Appropriate Accumulated Depreciation accounts
+- 5801–5806 Depreciation Expenses
+- 4320 Asset Disposal Gain
+- 5902 Asset Disposal Loss
+
+Asset acquisition:
+
+Debit: Fixed Asset
+Credit: Bank or Accounts Payable
+
+Monthly depreciation:
+
+Debit: Depreciation Expense
+Credit: Accumulated Depreciation
+
+Asset disposal:
+
+Remove the asset cost and its accumulated depreciation, then recognize the difference as gain or loss and record any proceeds received.
+
+Support:
+- Asset categories
+- Capitalization thresholds
+- Useful life
+- Residual value
+- Depreciation methods
+- Asset location
+- Asset holder
+- Asset transfers
+- Asset disposal
+- Depreciation schedules
+
+Do not depreciate land by default.
+
+## MODULE 13 — DONATIONS AND GRANTS
+
+Accounts:
+
+- 4200 Donations Income
+- 4210 Grants Income
+- 4220 Sponsorship Income
+- 3130 Donations Fund Balance
+- 3110 Restricted Education Fund
+- 2130 Scholarship Funding Payable
+- Relevant Bank and Cash Accounts
+- Relevant Fund Expenses
+
+Unrestricted donation recognized:
+
+Debit: Bank
+Credit: Donations Income
+
+Restricted grant received:
+
+Debit: Bank
+Credit: Appropriate Restricted Grant Liability or Fund Balance, depending on the applicable accounting framework and donor agreement.
+
+When the restrictions are satisfied:
+
+Recognize the income or release the restricted balance according to the institution's accounting policy.
+
+Support donor-wise records, grant agreements, fund restrictions, project expenses, and utilization reports.
+
+## MODULE 14 — MADRASA AND RELIGIOUS INSTITUTION FUNDS
+
+Accounts:
+
+- 3140 Zakat Fund Balance
+- 3150 Waqf Fund Balance
+- 3110 Restricted Education Fund
+- 3120 Scholarship Fund Balance
+- 4270 Zakat Contributions
+- 4280 Waqf Income
+- 5308 Food and Kitchen Expense
+- 5309 Accommodation Expense
+- 5310 Religious Education Materials Expense
+- 5307 Student Support Expense
+
+Track each restricted fund separately.
+
+Create fund-level budgets, receipts, disbursements, and remaining balances.
+
+Do not permit restricted Zakat or Waqf funds to be used for unrelated expenses without authorization under the applicable rules.
+
+## MODULE 15 — CASH AND BANK MANAGEMENT
+
+Accounts:
+
+- 1010 Cash AFN
+- 1011 Cash USD
+- 1020 Bank AFN
+- 1021 Bank USD
+- 1040 Online Payment Clearing
+- 1050 Petty Cash
+
+Cash deposited into bank:
+
+Debit: Bank
+Credit: Cash
+
+Bank withdrawal:
+
+Debit: Cash
+Credit: Bank
+
+Transfer between different currencies:
+
+Calculate the correct exchange conversion and record any realized exchange difference.
+
+Implement cash books, bank books, transfers, deposits, withdrawals, and reconciliation.
+
+## MODULE 16 — BANK RECONCILIATION
+
+Accounts:
+
+- All configured bank accounts
+- 1040 Online Payment Clearing
+- 5701 Bank Charges
+- 4300 Interest Income, where applicable
+- Appropriate outstanding payment/receipt clearing accounts
+
+Match bank statement transactions against posted ledger entries.
+
+Do not create duplicate financial postings merely because a bank statement is imported.
+
+Unmatched transactions must remain clearly identified until reviewed and posted appropriately.
+
+## MODULE 17 — BUDGETS AND COST CENTERS
+
+Budget accounts must reference existing Chart of Accounts posting accounts.
+
+Create cost centers for:
+
+- Administration
+- English Department
+- Computer Science Department
+- IELTS Program
+- TOEFL Program
+- DEL Program
+- Academic Department
+- HR Department
+- Finance Department
+- Library
+- Laboratory
+- Kitchen
+- Each branch
+- Each approved project
+
+Do not create a separate GL account for every department or branch.
+
+Use financial dimensions.
+
+Implement:
+
+Budget Amount
+Actual Amount
+Committed Amount
+Available Budget
+Variance
+Utilization Percentage
+
+Allow annual, quarterly and monthly budgets.
+
+## MODULE 18 — TAXES AND COMPLIANCE
+
+Create configurable accounts for:
+
+- Input Tax Receivable
+- Output Tax Payable
+- Withholding Tax Payable
+- Tax Expense
+- Tax Adjustments
+
+Tax accounts must be linked to tax configurations.
+
+Do not hardcode tax rates or assume that every institution is subject to the same taxes.
+
+## MODULE 19 — FINANCIAL YEAR AND OPENING BALANCES
+
+Implement:
+
+- Opening Cash Balances
+- Opening Bank Balances
+- Opening Receivables
+- Opening Payables
+- Opening Inventory
+- Opening Fixed Assets
+- Opening Accumulated Depreciation
+- Opening Loans
+- Opening Equity/Fund Balances
+
+Opening balances must be imported through balanced opening journal entries.
+
+Provide an opening balance verification report.
+
+Year-end closing must transfer income and expenses to the appropriate retained earnings or fund balances.
+
+---
+
+# PART 3 — MULTI-CURRENCY ACCOUNT MAPPING
+
+Implement AFN and USD as the initial supported currencies.
+
+Create separate bank and cash ledgers:
+
+- Cash – AFN
+- Cash – USD
+- Bank – AFN
+- Bank – USD
+
+Every financial transaction must preserve:
+
+- Original Transaction Amount
+- Transaction Currency
+- Base Currency
+- Exchange Rate
+- Base Currency Amount
+- Exchange Rate Date
+- Exchange Rate Source
+
+Example:
+
+Institution Base Currency: AFN
+
+Exchange Rate: 1 USD = 70 AFN
+
+A student has an invoice of 100 USD.
+
+Invoice:
+
+Debit: Student Accounts Receivable — 7,000 AFN equivalent
+Credit: Deferred Tuition Revenue or Tuition Income — 7,000 AFN equivalent, according to recognition policy.
+
+Student pays 100 USD:
+
+Debit: Bank – USD — 100 USD
+Credit: Student Accounts Receivable — 7,000 AFN equivalent.
+
+The transaction must retain the original 100 USD and the historical rate of 70.
+
+If the student pays 7,100 AFN instead:
+
+Calculate the settlement using the actual payment conversion rate.
+
+Recognize any difference as realized Foreign Exchange Gain or Loss, where applicable.
+
+Do not modify historical exchange rates when new rates are entered.
+
+## Currency display
+
+AFN:
+- 7,000 AFN
+- Zero decimal digits in the normal interface.
+
+USD:
+- $100.00
+- Two decimal digits.
+
+Database:
+- Use NUMERIC/DECIMAL for monetary values.
+- Maintain sufficient precision for exchange rates.
+- Do not use floating-point financial calculations.
+- Do not round ledger balances merely for display.
+
+Create:
+1. Currency Management.
+2. Exchange Rate Management.
+3. Currency Conversion.
+4. Foreign Exchange Gain/Loss.
+5. Multi-Currency Bank Accounts.
+6. Currency Transaction History.
+7. Foreign Currency Revaluation.
+
+---
+
+# PART 4 — REQUIRED FINANCIAL SIDEBAR PAGES
+
+Create or complete these pages and ensure each one is connected to the account mappings above.
+
+1. Finance Dashboard
+2. Chart of Accounts
+3. Account Mapping Configuration
+4. General Ledger
+5. Journal Entries
+6. Journal Vouchers
+7. Income and Revenue
+8. Expenses
+9. Student Fees and Receivables
+10. Customers and Sponsors
+11. Invoices and Credit Notes
+12. Payments and Receipts
+13. Refunds and Discounts
+14. Accounts Payable
+15. Suppliers and Purchases
+16. Cash and Bank Management
+17. Bank Reconciliation
+18. Payroll Accounting
+19. Budgets and Forecasting
+20. Inventory Accounting
+21. Fixed Assets and Depreciation
+22. Donations, Grants and Funds
+23. Taxes and Compliance
+24. Cost Centers and Departments
+25. Financial Reports
+26. Fiscal Year and Closing
+27. Currency Management
+28. Exchange Rates
+29. Foreign Exchange Gain/Loss
+30. Financial Settings and Audit Trail
+
+Each page must use real database records.
+
+Do not create static dashboard cards or mock financial transactions.
+
+---
+
+# PART 5 — ACCOUNT MAPPING CONFIGURATION PAGE
+
+Create a dedicated page called:
+
+Financial Account Mapping
+
+This is one of the most important pages in the entire Finance module.
+
+Create mapping categories:
+
+- Student Admission
+- Course Enrollment
+- Tuition Fees
+- Registration Fees
+- Examination Fees
+- Student Payments
+- Discounts
+- Scholarships
+- Refunds
+- Expenses
+- Purchases
+- Supplier Payments
+- Payroll
+- Inventory
+- Fixed Assets
+- Depreciation
+- Donations
+- Grants
+- Zakat
+- Waqf
+- Taxes
+- Bank Charges
+- Foreign Exchange Gain
+- Foreign Exchange Loss
+- SaaS Subscription Revenue (POUYAN platform only)
+
+For every transaction type, let the authorized accountant select the correct debit and credit accounts.
+
+Example:
+
+| Transaction | Debit Account | Credit Account |
+|---|---|---|
+| Tuition invoice earned | Student Receivable | Tuition Income |
+| Advance tuition | Bank | Deferred Tuition Revenue |
+| Tuition earned from advance | Deferred Tuition Revenue | Tuition Income |
+| Student payment | Cash/Bank | Student Receivable |
+| Supplier invoice | Inventory/Expense/Asset | Accounts Payable |
+| Supplier payment | Accounts Payable | Bank |
+| Payroll posted | Salary Expense | Salaries Payable |
+| Salary paid | Salaries Payable | Bank |
+| Computer purchase | Computer Equipment | Bank/AP |
+| Depreciation | Depreciation Expense | Accumulated Depreciation |
+| Cash deposited in bank | Bank | Cash |
+| Bank charge | Bank Charges Expense | Bank |
+| Foreign exchange gain | Relevant clearing/receivable/payable accounts | FX Gain |
+| Foreign exchange loss | FX Loss | Relevant clearing/receivable/payable accounts |
+
+Mappings must be configurable per institution and institution type.
+
+Validate that the selected accounts are active, posting accounts, and compatible with the transaction.
+
+---
+
+# PART 6 — ACCOUNTING ENGINE AND GENERAL LEDGER
+
+Implement a centralized accounting service.
+
+Every posted transaction must create balanced journal lines.
+
+TOTAL DEBIT = TOTAL CREDIT.
+
+Support:
+- Source module
+- Source transaction
+- Journal number
+- Fiscal period
+- Branch
+- Department
+- Cost center
+- Fund
+- Project
+- Currency
+- Exchange rate
+- Approval status
+- Posting status
+- Reversal reference
+
+Use atomic database transactions.
+
+Prevent duplicate journal postings.
+
+Posted transactions must be immutable.
+
+Corrections must use reversal and replacement transactions.
+
+The General Ledger must be generated from the authoritative posted journal lines.
+
+Do not maintain independently editable duplicate financial balances.
+
+Create suitable database views or reporting queries for:
+- General Ledger
+- Trial Balance
+- Balance Sheet
+- Income Statement
+- Cash Flow Statement
+- Accounts Receivable Aging
+- Accounts Payable Aging
+- Fund Balances
+- Budget vs Actual
+- Foreign Exchange Differences
+
+---
+
+# PART 7 — IMPORTANT DATABASE REQUIREMENTS
+
+Inspect the existing Supabase schema first.
+
+Create or extend:
+
+- chart_of_accounts
+- accounting_templates
+- accounting_template_accounts
+- account_mappings
+- currencies
+- institution_currency_settings
+- exchange_rates
+- journal_entries
+- journal_entry_lines
+- fiscal_years
+- fiscal_periods
+- payments
+- payment_allocations
+- invoices
+- invoice_items
+- refunds
+- suppliers
+- bank_accounts
+- bank_transactions
+- bank_reconciliations
+- cost_centers
+- funds
+- budgets
+- budget_lines
+- fixed_assets
+- asset_depreciation
+- accounting_audit_logs
+
+Reuse existing tables where appropriate.
+
+Add:
+- Tenant identifiers
+- Foreign keys
+- Unique constraints
+- Check constraints
+- Appropriate indexes
+- RLS policies
+- Secure database functions
+
+Ensure the accounting engine is tenant-isolated.
+
+---
+
+# PART 8 — FIVE ACCOUNTING TEMPLATES
+
+Create these templates:
+
+1. COURSE_CENTER
+2. PRIVATE_INSTITUTE
+3. SCHOOL_ACADEMIC
+4. COLLEGE_INSTITUTE
+5. MADRASA
+
+Each template must activate relevant accounts and mappings.
+
+A course center must not be forced to use Zakat and Waqf accounts.
+
+A madrasa must have appropriate restricted-fund accounting.
+
+A private institute must support owner capital and retained earnings.
+
+Schools and colleges must support departmental cost centers, scholarships, grants and fixed assets.
+
+Allow custom accounts without breaking existing mappings.
+
+---
+
+# PART 9 — TEST EVERY ACCOUNT MAPPING
+
+Create automated tests for the following:
+
+1. Student admission invoice.
+2. Registration fee collection.
+3. Tuition invoice.
+4. Advance tuition payment.
+5. Deferred tuition recognition.
+6. Partial student payment.
+7. Student refund.
+8. Academic discount.
+9. Donor-funded scholarship.
+10. Teacher payroll.
+11. Employee advance.
+12. Office expense.
+13. Supplier invoice.
+14. Supplier payment.
+15. Book inventory purchase.
+16. Book inventory sale.
+17. Computer asset purchase.
+18. Monthly depreciation.
+19. Donation receipt.
+20. Restricted grant receipt.
+21. Zakat receipt and disbursement.
+22. Waqf fund transaction.
+23. Cash-to-bank transfer.
+24. AFN transaction.
+25. USD transaction.
+26. Cross-currency settlement.
+27. Foreign exchange gain.
+28. Foreign exchange loss.
+29. Bank reconciliation.
+30. Fiscal year closing.
+
+For every test:
+- Verify the selected accounts.
+- Verify debit and credit amounts.
+- Verify base currency conversion.
+- Verify the General Ledger.
+- Verify the Trial Balance.
+- Verify the tenant ID.
+- Verify the source document reference.
+
+Do not mark a mapping as complete until the actual posting has been tested.
+
+---
+
+# PART 10 — FINAL ACCOUNT MAPPING REPORT
+
+After implementation, generate a detailed report with these columns:
+
+| Module | Transaction Type | Debit Account | Credit Account | Implemented | Tested |
+|---|---|---|---|---|---|
+
+Provide this report for every Finance module.
+
+Also report:
+
+1. Total Chart of Accounts records.
+2. Total posting accounts.
+3. Total group accounts.
+4. Total accounts by account class.
+5. Accounts created for each institution template.
+6. Accounts without mappings.
+7. Missing accounts.
+8. Duplicate account codes.
+9. Unused accounts.
+10. Incorrect mappings.
+11. All Finance pages and their completion status.
+12. Multi-currency test results.
+13. Journal balancing test results.
+14. RLS and tenant-isolation test results.
+
+Identify unused accounts separately. Some accounts are optional and should remain available for future use.
+
+Do not create fake mappings merely to make the report appear complete.
+
+---
+
+# FINAL IMPLEMENTATION INSTRUCTIONS
+
+Work in this order:
+
+1. Audit the current application and database.
+2. Identify existing financial accounts and modules.
+3. Create the missing Chart of Accounts.
+4. Create the five institution templates.
+5. Create the Financial Account Mapping configuration.
+6. Implement the double-entry accounting engine.
+7. Connect all Finance and operational modules.
+8. Implement multi-currency accounting.
+9. Implement all missing Finance pages.
+10. Implement financial reports.
+11. Implement security and approval workflows.
+12. Test all transaction mappings.
+13. Produce the final implementation report.
+
+Do not stop after creating database tables or frontend pages.
+
+The objective is a fully integrated, functional financial accounting system in which every relevant POUYAN module uses the correct Chart of Accounts, automatically generates accurate debit and credit entries, and supports AFN/USD multi-currency transactions.
+
+Preserve existing working data and functionality throughout the implementation.

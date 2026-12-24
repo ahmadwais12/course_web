@@ -6,6 +6,8 @@ import { ThemeModeSwitch } from '@/components/ThemeToggle';
 import { useTheme } from '@/context/ThemeContext';
 import { PageHeader, SectionPanel } from '@/components/ports';
 import { FadeIn } from '@/components/ui/Motion';
+import { useLanguage } from '@/context/LanguageContext';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import {
   User,
   Bell,
@@ -17,6 +19,8 @@ import {
   Moon,
   Sun,
   Monitor,
+  BookOpen,
+  FileText,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -36,8 +40,38 @@ const settingsSections = [
   { id: 'localization', title: 'Localization', desc: 'Set timezones, currency, and language preferences.', icon: Globe },
 ];
 
+const manualCards = {
+  manual: {
+    href: '/settings/manual',
+    icon: BookOpen,
+    title: { en: 'User Manual', dr: 'راهنمای کاربر', ps: 'د کارونکي لارښود' },
+    desc: {
+      en: 'Complete operating guide for the full system, in English, Dari, and Pashto.',
+      dr: 'راهنمای کامل کار با کل سیستم، به انگلیسی، دری و پشتو.',
+      ps: 'د ټول سیسټم بشپړ کاري لارښود، په انګلیسي، دري او پښتو.',
+    },
+  },
+  docs: {
+    href: '/settings/docs',
+    icon: FileText,
+    title: { en: 'System Docs', dr: 'اسناد سیستم', ps: 'د سیسټم اسناد' },
+    desc: {
+      en: 'Why each page exists, how modules relate, and how finance works.',
+      dr: 'چرا هر صفحه وجود دارد، ماژول‌ها چگونه مرتبط‌اند و مالی چگونه کار می‌کند.',
+      ps: 'هره پاڼه ولې شته، ماډلونه څنګه تړلي دي او مالي څنګه کار کوي.',
+    },
+  },
+};
+
 export default function SettingsPage() {
   const { theme, resolvedTheme, setTheme } = useTheme();
+  const { lang } = useLanguage();
+  const manualPerms = useModulePermissions('user_manual');
+  const docsPerms = useModulePermissions('system_docs');
+  const leadershipCards = [
+    manualPerms.canView ? manualCards.manual : null,
+    docsPerms.canView ? manualCards.docs : null,
+  ].filter(Boolean) as Array<(typeof manualCards)['manual']>;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -84,6 +118,27 @@ export default function SettingsPage() {
           </div>
         </SectionPanel>
       </FadeIn>
+
+      {leadershipCards.length > 0 && (
+        <div className="grid gap-3">
+          {leadershipCards.map((card, index) => (
+            <FadeIn key={card.href} delay={index * 0.04}>
+              <SectionPanel bodyClassName="py-3">
+                <Link href={card.href} className="flex w-full items-center gap-4 text-left">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                    <card.icon size={20} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-foreground">{card.title[lang]}</p>
+                    <p className="text-sm text-muted-foreground">{card.desc[lang]}</p>
+                  </div>
+                  <ChevronRight size={18} className="text-muted-foreground" />
+                </Link>
+              </SectionPanel>
+            </FadeIn>
+          ))}
+        </div>
+      )}
 
       <div className="grid gap-3">
         {settingsSections.map((section, index) => {

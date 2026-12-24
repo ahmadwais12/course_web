@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireDashboardUser, dashboardError } from '@/lib/dashboard-api';
 import { num, str } from '@/lib/portal-api';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const auth = await requireDashboardUser();
     if (!auth.ok) return auth.response;
@@ -25,7 +25,9 @@ export async function GET() {
       .map((entry) => { const journal = entry.journal_id ? journalById.get(entry.journal_id) : null; const account = entry.account_id ? accountById.get(entry.account_id) : null; return { id: entry.id, date: journal?.journal_date ?? '', voucher: journal?.journal_no ?? '—', reference: journal?.reference_type ?? '', account: account?.name ?? 'Unknown account', accountCode: account?.account_code ?? entry.account_code ?? '', description: str(entry.description) ?? str(journal?.description) ?? '', debit: num(entry.base_debit ?? entry.debit), credit: num(entry.base_credit ?? entry.credit), accountId: entry.account_id ?? '' }; })
       .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
     const balances = new Map<string, number>();
-    const rows = chronological.map(({accountId, ...entry}) => { const balance = (balances.get(accountId) ?? 0) + entry.debit - entry.credit; balances.set(accountId, balance); return {...entry, runningBalance: balance}; }).reverse();
+    const accountFilter = new URL(request.url).searchParams.get('account') ?? '';
+    const filtered = accountFilter ? chronological.filter((row) => row.accountId === accountFilter || row.accountCode === accountFilter) : chronological;
+    const rows = filtered.map(({accountId, ...entry}) => { const balance = (balances.get(accountId) ?? 0) + entry.debit - entry.credit; balances.set(accountId, balance); return {...entry, runningBalance: balance}; }).reverse();
     return NextResponse.json({ rows, baseCurrencyCode: tenant?.base_currency_code ?? 'AFN' });
   } catch (error: unknown) { return dashboardError(error, 'Failed to load general ledger'); }
 }

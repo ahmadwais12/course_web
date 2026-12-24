@@ -15,7 +15,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
   try {
     const auth = await requireDashboardUser();
     if (!auth.ok) return auth.response;
-    const { admin, tenantId } = auth.session;
+    const { admin, tenantId, userId } = auth.session;
     const { id } = await params;
 
     const body = (await request.json()) as Record<string, unknown>;
@@ -86,6 +86,32 @@ export async function PATCH(request: Request, { params }: Ctx) {
     const { data, error } = await query.select('id').maybeSingle();
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     if (!data) return NextResponse.json({ error: 'Expense not found' }, { status: 404 });
+
+    if (patch.status === 'approved' || patch.status === 'paid') {
+      try {
+        let currentQuery = admin.from('expenses').select('id, category, amount, currency_code, exchange_rate, expense_date, payment_method, journal_id, tenant_id').eq('id', id);
+        if (tenantId) currentQuery = currentQuery.eq('tenant_id', tenantId);
+        const { data: expense } = await currentQuery.maybeSingle();
+        if (expense && !expense.journal_id && expense.tenant_id) {
+          const { postExpenseJournal } = await import('@/lib/finance/integrations');
+          const posted = await postExpenseJournal(admin, {
+            tenantId: expense.tenant_id,
+            userId,
+            expenseId: expense.id,
+            date: String(expense.expense_date ?? new Date().toISOString().slice(0, 10)),
+            amount: String(expense.amount ?? '0'),
+            currencyCode: String(expense.currency_code ?? 'AFN'),
+            exchangeRate: String(expense.exchange_rate ?? '1'),
+            category: String(expense.category ?? 'other'),
+            method: expense.payment_method,
+            paid: patch.status === 'paid',
+          });
+          if (posted?.id) await admin.from('expenses').update({ journal_id: posted.id }).eq('id', expense.id);
+        }
+      } catch {
+        /* keep the expense update even if posting is unavailable */
+      }
+    }
 
     return NextResponse.json({ ok: true });
   } catch (error: unknown) {

@@ -29,6 +29,8 @@ export const PERMISSION_MODULES: readonly PermissionModuleDef[] = [
   { value: 'organization', label: 'Organization' },
   { value: 'business_types', label: 'Business Types' },
   { value: 'settings', label: 'Settings' },
+  { value: 'user_manual', label: 'User Manual' },
+  { value: 'system_docs', label: 'System Docs' },
 
   // Academic
   { value: 'courses', label: 'Courses' },
@@ -71,6 +73,24 @@ export const PERMISSION_MODULES: readonly PermissionModuleDef[] = [
   { value: 'fiscal_years', label: 'Fiscal Years' },
   { value: 'fiscal_year_closing', label: 'Fiscal Year Closing' },
   { value: 'finance_reports', label: 'Finance Reports' },
+  { value: 'finance_dashboard', label: 'Finance Dashboard' },
+  { value: 'account_mappings', label: 'Account Mapping' },
+  { value: 'journal_entries', label: 'Journal Entries' },
+  { value: 'invoices', label: 'Invoices' },
+  { value: 'refunds', label: 'Refunds' },
+  { value: 'accounts_payable', label: 'Accounts Payable' },
+  { value: 'cash_bank', label: 'Cash and Bank' },
+  { value: 'bank_reconciliation', label: 'Bank Reconciliation' },
+  { value: 'payroll_accounting', label: 'Payroll Accounting' },
+  { value: 'finance_budgets', label: 'Budgets' },
+  { value: 'inventory_accounting', label: 'Inventory Accounting' },
+  { value: 'finance_funds', label: 'Funds' },
+  { value: 'finance_taxes', label: 'Taxes' },
+  { value: 'cost_centers', label: 'Cost Centers' },
+  { value: 'finance_settings', label: 'Finance Settings' },
+  { value: 'currencies', label: 'Currencies' },
+  { value: 'exchange_rates', label: 'Exchange Rates' },
+  { value: 'fx_gain_loss', label: 'FX Gain/Loss' },
   { value: 'finance', label: 'Finance' },
 
   // HR
